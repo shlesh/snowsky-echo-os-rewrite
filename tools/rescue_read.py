@@ -1,20 +1,22 @@
 #!/usr/bin/env python3
 """Where a player's firmware areas are, read over USB in rescue mode. It can only read.
 
-    python tools/rescue_read.py [report.txt]      Windows, with the WinUSB driver on USB 2207:262D (Zadig)
-    python tools/rescue_read.py --test            no player: a made-up one
+    python tools/rescue_read.py [report.txt [backup.bin]]   Windows, with the WinUSB driver on USB 2207:262D (Zadig)
+    python tools/rescue_read.py --test                      no player: a made-up one
 
-Rescue mode: player off, card out, hold every button but Power while plugging in USB, for about 5 seconds.
+Rescue mode: press reset, card out, hold every button but Power while plugging in USB, for about 5 seconds.
 The screen stays black. Afterwards unplug it and switch it on as usual (or press reset).
 
-Three commands of the chip's loader are in here: test, chip name, read. There is no write or erase command.
-Nothing of the music or the firmware is saved: the report has sector numbers and what kind of sector was found.
+Two commands of the chip's loader are in here: test and read. There is no write or erase command.
+The report has sector numbers, what kind of sector was found and a checksum of each firmware copy. The backup
+is everything before the music: the maker's firmware and the player's settings. It is for restoring your own
+player, so keep it and do not publish it. A file that exists already is never replaced.
 Sector 0 of the loader is sector 0x2000 of the storage (docs/ECHO.md).
 """
-import struct, sys
+import hashlib, os, struct, sys
 
 VID_PID = "VID_2207&PID_262D"
-TEST, READ, CHIP = 0x00, 0x14, 0x1B          # the only commands this file knows
+TEST, READ = 0x00, 0x14                      # the only commands this file knows
 MAX = 32                                     # sectors a read; more makes the loader hang
 SCAN_END, STEP = 0x100000, 0x800             # 512 MiB in 1 MiB steps, where the stock firmware looks too
 
@@ -26,7 +28,7 @@ class Loader:
         self.send, self.receive, self.tag = send, receive, 0
 
     def command(self, op, count, address=0, sectors=0):
-        assert op in (TEST, READ, CHIP)
+        assert op in (TEST, READ)
         self.tag += 1
         self.send(struct.pack("<4sIIBBB", b"USBC", self.tag, count, 0x80, 0, 10 if op == READ else 6) +
                   struct.pack(">BBIBH7x", op, 0, address, 0, sectors))
@@ -44,6 +46,10 @@ class Loader:
     def read(self, sector, n=1):
         assert 0 < n <= MAX
         return self.command(READ, n * 512, sector, n)
+
+    def each(self, sector, n):
+        for at in range(sector, sector + n, MAX):
+            yield self.read(at, min(MAX, sector + n - at))
 
 
 def kind(s):
@@ -65,7 +71,6 @@ def kind(s):
 
 def survey(ld, out):
     ld.command(TEST, 0)
-    out("chip: " + repr(ld.command(CHIP, 16)))
     heads, volume = {}, None
     for at in range(0, SCAN_END, STEP):
         s = ld.read(at)
@@ -81,13 +86,48 @@ def survey(ld, out):
         out("result: no firmware header at the start")
         return None
     size = struct.unpack_from("<I", heads[0], 0x1F4)[0] >> 9
-    trailer = ld.read(size) == heads[0]
-    half = next((a for a in sorted(heads) if a > size and heads[a] == heads[0]), None)
-    out("copy 1: %d sectors, its header copy %s" % (size, "matches" if trailer else "DOES NOT MATCH"))
-    out("copy 2: " + ("the same header at 0x%06X" % half if half else "not found"))
+    if not 0 < size < SCAN_END:
+        out("result: the first header gives an impossible size")
+        return None
+    half = next((a for a in sorted(heads) if a > size), None)
+    for name, at in ("copy 1", 0), ("copy 2", half):
+        if at is None:
+            out(name + ": not found")
+            continue
+        n, sha = struct.unpack_from("<I", heads[at], 0x1F4)[0] >> 9, hashlib.sha256()
+        if not 0 < n < SCAN_END:
+            out("%s: at 0x%06X, impossible size" % (name, at))
+            continue
+        for part in ld.each(at, n + 1):
+            sha.update(part)
+        out("%s: at 0x%06X, %d sectors, its header copy %s, sha256 %s" %
+            (name, at, n + 1, "matches" if part[-512:] == heads[at] else "DOES NOT MATCH", sha.hexdigest()))
     out("result: firmware area %s, music storage %s" % ("0x%06X sectors" % (2 * half) if half else "unknown",
                                                         "at 0x%06X" % volume if volume is not None else "not found"))
     return half, volume
+
+
+def backup(ld, sectors, path, out):
+    """The first sectors of the storage into a new file, then read once more and compared."""
+    sums = []
+    for again in (False, True):
+        sha, done = hashlib.sha256(), 0
+        f = None if again else open(path, "xb")
+        for part in ld.each(0, sectors):
+            sha.update(part)
+            if f:
+                f.write(part)
+            done += len(part) // 512
+            if done % 0x8000 == 0:
+                print("%s: %d %%" % ("checking" if again else "saving", 100 * done // sectors), flush=True)
+        if f:
+            f.close()
+        sums.append(sha.hexdigest())
+    with open(path, "rb") as f:
+        sums.append(hashlib.sha256(f.read()).hexdigest())
+    same = len(set(sums)) == 1 and os.path.getsize(path) == sectors * 512
+    out("backup: %d sectors, %s, sha256 %s" % (sectors, "read twice, the same" if same else "NOT GOOD: the readings differ", sums[0]))
+    return same
 
 
 def windows():
@@ -161,24 +201,23 @@ def fake(half, volume):
     head[0x1F4:0x200] = struct.pack("<I8s", 75775 * 512, b"RKnanoFW")
     mbr = bytearray(512)
     mbr[0x1C2], mbr[0x1C6:0x1CE], mbr[0x1FE:] = 11, struct.pack("<II", 64, 14688192), b"\x55\xAA"
-    disk = {0: head, 75775: head, half: head, half + 75775: head, 2 * half: b"SAVE" + bytes(508), volume: mbr}
+    older = head[:0x40] + b"older" + head[0x45:]
+    disk = {0: head, 75775: head, half: older, half + 75775: older, 2 * half: b"SAVE" + bytes(508), volume: mbr}
     queue = []
 
     def send(b):
         assert len(b) == 31 and b[:4] == b"USBC" and b[12] == 0x80
         tag, count = struct.unpack_from("<II", b, 4)
         op, at, n = b[15], struct.unpack_from(">I", b, 17)[0], struct.unpack_from(">H", b, 22)[0]
-        assert op in (TEST, READ, CHIP) and (op != READ or count == n * 512)
-        data = {TEST: b"", CHIP: b"ONAN" + bytes(12)}.get(op)
-        if data is None:
-            data = b"".join(bytes(disk.get(at + i, bytes(512))) for i in range(n))
-        queue.append(data)
+        assert op in (TEST, READ) and (op != READ or (count == n * 512 and 0 < n <= MAX))
+        queue.append(b"".join(bytes(disk.get(at + i, bytes(512))) for i in range(n)) if op == READ else b"")
         queue.append(b"USBS" + struct.pack("<IIB", tag, 0, 0))
 
     def receive(n):
         while not queue[0]:
             queue.pop(0)
-        part, queue[0] = queue[0][:min(n, 200)], queue[0][min(n, 200):]
+        n = min(n, 5000)
+        part, queue[0] = queue[0][:n], queue[0][n:]
         return part
 
     return send, receive
@@ -186,21 +225,47 @@ def fake(half, volume):
 
 def main():
     if "--test" in sys.argv:
-        for half, volume in ((0x14000, 0x8C000), (0x12800, 0x25000)):
-            assert survey(Loader(*fake(half, volume)), lambda s: None) == (half, volume)
+        import tempfile
+        for half, volume in ((0x14000, 0x8C000), (0x12800, 0x25800)):
+            said = []
+            ld = Loader(*fake(half, volume))
+            assert survey(ld, said.append) == (half, volume)
+            assert sum("header copy matches" in s for s in said) == 2 and "DOES NOT" not in "".join(said), said
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "b.bin")
+            assert backup(ld, volume + 1, path, said.append)
+            data = open(path, "rb").read()
+            assert len(data) == (volume + 1) * 512 and data[half * 512 + 0x1F8:][:8] == b"RKnanoFW" and data[-2:] == b"\x55\xAA"
+            try:
+                backup(ld, 32, path, said.append)
+                raise SystemExit("an existing file was replaced")
+            except FileExistsError:
+                pass
         assert kind(bytes(512)) is None and kind(b"\xFF" * 512) is None
         print("rescue_read: ok")
         return
-    lines = []
+    lines, names = [], sys.argv[1:]
+    for name in names:
+        if os.path.exists(name):
+            sys.exit(name + " exists already; choose another name.")
 
     def out(s):
         print(s, flush=True)
         lines.append(s)
 
-    survey(Loader(*windows()), out)
-    if len(sys.argv) > 1:
-        with open(sys.argv[1], "w") as f:
-            f.write("\n".join(lines) + "\n")
+    try:
+        ld = Loader(*windows())
+        found = survey(ld, out)
+        if found and len(names) > 1:
+            half, volume = found
+            if volume is None and half is None:
+                out("backup: not made, the end of the firmware area is unknown")
+            else:
+                backup(ld, volume + 1 if volume is not None else 2 * half, names[1], out)
+    finally:
+        if names and lines:
+            with open(names[0], "x") as f:
+                f.write("\n".join(lines) + "\n")
 
 
 if __name__ == "__main__":
