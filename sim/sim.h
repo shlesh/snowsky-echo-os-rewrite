@@ -46,6 +46,8 @@ extern const char *volatile g_sim_usb_cmd;   /* the script's usbdisk CMD: a cabl
 
 /* sim_prog.c */
 int sim_app(const char *name);        /* --app NAME: a small game to start with; -1: no such one */
+int sim_look(const char *path);      /* --look FILE: a theme or layout file to show (sim_look.c); -1: a bad name */
+void sim_look_run(void);
 void sim_app_run(void);               /* from the firmware's main loop: runs it, once */
 
 /* sim_audio.c */

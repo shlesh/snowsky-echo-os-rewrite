@@ -559,8 +559,15 @@ typedef struct {
     int (*cfg)(void);                    /* services/config.c config_load */
     int (*screen)(int id);
     int (*look)(void);                   /* services/config.c config_look_file (GILB/LOOK.TXT) */
+#if PANEL_ECHO
+    int (*import)(void);
+#endif
 } lay_api_t;
-static const lay_api_t k_lay OVL_API(lay) = { lay_np, lay_scan, lay_load, config_load, lay_screen, config_look_file };
+static const lay_api_t k_lay OVL_API(lay) = { lay_np, lay_scan, lay_load, config_load, lay_screen, config_look_file,
+#if PANEL_ECHO
+                                              lay_import,
+#endif
+};
 OVL_HEADER(lay, OVL_LAY, &k_lay);
 
 /* Now Playing's cover view from its layout; 0 when the overlay cannot be had (Modern's hand-made one
@@ -611,6 +618,13 @@ int ap_config_load(void)
     theme_list_both();   /* (the theme names: the store's overlay cannot load while lay's runs) */
     return npx_ok() ? GATE(ovl_get, OVL_LAY, lay_api_t, -1, cfg()) : -1;
 }
+
+#if PANEL_ECHO
+int ap_lay_import(void)
+{
+    return npx_ok() ? GATE(ovl_get, OVL_LAY, lay_api_t, 256, import()) : 256;
+}
+#endif
 
 int ap_lay_scan(char (*names)[LAY_NAME], int max)
 {

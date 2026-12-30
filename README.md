@@ -15,6 +15,10 @@ For fixes to the official firmware that already work today, such as the skipping
 
 ![Twenty of the built-in themes in the simulator](docs/images/themes.png)
 
+![Four looks from a file: Studio, Phosphor, Gallery and Night City](docs/images/looks.png)
+
+**[Make your own look](docs/MAKE_A_LOOK.md)**: one text file with colours and screens, by hand or with an AI agent.
+
 ![Home with Games, Rowfall and Wallop in the simulator](docs/images/games.png)
 
 ## Try it
@@ -43,6 +47,8 @@ build/sim/rechord_sim_echo build/sim/internal.img
 - [x] Every button can be given another action, for a press and for a hold (Settings, Buttons; [docs/KEYS.md](docs/KEYS.md))
 - [x] Hold time and scroll speed settings
 - [x] 26 themes (Settings, Display, Theme; the screen shows each one while you scroll), Cyberpunk first
+- [x] Looks as files: colours and whole screens in one text file, copied from a card to the player
+      ([docs/MAKE_A_LOOK.md](docs/MAKE_A_LOOK.md))
 - [x] Three small games (Home, Games; [docs/GAMES.md](docs/GAMES.md))
 - [x] A tested release for every commit, for Windows and Linux ([docs/ECHO.md](docs/ECHO.md#releases))
 - [ ] A firmware file for the player: its screen, storage, battery, sockets and Bluetooth, and a proven way back

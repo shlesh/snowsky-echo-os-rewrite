@@ -77,7 +77,7 @@ FW_SRCS := \
   audio/mp3_info.c audio/seek.c audio/mp4.c audio/ape_info.c audio/asf.c
 
 # The simulator's own files.
-SIM_SRCS := sim_main.c sim_hw.c sim_storage.c sim_audio.c sim_ovl.c sim_win.c sim_prog.c
+SIM_SRCS := sim_main.c sim_hw.c sim_storage.c sim_audio.c sim_ovl.c sim_win.c sim_prog.c sim_look.c
 # The small games (docs/GAMES.md), for --app: each app_main becomes app_<name> (sim_prog.c).
 GAMES     := $(ROOT)/sdk/games
 GAME_SRCS := $(foreach d,kit adder rowfall wallop,$(wildcard $(GAMES)/$(d)/*.c))

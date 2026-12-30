@@ -1,0 +1,36 @@
+# Night City: a theme with its own screens, for the SNOWSKY ECHO (480 x 222).
+background=#08040F
+background2=#1B0730
+surface=#1A0F2E
+text=#F5F0FF
+text_dim=#A58CC9
+text_off=#5B4A78
+accent=#FFE600
+on_accent=#08040F
+danger=#FF3B5C
+success=#2BFFB0
+warn=#FFB020
+header_bg=#08040F
+divider=#FF2E93
+sel_bg=#FF2E93
+sel_text=#FFFFFF
+value=#22E6FF
+bar_track=#3A2358
+bar_fill=#FFE600
+badge_bg=#3A2358
+badge_text=#F5F0FF
+hires=#FFE600
+scroll=#FF2E93
+[np]
+cover 304 26 162 noart=hue pause=1
+box 300 26 4 162 color=divider
+text 14 56 276 field=title font=t17 wrap=2 up=4 grow=16
+text 14 78 276 field=artist font=m13 color=value flow=1
+text 14 95 276 field=album font=b13 color=text_dim flow=1
+badge 14 104 field=codec style=outline flow=1
+badge -1 104 field=format style=outline hires=1 flow=1
+bar 14 132 276 54 kind=spectrum color=accent track=divider style=steps off=surface
+bar 0 193 480 3 kind=progress color=divider
+text 14 214 90 field=elapsed font=m13 color=accent
+text 110 214 260 field=next font=b13 color=text_dim align=c
+text 376 214 90 field=remaining font=m13 align=r

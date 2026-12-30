@@ -24,7 +24,11 @@
  * its own list: its built-ins (LCD, Amber, Green LCD, Mono), then THEME_RETRO_DIR's
  * files, up to THEME_RETRO_NAMES; a Retro file names three colours (glass, ink,
  * highlight) and the store works out the rest (any other key still overrides). */
+#if PANEL_ECHO
+#define THEME_NAMES 768
+#else
 #define THEME_NAMES 384
+#endif
 #define THEME_RETRO_NAMES 240
 #define THEME_DIR "/Internal/GILB/THEMES"
 #define THEME_RETRO_DIR THEME_DIR "/RETRO"

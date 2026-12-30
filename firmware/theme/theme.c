@@ -144,6 +144,18 @@ int theme_index_look(int retro, const char *name)
     return -2;
 }
 
+#if PANEL_ECHO
+static int luma(uint16_t c) { return (c >> 11) * 5 + (c >> 5 & 63) * 5 + (c & 31) * 2; }   /* 0 .. 532 */
+
+static void readable(uint16_t *text, uint16_t back)
+{
+    int d = luma(*text) - luma(back);
+
+    if (d > -80 && d < 80)
+        *text = luma(back) > 266 ? 0 : 0xFFFF;
+}
+#endif
+
 int theme_load_index(int i)
 {
     theme_t t;
@@ -152,6 +164,11 @@ int theme_load_index(int i)
         return -1;
     if (ap_theme_load(s_look, i, name_at(s_look, i), &t) != 0)
         return -2;                   /* (the file went, or the store is unavailable: unchanged) */
+#if PANEL_ECHO
+    /* a file's colours nobody could read: black or white words instead (so no file can lock its user out) */
+    readable(&t.text, t.background);
+    readable(&t.sel_text, t.sel_bg);
+#endif
     g_current = t;
     g_have_current = 1;
     return 0;

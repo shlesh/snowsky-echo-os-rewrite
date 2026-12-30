@@ -1128,7 +1128,7 @@ static void opt_row(int i, row_t *r)
     if (id == O_ADDPL || id == O_RENAME || id == O_LETTER)
         r->flags = R_CHEV;
     if (id == O_FAV && B.what == AB_ROWS && B.n > 1)
-        snprintf(r->value, sizeof r->value, "%u songs", (unsigned)B.n);
+        snprintf(r->value, sizeof r->value, "%u song%s", (unsigned)B.n, B.n == 1 ? "" : "s");
 }
 
 static void opt_title(char *o, int cap)
@@ -1515,7 +1515,7 @@ int lib_ui_home_value(char *out, int n)
     if (lib_busy(&bv, &pct))
         snprintf(out, (unsigned)n, "indexing %d %%", pct);
     else if (g_lib_view[v].ok && g_lib_view[v].tr.ntracks)
-        snprintf(out, (unsigned)n, "%u songs", (unsigned)g_lib_view[v].tr.ntracks);
+        snprintf(out, (unsigned)n, "%u song%s", (unsigned)g_lib_view[v].tr.ntracks, g_lib_view[v].tr.ntracks == 1 ? "" : "s");
     return 0;
 }
 

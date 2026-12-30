@@ -467,6 +467,31 @@ static const font_t *row_font(unsigned f, const char *s, int *y)
     return ft;
 }
 
+/* The chosen row: the colour c of a layout's on= (LCOL_DEF: none) for what stands at x. On the ECHO one that can be read
+ * whatever theme and layout meet: the theme's colour for words on the highlight that is under it, or without one the plain
+ * words' (a theme whose highlight is a frame has its own for that). */
+static uint16_t sel_color(const lay_el_t *els, int n, int x, unsigned c)
+{
+    const theme_t *t = T;
+#if PANEL_ECHO
+    enum { ACCENT = offsetof(theme_t, accent) / 2u, ON_ACCENT = offsetof(theme_t, on_accent) / 2u,
+           SEL_BG = offsetof(theme_t, sel_bg) / 2u };
+    unsigned under = LCOL_DEF - 1u;
+
+    if (t->grad & 8)                     /* (sel_style=outline) */
+        return c == ON_ACCENT ? t->sel_text : lay_color(c, t->sel_text);
+    if (c != LCOL_DEF)
+        return lay_color(c, 0);
+    for (int k = 0; k < n; k++)
+        if (els[k].kind == LK_SELECT && !(els[k].flags & LG_ALT) && x >= els[k].x && x < els[k].x + els[k].w)
+            under = els[k].color;
+    return under == ACCENT ? t->on_accent : under == LCOL_DEF || under == SEL_BG ? t->sel_text : t->text;
+#else
+    (void)els, (void)n, (void)x;
+    return lay_color(c, t->sel_text);
+#endif
+}
+
 void list_row_draw(const rc_t *c, int y, int sel)
 {
     const theme_t *t = T;
@@ -501,8 +526,8 @@ void list_row_draw(const rc_t *c, int y, int sel)
             ui_frame_rect(x, y + e->y, e->w, e->h, lay_color(e->color, t->divider));
             break;
         case LK_MARK: {
-            uint16_t base = sel ? t->sel_text : off && e->color == LCOL_DEF ? t->text_off : lay_color(e->color, t->text_dim),
-                     on = sel ? t->sel_text : lay_color(e->color2, t->accent);
+            uint16_t chosen = sel_color(els, n, x, LCOL_DEF), base = sel ? chosen : off && e->color == LCOL_DEF ? t->text_off : lay_color(e->color, t->text_dim),
+                     on = sel ? chosen : lay_color(e->color2, t->accent);
 
             if (c->flags & R_PLAYING) {
                 ui_icon(ICON_SPEAKER, x, yb, on);
@@ -516,7 +541,7 @@ void list_row_draw(const rc_t *c, int y, int sel)
 
                 snprintf(nb, sizeof nb, "%u", c->num);
                 f = row_font(e->font, nb, &ny);
-                ui_text(f, e->w, ny, e->h, 2, nb, sel ? t->sel_text : lay_color(e->color, t->text_dim), y, y + RH - 1);
+                ui_text(f, e->w, ny, e->h, 2, nb, sel ? chosen : lay_color(e->color, t->text_dim), y, y + RH - 1);
                 mark_r = e->w + e->h;
             } else if (c->icon != NO_ICON && !(e->flags & LG_SOLID)) {
                 ui_icon(c->icon, x, yb, base);
@@ -530,7 +555,7 @@ void list_row_draw(const rc_t *c, int y, int sel)
                 f = row_font(e->font, c->v, &yb);
                 w = vleft + e->a;
                 ui_text(f, w, yb, e->x + e->w - take - w, 0, c->v,
-                        sel ? lay_color(e->color2, t->sel_text) : off ? t->text_off : lay_color(e->color, t->value), y, y + RH - 1);
+                        sel ? sel_color(els, n, w, e->color2) : off ? t->text_off : lay_color(e->color, t->value), y, y + RH - 1);
             }
             break;
         case LK_LABEL: {
@@ -541,13 +566,13 @@ void list_row_draw(const rc_t *c, int y, int sel)
             if (vleft < r)
                 r = vleft;
             f = (c->flags & R_BOLD) && e->a ? k_lfont[e->a - 1u < 6u ? e->a - 1u : 1u] : row_font(e->font, c->t, &yb);
-            ui_text(f, x, yb, r - x, 0, c->t, sel ? lay_color(e->color2, t->sel_text) : off ? t->text_off : lay_color(e->color, t->text),
+            ui_text(f, x, yb, r - x, 0, c->t, sel ? sel_color(els, n, x, e->color2) : off ? t->text_off : lay_color(e->color, t->text),
                     y, y + RH - 1);
             break;
         }
         case LK_CHEV:
             if (c->flags & R_CHEV) {
-                uint16_t cc = sel ? lay_color(e->color2, t->sel_text) : lay_color(e->color, t->text_dim);
+                uint16_t cc = sel ? sel_color(els, n, x, e->color2) : lay_color(e->color, t->text_dim);
 
                 if (e->flags & LG_ALT)
                     ui_text(k_lfont[e->font < 6u ? e->font : 1u], x, yb, 9, 0, ">", cc, y, y + RH - 1);

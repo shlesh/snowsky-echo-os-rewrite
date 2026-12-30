@@ -29,7 +29,13 @@ tested on the player.
   built-in. A file with sections of its own but no `[header]` gets the header from before the redesign
   (the built-ins' `[header20]`: 20 px, no boxes), so files written for it keep their geometry. The
   built-in screens but idle are written for a 20 px header and move down under a taller one.
-- Settings › Display › Refresh themes reads the layout folder again too.
+- Settings › Display › Refresh themes reads the layout folder again too. On the ECHO it is called Look for new themes and
+  first copies what is new in the card's `GILB/THEMES`, `GILB/THEMES/RETRO`, `GILB/LAYOUTS` and `GILB/APPS` (files up to
+  64 KB) to the internal storage.
+- On the ECHO a theme's file may hold its layout too: sections after its colours. The order: a layout file with the theme's
+  name, the theme's own sections, the Layout setting's file, the built-in.
+- On the ECHO a `[list]` without a `label` 120 px wide or more, and an `[np]` without a `field=title` 80 px wide or more, are
+  not used (the built-in's are), so that no file leaves its user with an empty screen.
 
 ## The file
 

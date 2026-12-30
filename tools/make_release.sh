@@ -19,6 +19,11 @@ sh sim/mkdemo.sh "$work/demo.img"
 
 common() {  # the files both packages have
     cp "$work/demo.img" LICENSE THIRD_PARTY.md release/OFL.txt design/ui-preview.html "$1/"
+    mkdir -p "$1/tools" "$1/docs/images"
+    cp tools/look.py tools/theme_check.py "$1/tools/"
+    cp docs/MAKE_A_LOOK.md docs/LAYOUTS.md "$1/docs/"
+    cp docs/images/looks.png "$1/docs/images/"
+    cp -r themes "$1/"
     cat > "$1/README.txt" <<T
 SNOWSKY ECHO OS $ver - simulator
 
@@ -30,6 +35,8 @@ $2
 Keys: arrow up / down = VOL+ / VOL-, Enter = PLAY, Esc = RETURN, M = MENU, P = POWER.
 Hold a key for its second action. Everything can be changed in Settings > Buttons.
 demo.img holds six made-up songs. What you change is kept in it.
+
+Make your own look: docs/MAKE_A_LOOK.md. Four to start from are in the folder themes.
 
 Source and licence (GPL-3.0): https://github.com/shlesh/snowsky-echo-os-rewrite/tree/v$ver
 T

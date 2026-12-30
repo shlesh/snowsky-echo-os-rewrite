@@ -2307,6 +2307,9 @@ static void theme_refresh(void)
 {
     char nm[THEME_NAME_MAX];
     int n, i;
+#if PANEL_ECHO
+    int got = fs_exists("/SD/GILB") > 0 ? ap_lay_import() : 0;   /* (GILB/ on the card: copied to Internal) */
+#endif
 
     snprintf(nm, sizeof nm, "%s", theme_name(*theme_sel()) ? theme_name(*theme_sel()) : "");
     n = theme_rescan();
@@ -2316,6 +2319,13 @@ static void theme_refresh(void)
     *theme_sel() = (uint8_t)(i < 0 ? 0 : i);
     theme_apply();
     config_save_later();
+#if PANEL_ECHO
+    if (got) {
+        nav_toast(got >> 8 ? ICON_WARN : ICON_CHECK, got >> 8 ? TOAST_WARN : TOAST_TEXT,
+                  got >> 8 ? "New: %d, not usable: %d" : "New: %d from the card", got & 255, got >> 8);
+        return;
+    }
+#endif
     nav_toast(ICON_CHECK, TOAST_TEXT, "Themes: %d", n);
 }
 extern const page_t pg_restore;
@@ -2371,7 +2381,7 @@ static const set_t g_display[] = {
     { ICON_SUN, S_LOOK, 2, 0, "Look", &g_cfg.look, n_look, look_set },   /* Modern, Retro (ui/retro.c), or a bundle */
     { ICON_SUN, S_THEME, 0, 0, "Theme", &g_cfg.theme, 0, theme_apply },
     { ICON_SUN, S_LAYOUT, 0, 0, "Layout", &g_lay_pick, 0, lay_apply },   /* (docs/LAYOUTS.md) */
-    { ICON_UPDATE, S_DO, 0, 0, "Refresh themes", 0, 0, theme_refresh },   /* (RECHORD/THEMES/: theme/theme_store.c) */
+    { ICON_UPDATE, S_DO, 0, 0, PANEL_ECHO ? "Look for new themes" : "Refresh themes", 0, 0, theme_refresh },   /* (RECHORD/THEMES/: theme/theme_store.c) */
     { ICON_SUN, S_SLIDER, 8, 8, "Brightness", &g_cfg.brightness, 0, apply_bright },
     { ICON_MOON, S_CHOICE, 5, 1, "Screen off after", &g_cfg.screen_off, n_screen },
     /* the time in the header; set from Echo Library (services/clock_set.c) */

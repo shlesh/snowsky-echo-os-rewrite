@@ -1,0 +1,61 @@
+# Phosphor: green letters on dark glass, everything in frames.
+background=#020B05
+surface=#06190C
+text=#8DFFAE
+text_dim=#3FA862
+text_off=#1F5A34
+accent=#8DFFAE
+on_accent=#020B05
+danger=#FF6B5A
+success=#D8FF7A
+warn=#FFD35A
+header_bg=#020B05
+divider=#1F6B3B
+sel_bg=#8DFFAE
+sel_text=#020B05
+value=#D8FF7A
+bar_track=#0D3018
+bar_fill=#8DFFAE
+badge_bg=#1F6B3B
+badge_text=#E6FFEE
+hires=#D8FF7A
+scroll=#3FA862
+[np]
+frame 8 32 464 152 color=divider
+text 20 54 440 field=title font=px alt=t17
+text 20 74 440 field=artist font=px color=value
+text 20 92 440 field=album font=px color=text_dim
+badge 20 100 field=codec style=outline
+badge -1 100 field=format style=outline hires=1
+bar 20 122 440 54 kind=spectrum color=accent track=value style=steps off=surface
+bar 8 196 464 8 kind=progress style=steps
+text 8 219 90 field=elapsed font=px
+text 110 219 260 field=queue font=px color=text_dim align=c
+text 382 219 90 field=remaining font=px align=r
+[list]
+row 28
+select 4 1 468 26 color=accent
+mark 12 7 numx=8 numw=20 numy=19 numfont=s8
+value 40 19 416 font=px color=value on=on_accent gap=10
+label 40 19 416 font=px on=on_accent
+chev 456 19 take=14 style=text font=px on=on_accent
+scroll 475 style=outline
+[header]
+height 26
+box 0 0 480 25 color=background
+box 0 25 480 1 color=divider style=dots
+part battery y=18
+part percent font=px y=18 gap=5
+part clock font=px y=18 gap=12 alt=b13
+part volume font=px y=18 gap=12 alt=b13
+part output y=18 gap=12
+part lock y=18 gap=12 color=warn
+part play font=px y=18 gap=10 alt=b13
+title font=px alt=t17 x=34 y=18 ix=12 iy=6
+[idle]
+frame 8 8 464 206 color=divider
+text 40 122 320 field=clock seg=46x63x7 color=accent track=surface
+text 40 152 400 field=date font=px alt=b13 color=text_dim
+box 40 170 400 1 color=divider style=dots
+icon 40 184 color=accent
+text 62 196 380 field=song font=px alt=b13

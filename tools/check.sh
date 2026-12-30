@@ -72,6 +72,7 @@ job storage_layout 0 layout
 job rescue_read 0 python3 -B tools/rescue_read.py --test
 job rescue_write 0 python3 -B tools/rescue_write.py --test
 job theme 0 theme
+job looks 0 python3 -B tools/theme_check.py --test
 job small 0 small
 job powercut 0 powercut
 job fs_write 1 python3 tools/test_fs_write.py

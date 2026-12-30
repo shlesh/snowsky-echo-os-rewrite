@@ -1,0 +1,45 @@
+# Studio: a mixing desk's meter over the whole width, the time in big figures.
+background=#101214
+surface=#1C2024
+text=#EDEFF2
+text_dim=#8D96A1
+text_off=#4D545C
+accent=#FF8A1F
+on_accent=#101214
+danger=#FF4D4D
+success=#4CD964
+warn=#FFC400
+header_bg=#1C2024
+divider=#2E343A
+sel_bg=#FF8A1F
+sel_text=#101214
+value=#6FD3FF
+bar_track=#2E343A
+bar_fill=#FF8A1F
+badge_bg=#2E343A
+badge_text=#EDEFF2
+hires=#6FD3FF
+scroll=#FF8A1F
+[np]
+box 0 26 480 78 color=surface
+cover 12 34 62 noart=hue pause=1
+text 88 52 270 field=title font=t17
+text 88 72 270 field=artist font=m13 color=value
+text 88 90 270 field=album font=b13 color=text_dim
+text 366 62 102 field=elapsed font=d28 align=r color=accent
+text 366 90 102 field=remaining font=b13 align=r color=text_dim
+bar 12 112 456 70 kind=spectrum color=accent track=value style=steps off=surface
+bar 0 194 480 4 kind=progress
+badge 12 204 field=codec
+badge -1 204 field=format hires=1
+text 200 214 268 field=next font=b13 color=text_dim align=r
+[list]
+row 32
+box 0 31 474 1 color=surface
+select 0 0 474 32 color=surface
+select 0 0 4 32 color=accent
+mark 16 9 numx=12 numw=20 numy=21 numfont=s8
+value 44 21 412 font=b13 color=value on=value gap=10
+label 44 21 412 font=b13 bold=m13 on=accent
+chev 456 10 take=14 on=accent
+scroll 476

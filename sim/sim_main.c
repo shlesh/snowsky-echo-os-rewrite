@@ -228,7 +228,7 @@ static void script_step(void)
 static void usage(void)
 {
     fprintf(stderr, "usage: rechord_sim [--sd sd.img] [--scale N] [--script FILE] [--headless] [--gain DB]\n"
-                    "                   [--app adder|rowfall|wallop] internal.img\n"
+                    "                   [--app adder|rowfall|wallop] [--look FILE.txt] internal.img\n"
                     "  make an image from a music folder: sim/mkimage.sh ~/Music internal.img\n");
     exit(2);
 }
@@ -250,6 +250,7 @@ int main(int argc, char **argv)
         else if (!strcmp(argv[i], "--cd-stuck")) sim_cd_stuck = 1;
         else if (!strcmp(argv[i], "--gain") && i + 1 < argc) sim_audio_gain_db(atoi(argv[++i]));
         else if (!strcmp(argv[i], "--app") && i + 1 < argc) { if (sim_app(argv[++i])) return 2; }
+        else if (!strcmp(argv[i], "--look") && i + 1 < argc) { if (sim_look(argv[++i])) return 2; }
         else if (argv[i][0] == '-') usage();
         else img = argv[i];
     }

@@ -96,6 +96,7 @@ jobs:
           mkdir try
           tar -C try -xzf dist/*linux*.tar.gz
           python3 sim/tests/smoke.py try/*/echo-sim try/*/demo.img ${{ steps.version.outputs.version }}
+          python3 try/*/tools/look.py try/*/themes/*.txt --out pictures
       - uses: actions/upload-artifact@v7
         with:
           name: dist
@@ -124,6 +125,7 @@ jobs:
           mkdir try
           python -m zipfile -e dist/*windows*.zip try
           python sim/tests/smoke.py try/*/echo-sim.exe try/*/demo.img ${{ needs.package.outputs.version }}
+          python try/*/tools/look.py "$(ls -d try/*)/themes/Night City.txt" --out pictures
 
   release:
     name: Publish

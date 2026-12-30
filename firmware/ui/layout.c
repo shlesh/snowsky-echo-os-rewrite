@@ -25,6 +25,8 @@
 #include "drivers/text.h"
 #include "services/config.h"
 #include "services/fs.h"
+#include "services/log.h"
+#include "services/watchdog.h"
 #include "services/queue.h"
 #include "theme/theme.h"
 
@@ -385,7 +387,7 @@ static int parse(src_t *s, int skip)
                 g_lrow_n = 0, g_lrow_h = 21;
             else if (sec == 4)
                 g_lhdr_n = 0, g_hdr_h = 20;
-            had |= sec;
+            had |= sec | 32;             /* (32: it has a section, whichever) */
             continue;
         }
         if (sec)
@@ -393,6 +395,10 @@ static int parse(src_t *s, int skip)
     }
     return had;
 }
+
+#if PANEL_ECHO
+static int lower(int c) { return c >= 'A' && c <= 'Z' ? c + 32 : c; }
+#endif
 
 static uint32_t hash(const char *s)
 {
@@ -426,17 +432,56 @@ static fs_file_t *lay_open1(const char *name)
 }
 
 /* The Look's layout file: the theme's own, else the Layout setting's (NULL: the built-in). g_lay_own: 1
- * when it is the theme's own (a bundle is on: Display > Look shows its name, ui/screens.c). */
-static fs_file_t *lay_open(int look)
+ * when it is the theme's own (a bundle is on: Display > Look shows its name, ui/screens.c). A theme's file may have
+ * the layout in itself, after its colours (a pack, one file: docs/MAKE_A_LOOK.md): g_lay_own 2. nth 0: the first of these three
+ * there is, 1: the one after a theme's file that has no sections. */
+static fs_file_t *lay_open(int look, int nth)
 {
-    fs_file_t *f = lay_open1(theme_now(look));
+    fs_file_t *f = nth ? NULL : lay_open1(theme_now(look));
+    char path[80];
 
     g_lay_own = f != NULL;
+    if (!f && !nth && theme_now(look)[0]) {
+        snprintf(path, sizeof path, "%s/%s.txt", look ? THEME_RETRO_DIR : THEME_DIR, theme_now(look));
+        if ((f = fs_open_read(path)) != NULL)
+            g_lay_own = 2;
+    }
     return f ? f : lay_open1(g_cfg.layout[look]);
+}
+
+/* The file's sections but those in skip (parse()), 0 without a file or with none in it */
+static int lay_file(int look, int skip)
+{
+    int had = 0;
+
+    for (int nth = 0; nth < 2; nth++) {
+        src_t s;
+
+        memset(&s, 0, sizeof s);
+        if (!(s.f = lay_open(look, nth)))
+            return 0;
+        had = parse(&s, skip);
+        fs_close(s.f);
+        if ((had & 32) || g_lay_own != 2)
+            break;                       /* (a theme's file without a layout: the setting's) */
+    }
+    return had;
 }
 
 /* The Look's layout parsed into g_lay and g_lrow if it is not already: the file's sections, the
  * built-in's for those it does not have. */
+#if PANEL_ECHO
+/* One of the elements shows a row's words or the song's title, at least w wide, in the first h rows. */
+static int shows(const lay_el_t *e, int n, int kind, int w, int h)
+{
+    for (; n > 0; n--, e++)
+        if (e->kind == kind && (kind != LK_TEXT || e->field == LF_TITLE) && e->w >= w && e->x >= 0 && e->x + w <= DISPLAY_W &&
+            e->y >= 10 && e->y <= h)
+            return 1;
+    return 0;
+}
+#endif
+
 int lay_load(void)
 {
     int look = g_cfg.look ? 1 : 0, had = 0;
@@ -447,17 +492,20 @@ int lay_load(void)
     if (g_lay_key == key && g_lay_n)
         return 1;
     g_lay_key = key;
-    memset(&s, 0, sizeof s);
-    if ((s.f = lay_open(look)) != NULL) {
-        had = parse(&s, 0);
-        fs_close(s.f);
-    }
+    had = lay_file(look, 0);
+#if PANEL_ECHO
+    /* rows without words, or no title: the built-in's, or a file could leave its user with an empty screen */
+    if (!shows(g_lrow, g_lrow_n, LK_LABEL, 120, g_lrow_h))
+        had &= ~2;
+    if (!shows(g_lay, g_lay_n, LK_TEXT, 80, DISPLAY_H))
+        had &= ~1;
+#endif
     memset(&s, 0, sizeof s);
     if (!(s.mem = ap_lay_builtin(look))) {   /* (the built-ins cannot be had: tried again at the next list) */
         g_lay_key = -1;
         return 0;
     }
-    parse(&s, had | (had && !(had & 4) ? 4 : 16));
+    parse(&s, had | (!PANEL_ECHO && (had & 32) && !(had & 4) ? 4 : 16));   /* (no file for the ECHO is that old) */
     return 1;
 }
 
@@ -474,11 +522,7 @@ int lay_screen(int id)
     g_lscr_n = 0;
     g_lscr_row = 18;
     s_sstrn = 0;
-    memset(&s, 0, sizeof s);
-    if ((s.f = lay_open(look)) != NULL) {        /* (as lay_load: the theme's own, else the setting's) */
-        had = parse(&s, 23) & 8;
-        fs_close(s.f);
-    }
+    had = lay_file(look, 23) & 8;        /* (as lay_load: the theme's own, else the setting's) */
     if (!had) {
         memset(&s, 0, sizeof s);
         if ((s.mem = ap_lay_builtin(look)) != NULL)
@@ -774,3 +818,92 @@ int lay_scan(char (*names)[LAY_NAME], int max)
     g_lay_key = -1;                      /* (a file may have changed: parsed again at the next draw) */
     return (S.n + 1) | pick << 8;
 }
+
+#if PANEL_ECHO
+/* ---- new looks from the card ------------------------------------------------------------------- */
+
+static char s_name[64];                  /* the file pick_file() stopped at */
+static unsigned s_skip, s_seen;
+
+static int pick_file(void *u, const char *name, const fs_ref_t *ref)
+{
+    size_t n = strlen(name);
+    const char *e = name + n - 4;
+
+    (void)u, (void)ref;
+    if (fs_scan_stat()->is_dir || n < 5 || n >= sizeof s_name || name[0] == '.' || e[0] != '.' ||
+        !((lower(e[1]) == 't' && lower(e[2]) == 'x' && lower(e[3]) == 't') ||
+          (lower(e[1]) == 'a' && lower(e[2]) == 'p' && lower(e[3]) == 'p')) || s_seen++ < s_skip)
+        return 0;
+    memcpy(s_name, name, n + 1);
+    return 1;
+}
+
+/* from over to, when they differ: 1, 0 (the same already), < 0 (not copied; to is as it was) */
+static int copy_new(const char *from, const char *to, const char *tmp)
+{
+    char x[128], y[128];
+    fs_file_t *f = fs_open_read(from), *g;
+    long n, size, at = 0;
+    int same;
+
+    if (!f)
+        return -1;
+    size = fs_file_size(f);
+    if (size <= 0 || size > 65536) {
+        fs_close(f);
+        return -1;
+    }
+    g = fs_open_read(to);
+    same = g && fs_file_size(g) == size;
+    while (same && (n = fs_read(f, x, sizeof x)) > 0)
+        same = fs_read(g, y, sizeof y) == n && !memcmp(x, y, (size_t)n);
+    fs_close(g);
+    if (same || fs_seek(f, 0) < 0 || !(g = fs_open_write(tmp))) {
+        fs_close(f);
+        return same ? 0 : -1;
+    }
+    while (at < size && (n = fs_read(f, x, sizeof x)) > 0 && fs_write(g, x, (unsigned long)n) == n)
+        at += n;
+    fs_close(f);
+    if (fs_close(g) < 0 || at != size) {
+        fs_remove(tmp);
+        return -1;
+    }
+    fs_remove(to);
+    return fs_rename(tmp, to) < 0 ? -1 : 1;
+}
+
+/* Display > Look for new themes: the card's themes, layouts and games (its GILB folder) copied to Internal's, so that
+ * they stay when the card goes. How many were new or changed | how many could not be copied << 8. */
+int lay_import(void)
+{
+    static const char *const k_dirs[] = { "GILB", "GILB/THEMES", "GILB/THEMES/RETRO", "GILB/LAYOUTS", "GILB/APPS" };
+    char from[96], to[96], tmp[40];
+    int got = 0, bad = 0;
+
+    for (int d = 1; d < 5; d++)
+        for (s_skip = 0; s_skip < 64; s_skip++) {
+            int r;
+
+            s_seen = 0;
+            s_name[0] = 0;
+            snprintf(from, sizeof from, "/SD/%s", k_dirs[d]);
+            if (fs_scan(from, pick_file, 0) < 0 || !s_name[0])
+                break;
+            for (int k = 0; k <= d && !s_skip; k++) {   /* (the folders, once: there already is fine) */
+                snprintf(to, sizeof to, "/Internal/%s", k_dirs[k]);
+                (void)fs_mkdir(to);
+            }
+            snprintf(from, sizeof from, "/SD/%s/%s", k_dirs[d], s_name);
+            snprintf(to, sizeof to, "/Internal/%s/%s", k_dirs[d], s_name);
+            snprintf(tmp, sizeof tmp, "/Internal/%s/NEW.TMP", k_dirs[d]);
+            r = copy_new(from, to, tmp);
+            watchdog_feed();
+            log_printf("looks: %s: %d", to + 10, r);
+            got += r > 0;
+            bad += r < 0;
+        }
+    return got | bad << 8;
+}
+#endif

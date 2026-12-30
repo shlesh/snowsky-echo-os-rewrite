@@ -123,6 +123,7 @@ void cpu_wait_tick(void)
         g_sim_off = 1;
         pthread_exit(NULL);
     }
+    sim_look_run();                    /* --look: a theme's file, each time it is saved */
     sim_app_run();                     /* --app: a game, once the firmware is up */
 }
 

@@ -42,6 +42,18 @@ def disk(path, sectors, start, folder, files):
     run("mcopy", "-i", at, *files, "::/%s/" % folder)
 
 
+def looks(folder):
+    folder = os.path.join(os.path.dirname(HERE), folder)
+    return [os.path.join(folder, n) for n in sorted(os.listdir(folder)) if n.endswith(".txt")]
+
+
+NOISE = bytes((i * i * 31 + i * 7 + (i >> 5)) & 255 for i in range(9000))
+BAD = (("A noise.txt", NOISE), ("A empty.txt", b""), ("A huge.txt", b"text=#000000\n" * 6000),
+       ("A same.txt", b"background=#000000\ntext=#000000\nsel_bg=#101010\nsel_text=#101010\n[np]\n[list]\n[header]\n"),
+       ("A numbers.txt", b"text=#1\n[np]\n" + b"text -99999 99999999999 -1 field=title font=t17 wrap=2 seg=99x99x99\n" * 40 +
+        b"cover 470 210 900\nbar 1 1 9999 9999 kind=spectrum\n[list]\nrow 99\nlabel 9 9 9 font=\n"))
+
+
 def prepare(d):
     from echo_full import MUSIC, SECTORS
     songs = []
@@ -52,7 +64,23 @@ def prepare(d):
             "-ac", 2, "-sample_fmt", fmt, "-metadata", "title=Song " + name[:2], songs[-1])
         run("ffmpeg", "-loglevel", "error", "-y", "-i", songs[-1], "-f", "s32le", os.path.join(d, name[:2] + ".raw"))
     disk(os.path.join(d, "music.img"), SECTORS - MUSIC, PART, "Music", songs)
-    disk(os.path.join(d, "card.img"), 16 * 2**21, 0, "Rock", songs[:1])
+    card = os.path.join(d, "card.img")
+    disk(card, 16 * 2**21, 0, "Rock", songs[:1])
+    run("cp", "--sparse=always", card, os.path.join(d, "looks.img"))
+    run("cp", "--sparse=always", os.path.join(d, "music.img"), os.path.join(d, "looks_in.img"))
+    with open(os.path.join(d, "GILB.TXT"), "w") as f:
+        f.write("theme=A numbers\nlayout=A numbers\n")
+    run("mcopy", "-i", "%s@@%d" % (os.path.join(d, "looks_in.img"), PART * 512), os.path.join(d, "GILB.TXT"), "::/")
+    for at in os.path.join(d, "looks.img"), "%s@@%d" % (os.path.join(d, "looks_in.img"), PART * 512):
+        # every look we give away, and files that are none
+        run("mmd", "-i", at, "::/GILB", "::/GILB/THEMES", "::/GILB/LAYOUTS", "::/GILB/APPS")
+        run("mcopy", "-i", at, *looks("themes"), "::/GILB/THEMES/")
+        run("mcopy", "-i", at, *looks("themes/layouts"), "::/GILB/LAYOUTS/")
+        for name, b in BAD:
+            with open(os.path.join(d, "bad"), "wb") as f:
+                f.write(b)
+            run("mcopy", "-i", at, os.path.join(d, "bad"), "::/GILB/THEMES/" + name)
+            run("mcopy", "-i", at, os.path.join(d, "bad"), "::/GILB/LAYOUTS/" + name)
 
 
 class Test:
@@ -61,11 +89,11 @@ class Test:
         self.a, self.f, self.d, self.lines, self.shots = a, echo_full, a.work, {}, 0
         with open(a.img, "rb") as f:
             self.image = f.read()
-        self.new = {}
+        self.new, self.music_img = {}, "music.img"
 
     def player(self, storage=True, card=False):
         f = self.f
-        m = f.Medium(f.SECTORS, os.path.join(self.d, "music.img"), f.MUSIC, f.MUSIC) if storage else None
+        m = f.Medium(f.SECTORS, os.path.join(self.d, self.music_img), f.MUSIC, f.MUSIC) if storage else None
         if m:
             m.put(f.FW1, self.image)
             m.new.update(self.new)
@@ -73,8 +101,8 @@ class Test:
         self.lines = {}
         return p
 
-    def card(self):
-        return self.f.Medium(16 * 2**21, os.path.join(self.d, "card.img"))
+    def card(self, name="card.img"):
+        return self.f.Medium(16 * 2**21, os.path.join(self.d, name))
 
     def wait(self, ms, until=lambda: False):
         end = self.p.us + ms * 1000
@@ -84,8 +112,8 @@ class Test:
             for l in self.p.text().split("\n"):
                 self.lines[l] = None
 
-    def press(self, keys):
-        """Short presses; +key: held for 1.15 s."""
+    def press(self, keys, gap=400):
+        """Short presses with gap ms after each; +key: held for 1.15 s."""
         for k in keys.split():
             ms, k = (1150, k[1:]) if k[0] == "+" else (90, k)
             if k == "power":
@@ -94,7 +122,7 @@ class Test:
                 self.p.adc[1] = KEYS[k]
             self.wait(ms)
             self.p.inputs[2, 5], self.p.adc[1] = 0, 1023
-            self.wait(400)
+            self.wait(gap)
             self.shot(k)
 
     def shot(self, what):
@@ -141,6 +169,26 @@ class Test:
         for i in range(0, k, 4096):
             check(got[i:i + 4096] == want[i:i + 4096], "song %d differs at sample %d" % (n + 1, i // 8))
         return len(got) // 8, len(want) // 8
+
+    def after(self):
+        """The music storage as the player leaves it: its partition as a file, its file system without a fault."""
+        path = os.path.join(self.d, self.a.one + ".part")
+        with open(os.path.join(self.d, self.music_img), "rb") as f, open(path, "wb") as g:
+            f.seek(PART * 512)
+            n, zero = 0, bytes(1 << 20)
+            while b := f.read(1 << 20):
+                if b != zero:
+                    g.seek(n)
+                    g.write(b)
+                n += len(b)
+            g.truncate(n)
+            for lba, b in self.p.emmc.m.new.items():
+                if lba >= self.f.MUSIC + PART:
+                    g.seek((lba - self.f.MUSIC - PART) * 512)
+                    g.write(b)
+        r = subprocess.run(["fsck.fat", "-n", path], capture_output=True, text=True)
+        check(r.returncode == 0, "fsck.fat: " + r.stdout[-300:])
+        return path
 
     # ---- the tests
     def music(self):
@@ -245,27 +293,8 @@ class Test:
         self.said("ui: power off")
         check(self.p.level(0, 14) == 0 and self.p.level(2, 0) == 0, "off without the supply switched off")
         self.new = self.p.emmc.m.new
-        path = os.path.join(self.d, "after.img")
-        run("cp", "--sparse=always", os.path.join(self.d, "music.img"), path)
-        with open(path, "r+b") as f:
-            for lba, b in self.new.items():
-                if lba >= self.f.MUSIC:
-                    f.seek((lba - self.f.MUSIC) * 512)
-                    f.write(b)
-        text = subprocess.run(["mtype", "-i", "%s@@%d" % (path, PART * 512), "::/GILB.TXT"], capture_output=True).stdout
+        text = subprocess.run(["mtype", "-i", self.after(), "::/GILB.TXT"], capture_output=True).stdout
         check(b"shuffle" in text, "the setting is not in GILB.TXT")
-        part = os.path.join(self.d, "after.part")
-        with open(path, "rb") as f, open(part, "wb") as g:
-            f.seek(PART * 512)
-            n, zero = 0, bytes(1 << 20)
-            while b := f.read(1 << 20):
-                if b != zero:
-                    g.seek(n)
-                    g.write(b)
-                n += len(b)
-            g.truncate(n)
-        r = subprocess.run(["fsck.fat", "-n", part], capture_output=True, text=True)
-        check(r.returncode == 0, "fsck.fat: " + r.stdout[-300:])
         self.start()
         self.said("cfg: play shuffle")
         check("Internal indexed" not in self.log() or ", 3 reused" in self.log(), "the library is read again")
@@ -280,6 +309,57 @@ class Test:
             if i < 2:
                 self.press("up")
         self.said("+ADDER start", "+ROWFALL start", "+WALLOP start")
+
+    def new_looks(self):
+        """Themes and layouts from a card, broken ones among them, are copied while music plays, and shown."""
+        self.start()
+        self.p.card.m, self.p.inputs[0, 11] = self.card("looks.img"), 0
+        self.wait(1500)
+        self.press("dn play play play play")
+        self.press("back back back back", gap=160)
+        self.press("up up up up up up up play up play up up up play", gap=120)
+        self.wait(1500)
+        self.shot("copied")
+        self.said("New: ", "A noise.txt: 1", "A empty.txt: -1", "A huge.txt: -1")
+        self.wait(6000, lambda: len(self.p.sound) == 3 and self.p.block is None)
+        for i in range(3):
+            got, want = self.same(i, self.p.sound[i])
+            check(got == want, "song %d: %d samples of %d" % (i + 1, got, want))
+        self.wait(1500)                      # (GILB.TXT is saved when the music ends: not in the middle of it)
+        part = self.after()
+        for folder in "THEMES", "LAYOUTS":
+            for p in looks("themes" if folder == "THEMES" else "themes/layouts"):
+                r = subprocess.run(["mtype", "-i", part, "::/GILB/%s/%s" % (folder, os.path.basename(p))], capture_output=True)
+                with open(p, "rb") as f:
+                    check(r.stdout == f.read(), "not copied: " + p)
+        r = subprocess.run(["mdir", "-b", "-i", part, "::/GILB/THEMES"], capture_output=True, text=True).stdout
+        check("huge" not in r and "NEW.TMP" not in r, "copied, but should not be: " + r)
+
+    def every_look(self):
+        """Every theme file, the broken ones too, on a player that starts with a broken one: no fault, always readable."""
+        self.music_img = "looks_in.img"
+        self.start()
+        for keys in ("dn", "play play play", "play"):       # Home, the songs, Now Playing
+            self.press(keys)
+            self.readable(keys)
+        self.press("back back back back", gap=160)
+        self.press("up up up up up up up play up play up play", gap=120)
+        self.press("dn dn dn")               # (Theme's list shows each theme as the cursor comes to it)
+        for i in range(len(looks("themes")) + len(BAD)):
+            self.readable("look %d" % i)
+            self.press("up", gap=250)
+        self.press("play back")
+        self.readable("Display")
+        self.wait(500)
+        self.after()
+
+    def readable(self, what):
+        """Below the header something stands out from the background."""
+        px = struct.unpack("<%dH" % (len(self.p.frame) // 2), self.p.frame)[480 * 30:]
+        light = [(c >> 11) * 5 + (c >> 5 & 63) * 5 + (c & 31) * 2 for c in px[::3]]
+        back = max(set(light), key=light.count)
+        n = sum(1 for v in light if abs(v - back) >= 80)
+        check(n >= 100, "%s: nothing to read on the screen (%d)" % (what, n))
 
     def cable(self):
         """A cable in and out: the question, no jump to 100 %, and music goes on."""
@@ -307,7 +387,7 @@ class Test:
         check(len(self.p.sound) > 0 and self.same(0, self.p.sound[0])[0] > 80000, "the music stopped")
 
 
-TESTS = ["off_and_on", "music", "keys_at_start", "card_change", "bluetooth", "games", "cable", "hang", "crash",
+TESTS = ["off_and_on", "music", "keys_at_start", "card_change", "bluetooth", "games", "new_looks", "every_look", "cable", "hang", "crash",
          "dead_storage"]
 
 

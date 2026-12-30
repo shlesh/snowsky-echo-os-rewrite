@@ -14,8 +14,8 @@ animation or Bluetooth. Code that is not needed all the time is loaded only whil
 - [ ] **New look**: Now Playing, quick panel, button hints, animations (sketch: [ui-preview.html](../design/ui-preview.html))
 - [ ] **More to customize**: colours, fonts, layouts, animations, what Home and Now Playing show
 - [x] **Many built-in themes**: 26, six colours each for the new ones, checked for readable text
-- [ ] **Themes and UIs as files to install**: one file each, checked before use, chosen and removed on the player.
+- [x] **Themes and UIs as files to install**: one file each, checked before use, chosen and removed on the player.
       From the SD card or USB. Not over Bluetooth: the ECHO's Bluetooth module has no way to receive files
 - [ ] **More Bluetooth features**, within what the module offers: finding and connecting headphones, their keys, volume
 - [x] **A few small games**, loaded only while you play them: [GAMES.md](GAMES.md). In the simulator; not yet on a player
-- [ ] **A guidebook** for making and sharing your own themes and UIs, also with the help of an AI agent
+- [x] **A guidebook** ([MAKE_A_LOOK.md](MAKE_A_LOOK.md)) for making and sharing your own themes and UIs, also with the help of an AI agent

@@ -293,7 +293,7 @@ class Decoder:
     def go(self, pc):
         self.why = None
         try:
-            self.uc.emu_start(pc | 1, 0xFFFFFFF0, 4_000_000)
+            self.uc.emu_start(pc | 1, 0xFFFFFFF0, count=400_000_000)
         except UcError as e:
             self.error = self.error or Harm("the decoders' core: %s at 0x%08X" % (e, self.uc.reg_read(UC_ARM_REG_PC)))
         if self.error:
@@ -328,6 +328,7 @@ def interrupt(uc, at, go):
     uc.mem_write(frame, struct.pack("<8I", *regs[:4], regs[12], lr, pc & ~1, psr))
     uc.reg_write(UC_ARM_REG_SP, frame)
     uc.reg_write(UC_ARM_REG_LR, BACK | 1)
+    uc.reg_write(UC_ARM_REG_XPSR, psr & ~0x0600FC00)         # (not in the middle of an IT block)
     uc.reg_write(UC_ARM_REG_IPSR, 15)
     while go(at) != "back":
         at = uc.reg_read(UC_ARM_REG_PC)
@@ -446,7 +447,7 @@ class Player(Echo):
         """Runs until something needs this class, then lets the time pass that it waits for; the reason."""
         self.why = None
         try:
-            self.uc.emu_start(pc | 1, 0xFFFFFFF0, 300_000 >> min(self.stuck, 7))     # (short once nothing happens any more)
+            self.uc.emu_start(pc | 1, 0xFFFFFFF0, count=1_000_000 >> min(self.stuck, 7))     # (few once nothing happens any more)
         except UcError as e:
             if self.faults and not self.error:
                 self.faults = False

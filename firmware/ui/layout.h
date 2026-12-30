@@ -21,7 +21,12 @@
 #define LSCR_MAX 16                      /* the screen shown's ([question], [slider], [info], ...) */
 #define LSCR_STR 48                      /* bytes for its own words (text="...") */
 #define LAY_STR 160                      /* bytes for a layout's own words (text="...") */
-#define LAY_FILES 8                      /* layout files listed (GILB/LAYOUTS/<name>.txt) */
+#if PANEL_ECHO
+#define LAY_FILES 16
+#else
+#define LAY_FILES 8
+#endif
+/* LAY_FILES: layout files listed (GILB/LAYOUTS/<name>.txt) */
 #define LAY_NAME 24
 extern uint8_t g_lay_own;              /* the layout in use is the theme's own (a bundle: ui/layout.c) */
 #define LAY_DIR "/Internal/GILB/LAYOUTS"
@@ -131,6 +136,8 @@ int ap_lay_scan(char (*names)[LAY_NAME], int max);   /* the Layout picker's list
                                           * GILB/LAYOUTS/'s names; how many | the current one's place << 8 */
 int ap_lay_load(void);                   /* the Look's layout parsed into g_lay / g_lrow, if g_lay_key says
                                           * it is not (ui/nav.c: before a list is drawn) */
+int ap_lay_import(void);                 /* the ECHO: the card's themes, layouts and games copied to Internal:
+                                          * how many new ones | how many could not be copied << 8 */
 int ap_lay_screen(int id);               /* a screen's section (LS_*) parsed into g_lscr */
 const char *ap_lay_builtin(int look);    /* the Look's built-in layout (the layb overlay), NULL */
 
@@ -153,5 +160,6 @@ int lay_np(int band);
 int lay_scan(char (*names)[LAY_NAME], int max);
 int lay_load(void);
 int lay_screen(int id);
+int lay_import(void);
 
 #endif /* RECHORD_LAYOUT_H */

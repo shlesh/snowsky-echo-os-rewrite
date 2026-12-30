@@ -1,0 +1,59 @@
+# Gallery: the cover as big as the screen allows, dark words on paper.
+background=#F4F0E6
+surface=#E6DFCF
+text=#1E1B16
+text_dim=#6E6656
+text_off=#AAA18E
+accent=#B5381F
+on_accent=#FFFFFF
+danger=#B3001E
+success=#2D7D46
+warn=#9A5B00
+header_bg=#F4F0E6
+divider=#CFC5AF
+sel_bg=#1E1B16
+sel_text=#F4F0E6
+value=#B5381F
+bar_track=#D8CFBB
+bar_fill=#1E1B16
+badge_bg=#1E1B16
+badge_text=#F4F0E6
+hires=#B5381F
+scroll=#B5381F
+[np]
+cover 0 26 196 noart=hue pause=1
+text 214 58 252 field=title font=t17 wrap=2 up=4 grow=18
+text 214 80 252 field=artist font=m13 color=accent flow=1
+text 214 98 252 field=album font=b13 color=text_dim flow=1
+badge 214 126 field=codec
+badge -1 126 field=format hires=1
+text 214 176 150 field=elapsed font=d28
+text 376 176 90 field=remaining font=b13 color=text_dim align=r
+bar 214 184 252 3 kind=progress color=accent
+text 214 212 252 field=next font=b13 color=text_dim
+[list]
+row 32
+select 0 0 480 32 color=sel_bg
+box 14 31 446 1 color=divider
+mark 14 9 numx=10 numw=20 numy=21 numfont=s8
+value 42 21 414 font=b13 color=value gap=10
+label 42 21 414 font=m13
+chev 456 10 take=14 color=text_off
+scroll 476
+[header]
+height 26
+box 0 0 480 25 color=background
+box 0 25 480 1 color=divider
+part battery y=18
+part clock font=b13 y=18 gap=10 color=text
+part volume font=b13 y=18 gap=12 color=text_dim
+part output y=18 gap=12
+part lock y=18 gap=12 color=warn
+part play font=b13 y=18 gap=10 color=accent
+title font=t17 x=14 y=19 ix=450 iy=-20 on=accent count=19
+[idle]
+text 24 116 432 field=clock seg=40x60x5 track=background
+text 24 150 432 field=date font=t17 color=accent
+box 24 168 432 1 color=divider
+text 24 196 432 field=song font=m13 color=text_dim
+text 376 34 80 field=battery font=m13 align=r color=text_dim
