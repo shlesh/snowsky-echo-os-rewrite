@@ -65,6 +65,7 @@ job font 4 drivers test_font_ppm "$out/font.ppm"
 job text 1 drivers test_text firmware/drivers/tests/golden firmware/drivers/fonts/deva_hb.txt "$out"
 job storage_layout 0 layout
 job rescue_read 0 python3 -B tools/rescue_read.py --test
+job rescue_write 0 python3 -B tools/rescue_write.py --test
 job theme 0 theme
 job small 0 small
 job powercut 0 powercut
