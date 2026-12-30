@@ -1,4 +1,4 @@
-/* wallop_rules.h -- the brick breaker's rules: no screen, no clock, no API (games/tests/test_rules.c).
+/* wallop_rules.h -- the brick breaker's rules: no screen, no clock, no API (games/tests/rules_test.c).
  *
  * Everything is in the field's own pixels; positions and speeds have 8 bits below the point. The ball is a
  * square for the rules: it moves across, then down, and turns back on what it would run into. */
@@ -19,7 +19,7 @@ typedef struct {
     int16_t ball, bat_w, bat_h, bat_y;
     uint8_t state, balls, level, hits;      /* hits: the bat's with this ball, which make it faster */
     int8_t dir;                             /* the bat's way, and for how many steps */
-    uint8_t run;
+    uint8_t run, dry;                       /* dry: the bat's hits since the last brick */
     uint8_t brick[WALLOP_ROWS][WALLOP_COLS];    /* hits it still takes */
     uint8_t left_over;                      /* bricks still there */
     int32_t x, y, vx, vy, bat;              /* the ball's corner and speed, the bat's left end: 24.8 */

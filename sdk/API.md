@@ -4,7 +4,7 @@ Everything a program gets from GILB, function by function. The source of truth i
 [`include/gilb_app.h`](include/gilb_app.h); [`README.md`](README.md) has how to build a program, and
 [`../docs/PROGRAMS.md`](../docs/PROGRAMS.md) how the loader works inside the firmware.
 
-This page is for API **version 6** (GILB built with `PROGRAMS=1`, 2026-11-27).
+This page is for API **version 7** (a firmware built with `PROGRAMS=1`).
 
 ## A program's shape
 
@@ -62,7 +62,8 @@ if (api->version >= 3 && api->api_size >= sizeof(gilb_api_t))
 
 ## The screen
 
-The panel is 320 × 170, RGB565 (5 bits red, 6 green, 5 blue), with (0, 0) at the top left. There's
+The panel is 480 × 222 on the SNOWSKY ECHO and 320 × 170 on the Echo Mini: read `api->screen_w` and
+`api->screen_h`. RGB565 (5 bits red, 6 green, 5 blue), with (0, 0) at the top left. There's
 no frame buffer in GILB: a program sends rectangles of pixels.
 
 ### `void blit(int x, int y, int w, int h, const uint16_t *px, int pitch)`
@@ -90,6 +91,19 @@ program ends.
 
 GILB's 8 × 8 font: 8 bytes, one per row from the top, with bit 7 as the leftmost pixel. It covers
 `' '`..`'~'`; anything else gives `'?'`. Draw text by setting the pixels whose bits are 1.
+
+### `int colors(uint16_t *out, int max)` (version 7)
+
+The colours of the user's theme, so that a program looks like the rest of the player. Fills up to `max` colours
+into `out` in the order of `GC_BACK`, `GC_SURFACE`, `GC_TEXT`, `GC_DIM`, `GC_ACCENT`, `GC_DANGER`, `GC_SUCCESS`,
+`GC_WARN`, `GC_DIVIDER`, `GC_ON_ACCENT`, and returns how many.
+
+### `int text(int font, const gilb_box_t *box, int align, const char *s, uint16_t fg, uint16_t bg)` (version 7)
+
+One line of UTF-8 text in one of the player's own fonts: `GT_SMALL` (9 pixels high), `GT_BODY` and `GT_HEAD` (22),
+`GT_TITLE` (20), `GT_BIG` (32, digits and capitals only). It paints the whole box in `bg` and the text on it,
+centred up and down, and `GA_LEFT`, `GA_CENTER` or `GA_RIGHT` across. It is on the screen when the call returns.
+Returns the text's width; with `box` 0 it only measures.
 
 ## Buttons
 
@@ -119,6 +133,12 @@ The gestures, in the order a press makes them:
 | `GE_CHORD` | Two buttons together. |
 
 For a game, treat `GE_DOWN` as "pressed" and `GE_TAP` or `GE_RELEASE` as "let go".
+
+### `int down(void)` (version 7)
+
+The button that reads as pressed at this moment, `GK_NONE` for none. Not POWER. The five buttons share one wire, so it
+is one at most. `key` is right for nearly everything; this tells whether a button is still held after a
+`GE_CHORD`, which no release follows.
 
 **Leaving:** holding POWER for 2 seconds always works (see `poll`). Programs should also leave on
 their own key, such as BACK held.

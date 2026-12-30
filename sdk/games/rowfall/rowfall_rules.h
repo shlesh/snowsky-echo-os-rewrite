@@ -1,4 +1,4 @@
-/* rowfall_rules.h -- the falling blocks' rules: no screen, no clock, no API (games/tests/test_rules.c).
+/* rowfall_rules.h -- the falling blocks' rules: no screen, no clock, no API (games/tests/rules_test.c).
  *
  * Nine shapes of two, three and four squares fall into a well 10 wide and 16 high. A full row goes away. No
  * shape is longer than three squares, so three rows are the most that can go at once. */

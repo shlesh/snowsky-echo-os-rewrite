@@ -45,7 +45,7 @@ VERSION ?=
 # 64-bit PC the dangerous ones (a pointer through an int, a function used without a prototype)
 # are errors here, so the simulator never runs code that would silently truncate a pointer.
 CFLAGS  ?= -O1 -g
-CFLAGS  += -std=gnu11 -D_DEFAULT_SOURCE -DRECHORD_SIM -DRECHORD_AP_BUILD -DBOARD=$(BOARD_ID) -DPANEL_ECHO=$(PANEL_ECHO) -DRECHORD_LISTS_REVERSED=$(REVERSE_LISTS) -DRECHORD_VOLUME_SWAPPED=$(SWAP_VOLUME) \
+CFLAGS  += -std=gnu11 -D_DEFAULT_SOURCE -DRECHORD_SIM -DRECHORD_AP_BUILD -DBOARD=$(BOARD_ID) -DPANEL_ECHO=$(PANEL_ECHO) -DGILB_PROGRAMS=1 -DRECHORD_LISTS_REVERSED=$(REVERSE_LISTS) -DRECHORD_VOLUME_SWAPPED=$(SWAP_VOLUME) \
            $(if $(VERSION),-DOS_VERSION='"$(VERSION)"') \
            -Wall -Wno-unused-parameter -Wno-unused-variable -Wno-unused-function \
            -Wno-unused-but-set-variable -Wno-missing-braces -Wno-format-truncation \
@@ -67,7 +67,7 @@ FW_SRCS := \
   drivers/fonts/fonts_blob.c \
   services/log.c services/input.c services/scratch.c services/fs_target.c services/fs_write_ext.c \
   services/sdcard.c services/cjk_font.c services/screenshot.c services/tags.c services/dirlist.c services/queue.c \
-  services/config.c services/keyseq.c services/prg_api.c \
+  services/config.c services/keyseq.c services/prg_api.c services/prg_list.c \
   services/lib_coll.c services/lib_io.c services/lib_sort.c services/lib_scan.c services/lib_dir.c \
   services/lib_build.c services/lib_idx.c services/lib_fsx.c services/lib_job.c services/lib_m3u.c \
   services/lib_tags.c services/lib_plat.c services/lyrics.c services/tags_rg.c audio/rg_read.c \

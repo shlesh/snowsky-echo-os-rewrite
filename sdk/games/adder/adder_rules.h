@@ -1,4 +1,4 @@
-/* adder_rules.h -- the snake's rules: no screen, no clock, no API (games/tests/test_rules.c checks them). */
+/* adder_rules.h -- the snake's rules: no screen, no clock, no API (games/tests/rules_test.c checks them). */
 #ifndef ADDER_RULES_H
 #define ADDER_RULES_H
 #include <stdint.h>

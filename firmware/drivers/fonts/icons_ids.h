@@ -42,6 +42,7 @@ enum {
     ICON_DAC,
     ICON_CHARGE,
     ICON_LETTER,
+    ICON_GAMEPAD,      /* (not in GILB's generator: drawn by hand here) */
     ICON_COUNT
 };
 #define ICON_HAS_HALF 0

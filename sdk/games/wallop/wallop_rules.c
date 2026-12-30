@@ -35,7 +35,7 @@ static void build(wallop_t *g)
             g->left_over += g->brick[r][c] != 0;
         }
     g->state = WA_READY;
-    g->hits = 0;
+    g->hits = g->dry = 0;
     on_bat(g);
 }
 
@@ -135,6 +135,7 @@ static int smash(wallop_t *g, int32_t x, int32_t y)
         for (int c = at[0]; c <= at[1]; c++)
             if (g->brick[r][c]) {
                 hit = 1;
+                g->dry = 0;
                 g->score += 5u;
                 if (!--g->brick[r][c]) {
                     g->score += 5u;
@@ -199,7 +200,14 @@ int wallop_step(wallop_t *g, int dir)
 
         if (g->hits < 60)
             g->hits++;
-        send(g, way < 0 ? 0 : way >= WAYS ? WAYS - 1 : (int)way);
+        way = way < 0 ? 0 : way >= WAYS ? WAYS - 1 : way;
+        /* From corner to corner the bat, stopped by the edge, meets it at the same place for ever: after
+         * a few times without a brick it takes a way of its own. */
+        if (++g->dry > 6) {
+            g->dry = 4;
+            way = (int32_t)(kit_random(&g->rng) % WAYS);
+        }
+        send(g, (int)way);
         g->y = on;
     } else {
         g->y = y;
@@ -210,7 +218,7 @@ int wallop_step(wallop_t *g, int dir)
         g->state = WA_CLEARED;
     } else if (g->y > (g->h - g->ball) * 256) {
         g->balls--;
-        g->hits = 0;
+        g->hits = g->dry = 0;
         g->state = g->balls ? WA_READY : WA_OVER;
         if (g->balls)
             on_bat(g);

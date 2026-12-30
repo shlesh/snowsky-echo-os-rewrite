@@ -39,7 +39,6 @@ typedef struct { const page_t *p; int16_t cur, top, arg; } ent_t;
 static ent_t s_nav[NAV_MAX];
 static int s_n;
 
-typedef struct { uint16_t id, num; uint8_t icon, flags; char t[160]; char v[48]; } rc_t;
 static struct {                           /* the visible rows, fitted */
     int n, y0, nr;
     rc_t c[NROWS_MAX];
@@ -465,10 +464,9 @@ static const font_t *row_font(unsigned f, const char *s, int *y)
     return ft;
 }
 
-static void draw_row(int s, int y, int sel)
+void list_row_draw(const rc_t *c, int y, int sel)
 {
     const theme_t *t = T;
-    const rc_t *c = &L.c[s];
     int n, off = c->flags & R_OFF, take = 0, vleft = 0x7FFF, mark_r = -1;
     const lay_el_t *els = row_els(&n), *val = NULL;
 
@@ -604,7 +602,7 @@ static void list_draw(void)
         return;
     }
     for (int s = 0; s < L.nr && e->top + s < L.n; s++)
-        draw_row(s, L.y0 + s * RH, e->top + s == e->cur);
+        list_row_draw(&L.c[s], L.y0 + s * RH, e->top + s == e->cur);
     els = row_els(&n);
     for (int i = 0; L.n > L.nr && i < n; i++)
         if (els[i].kind == LK_SCROLL)

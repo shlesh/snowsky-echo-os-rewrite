@@ -41,7 +41,7 @@ void ap_later(void (*fn)(void));
 int ap_cable(void);
 void ap_usb_disk(void), ap_usb_dac(void), ap_dac_test(void), ap_usb_console(void), ap_usb_probe(void);
 void ap_self_test(void);              /* startup/ap_ovl.c: services/selftest.c */
-void ap_programs(void);               /* startup/ap_ovl.c: services/programs.c */
+void ap_programs(void);               /* startup/ap_ovl.c: services/programs.c (Home > Games) */
 void ap_usb_detect(void), ap_bt_listen(void), ap_te_probe(void), ap_hifi_probe(void), ap_update(void), ap_power_off(void), ap_screen(int on);
 void ap_sd_test(void);
 void ap_cable_choice(int c);
@@ -255,9 +255,13 @@ void nav_header(hdr_t *h)
     wallclock_text(h->clock, sizeof h->clock);
 }
 
+#ifndef GILB_PROGRAMS
+#define GILB_PROGRAMS 0                 /* make PROGRAMS=1: Home > Games (docs/PROGRAMS.md, docs/GAMES.md) */
+#endif
+
 /* ---- Home --------------------------------------------------------------------------------------- */
 
-enum { H_NP, H_FOLDERS, H_LIB, H_QUEUE, H_BT, H_USB, H_SETTINGS, H_N };
+enum { H_NP, H_FOLDERS, H_LIB, H_QUEUE, H_BT, H_USB, H_GAMES, H_SETTINGS, H_N };
 extern const page_t pg_vols, pg_queue, pg_set;
 enum { G_ROOT, G_PLAYBACK, G_DISPLAY, G_POWER, G_USB, G_SYSTEM, G_DEV, G_KEYS, G_KNP, G_KMENU };
 
@@ -266,7 +270,7 @@ static int home_ids(uint8_t *ids)
     int n = 0, loaded = np_loaded();
 
     for (int i = 0; i < H_N; i++)
-        if ((i != H_NP && i != H_QUEUE) || loaded)
+        if (((i != H_NP && i != H_QUEUE) || loaded) && (i != H_GAMES || GILB_PROGRAMS))
             ids[n++] = (uint8_t)i;
     return n;
 }
@@ -282,8 +286,8 @@ static void np_title(char *o, int cap);
 
 static void home_row(int i, row_t *r)
 {
-    static const uint8_t icons[H_N] = { ICON_PLAY, ICON_FOLDER, ICON_LIBRARY, ICON_QUEUE, ICON_BT, ICON_USB, ICON_GEAR };
-    static const char *const names[H_N] = { "Now Playing", "Folders", "Library", "Queue", "Bluetooth", "USB", "Settings" };
+    static const uint8_t icons[H_N] = { ICON_PLAY, ICON_FOLDER, ICON_LIBRARY, ICON_QUEUE, ICON_BT, ICON_USB, ICON_GAMEPAD, ICON_GEAR };
+    static const char *const names[H_N] = { "Now Playing", "Folders", "Library", "Queue", "Bluetooth", "USB", "Games", "Settings" };
     uint8_t ids[H_N];
     int id;
 
@@ -333,6 +337,9 @@ static void home_act(int a, int i)
     case H_QUEUE:    nav_push(&pg_queue, 0); break;
     case H_BT:       nav_push(&pg_bt, 0); break;
     case H_USB:      nav_push(&pg_set, G_USB); break;
+#if GILB_PROGRAMS
+    case H_GAMES:    ap_later(ap_programs); break;
+#endif
     case H_SETTINGS: nav_push(&pg_set, G_ROOT); break;
     }
 }
@@ -2262,9 +2269,6 @@ static const set_t g_system[] = {
     { ICON_UPDATE, S_DO, 0, 0, "Firmware update", 0, 0, ap_update },
     { ICON_GEAR, S_DO, 0, 0, "Restore defaults", 0, 0, restore_q },
     { ICON_CHECK, S_DO, 0, 0, "Self-test", 0, 0, ap_self_test },
-#if GILB_PROGRAMS                    /* (a beta build only: make PROGRAMS=1, docs/PROGRAMS.md) */
-    { ICON_CHIP, S_DO, 0, 0, "Programs", 0, 0, ap_programs },
-#endif
     { ICON_INFO, S_OPEN, 0, 0, "About", 0, 0, 0, &pg_about },
     { ICON_BUG, S_OPEN, 0, 0, "Developer", 0, 0, 0, &pg_set, G_DEV },
 };

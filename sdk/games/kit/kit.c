@@ -254,7 +254,7 @@ static uint32_t panel_value(int i)
 static void panel(int all)
 {
     int n = !G->label[0] ? 2 : !G->label[1] ? 3 : 4;
-    int x = kit_f.panel_x, w = kit_f.panel_w, y0 = kit_f.y + 24, step = (A->screen_h - kit_f.y - y0) / n;
+    int x = kit_f.panel_x, w = kit_f.panel_w, y0 = kit_f.y + 25, step = (A->screen_h - kit_f.y - y0) / n;
     char b[12];
 
     if (all)
@@ -310,10 +310,12 @@ static void legend(void)
     kit_fill(0, 28, w, 1, kit_color[KC_LINE]);
 }
 
-/* A card over the field: a title and two lines (line2: NULL for the best score). */
-static void card(const char *title, const char *line1, const char *line2)
+/* A card over the field: a title, two lines, and whether MENU swaps the sides now. */
+static void card(const char *title, const char *line1, const char *line2, int swaps)
 {
-    int w = kit_f.w < 200 ? 200 : kit_f.w * 5 / 8, h = 86, x = kit_f.x + (kit_f.w - w) / 2;
+    static const char swap[] = "MENU: SWAP LEFT AND RIGHT";
+    int least = A->text(GT_SMALL, 0, 0, swap, 0, 0) + 14;
+    int w = kit_f.w * 5 / 8 > least ? kit_f.w * 5 / 8 : least, h = 86, x = kit_f.x + (kit_f.w - w) / 2;
     int y = 29 + (A->screen_h - 29 - h) / 2;
     uint16_t bg = kit_color[KC_BACK];
 
@@ -324,7 +326,7 @@ static void card(const char *title, const char *line1, const char *line2)
     kit_text(GT_TITLE, GA_CENTER, x + 1, y + 8, w - 2, 22, title, kit_color[KC_ACCENT], bg);
     kit_text(GT_BODY, GA_CENTER, x + 1, y + 30, w - 2, 20, line1, kit_color[KC_TEXT], bg);
     kit_text(GT_BODY, GA_CENTER, x + 1, y + 50, w - 2, 20, line2, kit_color[KC_TEXT], bg);
-    kit_text(GT_SMALL, GA_CENTER, x + 1, y + 70, w - 2, h - 71, "MENU: SWAP LEFT AND RIGHT", kit_color[KC_DIM], bg);
+    kit_text(GT_SMALL, GA_CENTER, x + 1, y + 70, w - 2, h - 71, swaps ? swap : "", kit_color[KC_DIM], bg);
 }
 
 static void line_number(char *o, const char *s, uint32_t v)
@@ -346,12 +348,12 @@ static void show(int state)
 
     if (state == S_START) {
         line_number(b, "Best score: ", s_rec.best);
-        card(G->name, "PLAY: start", s_rec.best ? b : "No best score yet");
+        card(G->name, "PLAY: start", s_rec.best ? b : "No best score yet", 1);
     } else if (state == S_PAUSE) {
-        card("Paused", "PLAY: go on", "BACK: leave");
+        card("Paused", "PLAY: go on", "BACK: leave", 1);
     } else if (state == S_OVER) {
         line_number(b, G->number(0) > s_best_before ? "New best score: " : "Your score: ", G->number(0));
-        card("Game over", b, "PLAY: play again");
+        card("Game over", b, "PLAY: play again", 0);
     }
 }
 
@@ -409,7 +411,7 @@ int kit_run(const gilb_api_t *api, const kit_game_t *g)
                     s_best_before = s_rec.best;
                 }
                 state = S_PLAY;
-            } else if (b == KB_MENU && (int32_t)(last_key - deaf) >= 0) {
+            } else if (b == KB_MENU && state != S_OVER) {    /* (the game's own MENU may still be coming) */
                 s_rec.swap ^= 1u;
                 legend();
             }

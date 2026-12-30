@@ -1,10 +1,10 @@
 # Programs: running code from a file (2026-11-26)
 
 **A beta.** Programs are only in beta builds: `make cfw-img ... PROGRAMS=1`. Normal and release
-builds (`release/build.sh`) leave out the Settings row, so nobody gets them by accident while the
+builds (`release/build.sh`) leave out the row on Home, so nobody gets them by accident while the
 loader, its API and the USB keyboard are being tested.
 
-Settings › System › Programs lists the `.APP` files in `GILB/APPS` on the internal storage and
+Home › Games lists the `.APP` files in `GILB/APPS` on the internal storage and
 runs the one picked. A program is our own format (`sdk/include/gilb_app.h`), built with the SDK
 (`sdk/README.md`). This was the first step towards games such as the Doom port, which RECHO already
 runs from its internal storage. The steps after it are Doom, sound in the API, and the USB control
@@ -14,9 +14,10 @@ channel.
 
 | What | Where |
 |---|---|
-| The loader, the list, the API table | `firmware/services/programs.c`, the whole file is the `prg` overlay |
+| The loader, the API table | `firmware/services/programs.c`, the whole file is the `prg` overlay |
+| The list, the screen, buttons and files of the API | `services/prg_list.c`, `services/prg_api.c`: the same overlay, also in the simulator |
 | The overlay | the library job's phase window (OVL_LPH, 12 KiB at 0x0304C000), `firmware_ap.ld` `.ovl_prg` |
-| Its gate | `startup/ap_ovl.c` `ap_programs()`, the menu row in `ui/screens.c` `g_system` |
+| Its gate | `startup/ap_ovl.c` `ap_programs()`, the row on Home in `ui/screens.c` |
 | Taking the other windows | `services/ovl.c` `ovl_take()` |
 | The format and the API | `sdk/include/gilb_app.h` (shared by the firmware and programs) |
 

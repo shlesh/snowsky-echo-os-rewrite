@@ -99,6 +99,10 @@ void nav_pop_to(int depth);               /* pop until depth entries are left */
 
 /* ---- lists ---- */
 void list_reload(void);                   /* count and every visible row again, repainted */
+/* A visible row, fitted, and drawing it at y as the layout says (the cursor's: sel). For the pages' lists and
+ * the games' (services/prg_list.c). */
+typedef struct { uint16_t id, num; uint8_t icon, flags; char t[160]; char v[48]; } rc_t;
+void list_row_draw(const rc_t *c, int y, int sel);
 void list_row_changed(int i);             /* one row again (repainted if visible and changed) */
 void list_move(int d, int wrap);
 int list_count(void);

@@ -55,7 +55,7 @@ CASES = {
                             [B + "Next track", "audio: 03", B + "Cover", B + "Options", B + "Now Playing", B + "Now Playing", B + "Home"], [], []),
     "Echo Mini volume": ("8g", "", "hold VOL+ 1500;" + PAUSED_SAVE, [], [B], [r"volume=-(2\d)$"]),
     # the settings pages themselves: Settings > Buttons > While playing > MENU hold: Favourite -> Play mode
-    "changed on the player": ("echo", None, "wait 1300; press BACK; wait 200; press DN*4; press PLAY; wait 400; shot settings.bmp; press DN*2; press PLAY; wait 400; shot buttons.bmp; press PLAY; wait 400; shot playing.bmp; press DN*9; wait 200; shot row.bmp; press PLAY; wait 400; shot choice.bmp; press DN; press PLAY; wait 400; shot changed.bmp; wait 5500",
+    "changed on the player": ("echo", None, "wait 1300; press BACK; wait 200; press DN*5; press PLAY; wait 400; shot settings.bmp; press DN*2; press PLAY; wait 400; shot buttons.bmp; press PLAY; wait 400; shot playing.bmp; press DN*9; wait 200; shot row.bmp; press PLAY; wait 400; shot choice.bmp; press DN; press PLAY; wait 400; shot changed.bmp; wait 5500",
                               ["ui: row Buttons", "ui: row While playing", "ui: row MENU hold"], [], ["buttons=becdfkdehmjihigzbb$"]),
 }
 
@@ -144,4 +144,5 @@ def main():
     return 1 if fails else 0
 
 
-sys.exit(main())
+if __name__ == "__main__":
+    sys.exit(main())

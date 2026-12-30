@@ -393,7 +393,7 @@ static void test_icons(void)
 {
     static uint16_t band[320 * 16];
 
-    CHECK(ICON_COUNT == 42);
+    CHECK(ICON_COUNT == 43);
     CHECK(icon_width(ICON_CHEV) == 7 && icon_width(ICON_FOLDER) == 12 && icon_width(-1) == 0);
     for (int i = 0; i < 320 * 16; i++)
         band[i] = 0;

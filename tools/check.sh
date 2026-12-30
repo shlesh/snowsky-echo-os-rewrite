@@ -54,7 +54,12 @@ powercut() {
         firmware/services/scratch.c && "$out/powercut"
 }
 buttons() {
-    make -s sim BOARD=echo && make -s sim BOARD=8g && python3 sim/tests/test_buttons.py
+    make -s sim BOARD=echo && make -s sim BOARD=8g && python3 sim/tests/test_buttons.py && python3 sim/tests/test_games.py
+}
+games() {  # their rules alone, with the compiler's checks for memory and arithmetic
+    $CC -std=gnu11 -O1 -g -Wall -Werror -fsanitize=address,undefined -fno-sanitize-recover=all -Isdk/include -Isdk/games/kit \
+        -Isdk/games/adder -Isdk/games/rowfall -Isdk/games/wallop -o "$out/games" sdk/games/tests/rules_test.c \
+        sdk/games/*/*_rules.c && "$out/games"
 }
 
 job services 0 sh firmware/services/tests/run_tests.sh
@@ -70,6 +75,7 @@ job theme 0 theme
 job small 0 small
 job powercut 0 powercut
 job fs_write 1 python3 tools/test_fs_write.py
+job games 0 games
 job buttons 0 buttons
 wait
 

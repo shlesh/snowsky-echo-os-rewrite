@@ -1,11 +1,12 @@
 # GILB SDK: programs for the Echo Mini
 
-A **program** is a `.APP` file that GILB runs from **Settings › System › Programs**. It gets the
+A **program** is a `.APP` file that GILB runs from **Home › Games**. It gets the
 whole screen, the buttons, files and 112 KB of memory. When it ends, the player is back in GILB
 where it was, with no restart.
 
 **A beta:** programs need a GILB built with `PROGRAMS=1` (`docs/PROGRAMS.md`). Released GILB images
-don't show Settings › System › Programs yet.
+don't show the row yet. The SNOWSKY ECHO's small games are such programs:
+[`docs/GAMES.md`](../docs/GAMES.md).
 
 ## Build the example
 
@@ -18,7 +19,7 @@ make -C sdk APP=hello NAME=Hello
 That writes `sdk/build/HELLO.APP`. To put it on the player:
 
 1. Copy it to the `GILB/APPS` folder on the player's internal storage. Make the folder if it isn't there.
-2. On the player, open Settings › System › Programs and pick **Hello**.
+2. On the player, open Home › Games and pick **Hello**.
 
 Hello draws its own screen, bounces a square, shows the last button press and the frame rate, and
 counts its runs in `GILB/APPS/HELLO.CNT`. Hold BACK to leave it, or hold POWER for 2 seconds, which
@@ -35,7 +36,8 @@ leaves any program.
 ([`include/gilb_app.h`](include/gilb_app.h) is the source):
 
 - **Screen:** `blit` (RGB565 pixels to any rectangle), `sync`, `backlight`, and `glyph` (GILB's
-  8×8 font). The screen is 320 × 170.
+  8×8 font), and from version 7 `text` and `colors`: the player's own fonts and the user's theme.
+  The screen is 480 × 222 on the SNOWSKY ECHO, 320 × 170 on the Echo Mini.
 - **Buttons:** `key`. Events say which button and what happened to it: down, tap (with double
   and triple taps), hold, repeat or release.
 - **Time:** `ms` and `sleep_ms`.

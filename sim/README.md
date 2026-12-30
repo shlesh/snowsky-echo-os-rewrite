@@ -82,7 +82,7 @@ work blind and BACK or MENU wakes it, as on the player.
 ## Options
 
 ```text
-rechord_sim [--sd sd.img] [--scale N] [--gain DB] [--script FILE] [--headless] internal.img
+rechord_sim [--sd sd.img] [--scale N] [--gain DB] [--script FILE] [--headless] [--app NAME] internal.img
 ```
 
 - `--sd sd.img`: a microSD card (any image `mkimage.sh` made). Without it the slot is empty.
@@ -93,6 +93,7 @@ rechord_sim [--sd sd.img] [--scale N] [--gain DB] [--script FILE] [--headless] i
   default is a headphone level and nearly silent through PC speakers; `--gain 0` is the device's
   own scale.
 - `--script FILE`: press keys from a file and save screenshots, then quit (below).
+- `--app NAME`: start with a small game (`adder`, `rowfall`, `wallop`); they are also in Home > Games.
 - `--headless`: no window (with `--script`, for automated runs).
 
 `make sim` builds for the 512 MB model, as the firmware's build does; `make sim BOARD=8g` builds

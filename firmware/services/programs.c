@@ -1,5 +1,5 @@
 /*
- * programs.c -- Settings > System > Programs: list the .APP files in GILB/APPS, load one, run it, come back.
+ * programs.c -- Home > Games: list the .APP files in GILB/APPS, load one, run it, come back.
  *
  * The whole file is the prg overlay (firmware_ap.ld), in the library job's phase window (OVL_LPH),
  * so none of it is resident. A program (sdk/include/gilb_app.h, docs/PROGRAMS.md) is linked at
@@ -34,6 +34,7 @@
 #include "services/log.h"
 #include "services/ovl.h"
 #include "services/prg_api.h"
+#include "services/prg_list.h"
 #include "services/power.h"
 #include "services/cpuclk.h"
 
@@ -51,14 +52,13 @@ void prg_sound_close(void);
 void prg_sound_restart(void);
 
 #define MAX_APPS 16
-#define ROW_H    14
 
 _Static_assert(sizeof(gilb_app_hdr_t) == 64, "the header is 64 bytes");
 
 /* The list, on programs_run()'s stack (an overlay's .bss is resident, and resident RAM is full). */
 typedef struct {
     char file[MAX_APPS][13];         /* 8.3 names */
-    char title[MAX_APPS][32];
+    char title[MAX_APPS][PRG_NAME];
     int n;
     int lent_a;                      /* more_mem_a lent the fonts window: load the fonts again */
     int lent_b;                      /* more_mem held core B in reset (fast needs it quiet) */
@@ -212,59 +212,6 @@ static const gilb_api_t k_api = {
     .fast = a_fast,
 };
 
-/* ---- the screens -------------------------------------------------------------------------------- */
-
-static void text(int row, const char *s, uint16_t fg, uint16_t bg)
-{
-    display_draw_text(8, 8 + row * ROW_H, s, fg, bg);
-}
-
-static void message(const char *l1, const char *l2)
-{
-    display_clear(0x0000);
-    text(0, "Programs", 0xFFFF, 0x0000);
-    text(2, l1, 0xFFFF, 0x0000);
-    if (l2)
-        text(3, l2, 0xC618, 0x0000);
-    text(10, "Any key: back", 0x8410, 0x0000);
-    display_flush_rows(0, DISPLAY_H - 1);
-}
-
-/* The next key's release (a tap or a hold's end), or KEY_NONE after ms. */
-static int next_key(uint32_t ms, int *steps)
-{
-    uint32_t t0 = time_ms();
-    input_event_t ev;
-
-    while (time_ms() - t0 < ms) {
-        input_scan(keys_adc(), keys_power());
-        while (input_next(&ev) > 0)
-            if (ev.gesture == IG_TAP || ev.gesture == IG_REPEAT || ev.gesture == IG_HOLD) {
-                power_activity();
-                *steps = ev.gesture == IG_REPEAT ? ev.steps : 1;
-                return ev.key;
-            }
-        ap_pump();
-        cpu_wait_tick();
-    }
-    return KEY_NONE;
-}
-
-static void wait_any(void)
-{
-    int s;
-
-    next_key(60000u, &s);
-}
-
-static void drain(void)
-{
-    input_event_t ev;
-
-    while (input_next(&ev) > 0)
-        ;
-}
-
 /* ---- the list ------------------------------------------------------------------------------------ */
 
 static int ends_app(const char *n)
@@ -301,23 +248,6 @@ static void titles(void)
         }
         fs_close(f);
     }
-}
-
-static void draw_list(int sel, int top)
-{
-    display_clear(0x0000);
-    text(0, "Programs", 0xFFFF, 0x0000);
-    for (int i = 0; i < 8 && top + i < s_n; i++) {
-        int on = top + i == sel;
-        char b[40];
-
-        if (on)
-            display_fill_rect(0, 4 + (i + 2) * ROW_H, DISPLAY_W - 1, 4 + (i + 3) * ROW_H - 1, 0xFFFF);
-        snprintf(b, sizeof b, "%s", s_title[top + i]);
-        text(i + 2, b, on ? 0x0000 : 0xFFFF, on ? 0xFFFF : 0x0000);
-    }
-    text(11, "PLAY start   BACK leave", 0x8410, 0x0000);
-    display_flush_rows(0, DISPLAY_H - 1);
 }
 
 /* ---- loading and running -------------------------------------------------------------------------- */
@@ -362,8 +292,7 @@ static void run(int i)
 
     snprintf(path, sizeof path, GILB_APP_DIR "/%.12s", s_file[i]);
     if ((f = fs_open_read(path)) == NULL) {
-        message("Can't open the file", s_file[i]);
-        wait_any();
+        prg_message("Can't open the file", s_file[i], 1);
         return;
     }
     size = fs_file_size(f);
@@ -374,12 +303,11 @@ static void run(int i)
     if (why) {
         fs_close(f);
         log_printf("programs: %s refused: %s", s_file[i], why);
-        message(why, s_file[i]);
-        wait_any();
+        prg_message(why, s_file[i], 1);
         return;
     }
 
-    message("Starting...", s_title[i]);
+    prg_message("Starting...", s_title[i], 0);
     player_stop();                   /* (the input ring is the program's now) */
     ovl_take(1);
     if (fs_seek(f, 0) != 0 || fs_read(f, base, (unsigned long)size) != size)
@@ -393,7 +321,7 @@ static void run(int i)
         memset(base + size, 0, h.mem_end - h.load_end);
         log_printf("programs: %s start (%ld B, %lu B of memory)", s_file[i], size,
                    (unsigned long)(h.mem_end - GILB_APP_BASE));
-        drain();
+        prg_drain();
         prg_poll_start();
         L->lent_a = 0;
         L->lent_b = 0;
@@ -417,47 +345,29 @@ static void run(int i)
     ovl_take(0);
     (void)ovl_get(OVL_LIB);          /* the library's code back (its callers only use ovl_if) */
     power_brightness_changed();      /* the user's brightness again */
-    drain();
+    prg_drain();
     if (why) {
         log_printf("programs: %s refused: %s", s_file[i], why);
-        message(why, s_file[i]);
-        wait_any();
+        prg_message(why, s_file[i], 1);
     }
 }
 
 void programs_run(void)
 {
     apps_t list;
-    int sel = 0, top = 0;
+    int sel = 0;
 
     L = &list;
     power_screen(1);
     s_n = 0;
     if (fs_scan(GILB_APP_DIR, add, NULL) < 0 || !s_n) {   /* (fs_list_dir_each is the viz overlay's) */
-        message("No programs yet.", "Copy .APP files to GILB/APPS.");
-        wait_any();
+        prg_message("No games yet", "Copy .APP files to GILB/APPS on the internal storage", 1);
         L = NULL;
         return;
     }
     titles();
-    for (;;) {
-        int steps, k;
-
-        draw_list(sel, top);
-        k = next_key(0xFFFFFFFFu, &steps);
-        if (k == KEY_UP)
-            sel = sel - steps < 0 ? 0 : sel - steps;
-        else if (k == KEY_DOWN)
-            sel = sel + steps >= s_n ? s_n - 1 : sel + steps;
-        else if (k == KEY_SELECT)
-            run(sel);
-        else if (k == KEY_BACK || k == KEY_POWER || k == KEY_MENU)
-            break;
-        if (sel < top)
-            top = sel;
-        else if (sel >= top + 8)
-            top = sel - 7;
-    }
-    drain();
+    while (prg_pick((const char (*)[PRG_NAME])s_title, s_n, &sel))
+        run(sel);
+    prg_drain();
     L = NULL;
 }

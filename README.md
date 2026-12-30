@@ -1,7 +1,7 @@
 # SNOWSKY ECHO OS
 
 Open-source firmware for the **FiiO SNOWSKY ECHO** music player (the 480 x 222 one, not the Echo Mini):
-clearer controls, themes, smoother screens, and later small games.
+clearer controls, themes, smoother screens and a few small games.
 
 > **Not ready to install.** It runs in a simulator on a computer. There is no image for the player yet, and
 > the build refuses to make one.
@@ -14,6 +14,8 @@ For fixes to the official firmware that already work today, such as the skipping
 ![The Cyberpunk theme and the button settings in the simulator](docs/images/cyberpunk-and-buttons.png)
 
 ![Twenty of the built-in themes in the simulator](docs/images/themes.png)
+
+![Home with Games, Rowfall and Wallop in the simulator](docs/images/games.png)
 
 ## Try it
 
@@ -41,6 +43,7 @@ build/sim/rechord_sim_echo build/sim/internal.img
 - [x] Every button can be given another action, for a press and for a hold (Settings, Buttons; [docs/KEYS.md](docs/KEYS.md))
 - [x] Hold time and scroll speed settings
 - [x] 26 themes (Settings, Display, Theme; the screen shows each one while you scroll), Cyberpunk first
+- [x] Three small games (Home, Games; [docs/GAMES.md](docs/GAMES.md))
 - [x] A tested release for every commit, for Windows and Linux ([docs/ECHO.md](docs/ECHO.md#releases))
 - [ ] A firmware file for the player: its screen, storage, battery, sockets and Bluetooth, and a proven way back
 

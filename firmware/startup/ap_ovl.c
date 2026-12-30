@@ -306,7 +306,7 @@ void programs_run(void);
 static void (*const k_prg[])(void) OVL_API(prg) = { programs_run };
 OVL_HEADER(prg, OVL_PRG, k_prg);
 
-void ap_programs(void)               /* Settings > System > Programs */
+void ap_programs(void)               /* Home > Games */
 {
     if (!ovl_get(OVL_PRG)) {
         refused(OVL_PRG);

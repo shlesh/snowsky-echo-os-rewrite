@@ -38,6 +38,7 @@ jobs:
         run: |
           make -j"$(nproc)" cfw-ap BOARD=8g REVERSE_LISTS=1 AP_MIN_FREE=512
           grep '^core A' build/cfw/ap_size.txt | head -8 >> "$GITHUB_STEP_SUMMARY"
+          make -C sdk games
 
   package:
     name: Packages

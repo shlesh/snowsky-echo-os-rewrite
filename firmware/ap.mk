@@ -87,6 +87,7 @@ AP_SERVICE_SRCS := \
   firmware/services/selftest.c \
   firmware/services/programs.c \
   firmware/services/prg_api.c \
+  firmware/services/prg_list.c \
   firmware/services/prg_cdc.c \
   firmware/services/prg_sound.c \
   firmware/services/gilb_move.c \
@@ -194,7 +195,7 @@ REVERSE_LISTS ?= 0
 # SWAP_VOLUME=1: VOL- raises the volume (and sliders, EQ bands, seeking forward), VOL+ lowers it
 # (ui/nav.h KEY_VOL_UP)
 SWAP_VOLUME ?= 0
-# PROGRAMS=1: a beta build, with Settings > System > Programs (docs/PROGRAMS.md). Off in normal and
+# PROGRAMS=1: a beta build, with Home > Games (docs/PROGRAMS.md). Off in normal and
 # release builds (release/build.sh): the program loader, its API and the USB keyboard are still being
 # tested, and nobody should get them by accident.
 PROGRAMS ?= 0
