@@ -67,7 +67,7 @@ FW_SRCS := \
   drivers/fonts/fonts_blob.c \
   services/log.c services/input.c services/scratch.c services/fs_target.c services/fs_write_ext.c \
   services/sdcard.c services/cjk_font.c services/screenshot.c services/tags.c services/dirlist.c services/queue.c \
-  services/config.c services/keyseq.c \
+  services/config.c services/keyseq.c services/prg_api.c \
   services/lib_coll.c services/lib_io.c services/lib_sort.c services/lib_scan.c services/lib_dir.c \
   services/lib_build.c services/lib_idx.c services/lib_fsx.c services/lib_job.c services/lib_m3u.c \
   services/lib_tags.c services/lib_plat.c services/lyrics.c services/tags_rg.c audio/rg_read.c \
@@ -77,7 +77,10 @@ FW_SRCS := \
   audio/mp3_info.c audio/seek.c audio/mp4.c audio/ape_info.c audio/asf.c
 
 # The simulator's own files.
-SIM_SRCS := sim_main.c sim_hw.c sim_storage.c sim_audio.c sim_ovl.c sim_win.c
+SIM_SRCS := sim_main.c sim_hw.c sim_storage.c sim_audio.c sim_ovl.c sim_win.c sim_prog.c
+# The small games (docs/GAMES.md), for --app: each app_main becomes app_<name> (sim_prog.c).
+GAMES     := $(ROOT)/sdk/games
+GAME_SRCS := $(foreach d,kit adder rowfall wallop,$(wildcard $(GAMES)/$(d)/*.c))
 
 FW_OBJS  := $(patsubst %.c,$(OBJ)/fw/%.o,$(FW_SRCS))
 SIM_OBJS := $(patsubst %.c,$(OBJ)/sim/%.o,$(SIM_SRCS))
@@ -87,13 +90,14 @@ SIM_OBJS := $(patsubst %.c,$(OBJ)/sim/%.o,$(SIM_SRCS))
 #                        not a constant on a 64-bit host: the copy stores 0 (sim_ovl.c ignores it)
 #   drivers/panel_io_sim.c -- its keys, clock and delay are fixed values for the tests; renamed
 #                        here so sim_hw.c gives the live ones (the keyboard, the real clock)
+GAME_OBJS := $(patsubst $(GAMES)/%.c,$(OBJ)/games/%.o,$(GAME_SRCS))
 GEN_OBJS := $(OBJ)/gen/ap_ovl.o $(OBJ)/gen/panel_io_sim.o
 
 BIN := $(OUT)/rechord_sim$(if $(filter 512m,$(BOARD)),,_$(BOARD))$(EXE)
 
 all: $(BIN)
 
-$(BIN): $(FW_OBJS) $(SIM_OBJS) $(GEN_OBJS)
+$(BIN): $(FW_OBJS) $(SIM_OBJS) $(GEN_OBJS) $(GAME_OBJS)
 	$(CC) $(CFLAGS) -o $@ $^ $(SDL_LIBS) -lm -lpthread
 	@echo "built $@ (BOARD=$(BOARD))"
 
@@ -104,6 +108,10 @@ $(OBJ)/fw/%.o: $(FW)/%.c
 $(OBJ)/sim/%.o: %.c
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c $< -o $@
+
+$(OBJ)/games/%.o: $(GAMES)/%.c
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -I$(GAMES)/kit -I$(ROOT)/sdk/include -Dapp_main=app_$(notdir $(patsubst %/,%,$(dir $<))) -c $< -o $@
 
 $(OBJ)/gen/ap_ovl.c: $(FW)/startup/ap_ovl.c
 	@mkdir -p $(dir $@)

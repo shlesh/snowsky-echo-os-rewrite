@@ -1,6 +1,7 @@
 # sdk/Makefile -- build GILB programs (.APP files; sdk/README.md).
 #
-#   make -C sdk                       every example, into sdk/build/
+#   make -C sdk                       every example and game, into sdk/build/
+#   make -C sdk games                 the games (docs/GAMES.md)
 #   make -C sdk APP=hello             one of them
 #
 # A program of your own: copy examples/hello to examples/<name>, then make -C sdk APP=<name>
@@ -16,14 +17,24 @@ CFLAGS  := $(ARCH) -Os -Wall -ffreestanding -fno-builtin -ffunction-sections -fd
 LDFLAGS := $(ARCH) -nostdlib -nostartfiles -T app.ld -Wl,--gc-sections
 OUT     := build
 
-APPS := $(if $(APP),$(APP),$(notdir $(wildcard examples/*)))
+# games/<name>: a game's files and games/kit's, with the name and the API version they need
+GAMES := $(filter-out kit tests,$(notdir $(wildcard games/*)))
+NAME_adder   := Adder (snake)
+NAME_rowfall := Rowfall (blocks)
+NAME_wallop  := Wallop (bricks)
+APPS := $(if $(APP),$(APP),$(notdir $(wildcard examples/*)) $(GAMES))
+app_file = $(OUT)/$(shell echo $(1) | tr a-z A-Z | cut -c1-8).APP
+app_src  = $(wildcard $(if $(filter $(1),$(GAMES)),games/$(1)/*.c games/kit/*.c,examples/$(1)/*.c))
+app_name = $(or $(NAME),$(NAME_$(1)),$(1))
+app_api  = $(or $(API_MIN),$(if $(filter $(1),$(GAMES)),7,1))
 
-all: $(foreach a,$(APPS),$(OUT)/$(shell echo $(a) | tr a-z A-Z | cut -c1-8).APP)
+all: $(foreach a,$(APPS),$(call app_file,$(a)))
+games: $(foreach a,$(GAMES),$(call app_file,$(a)))
 
 define app_rule
-$(OUT)/$(shell echo $(1) | tr a-z A-Z | cut -c1-8).APP: $(wildcard examples/$(1)/*.c) crt0.c app.ld include/gilb_app.h tools/gilb_app.py
+$(call app_file,$(1)): $(call app_src,$(1)) $(wildcard games/kit/*.h games/$(1)/*.h) crt0.c app.ld include/gilb_app.h tools/gilb_app.py
 	@mkdir -p $(OUT)/$(1)
-	$(CC) $(CFLAGS) -DAPP_NAME='"$(if $(NAME),$(NAME),$(1))"' -DAPP_API_MIN=$(if $(API_MIN),$(API_MIN),1) crt0.c $(wildcard examples/$(1)/*.c) $(LDFLAGS) -lgcc \
+	$(CC) $(CFLAGS) -Igames/kit -DAPP_NAME='"$(call app_name,$(1))"' -DAPP_API_MIN=$(call app_api,$(1)) crt0.c $(call app_src,$(1)) $(LDFLAGS) -lgcc \
 	  -Wl,-Map,$(OUT)/$(1)/$(1).map -o $(OUT)/$(1)/$(1).elf
 	$(OBJCOPY) -O binary $(OUT)/$(1)/$(1).elf $(OUT)/$(1)/$(1).bin
 	$(PYTHON) tools/gilb_app.py $(OUT)/$(1)/$(1).bin $$@
@@ -33,4 +44,4 @@ $(foreach a,$(APPS),$(eval $(call app_rule,$(a))))
 clean:
 	rm -rf $(OUT)
 
-.PHONY: all clean
+.PHONY: all games clean

@@ -39,6 +39,10 @@ void sim_sd_eject(void);                 /* the script's sdout */
 extern int sim_cd_stuck;                 /* --cd-stuck: the empty slot reads "card in" (8 GB board) */
 extern const char *volatile g_sim_usb_cmd;   /* the script's usbdisk CMD: a cable in until a disk session runs it */
 
+/* sim_prog.c */
+int sim_app(const char *name);        /* --app NAME: a small game to start with; -1: no such one */
+void sim_app_run(void);               /* from the firmware's main loop: runs it, once */
+
 /* sim_audio.c */
 void sim_audio_tick(void);            /* from the 10 ms tick (as audio_tick) */
 void sim_audio_shutdown(void);

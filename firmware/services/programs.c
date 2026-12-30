@@ -18,11 +18,9 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "../../sdk/include/gilb_app.h"
 #include "drivers/board.h"
 #include "drivers/clock.h"
 #include "drivers/display.h"
-#include "drivers/font.h"
 #include "drivers/panel_io.h"
 #include "drivers/text.h"
 #include "drivers/usb_msc.h"
@@ -35,6 +33,7 @@
 #include "services/input.h"
 #include "services/log.h"
 #include "services/ovl.h"
+#include "services/prg_api.h"
 #include "services/power.h"
 #include "services/cpuclk.h"
 
@@ -69,68 +68,14 @@ static apps_t *L;
 #define s_file  (L->file)
 #define s_title (L->title)
 #define s_n     (L->n)
-static uint32_t s_power_t0;          /* POWER held since (poll), 0 = up */
 
-/* ---- the API a program gets ------------------------------------------------------------------ */
-
-static void a_blit(int x, int y, int w, int h, const uint16_t *px, int pitch)
-{
-    if (!px || w <= 0 || h <= 0)
-        return;
-    if (x < 0) { px -= x; w += x; x = 0; }
-    if (y < 0) { px -= (long)y * pitch; h += y; y = 0; }
-    if (x + w > DISPLAY_W)
-        w = DISPLAY_W - x;
-    if (y + h > DISPLAY_H)
-        h = DISPLAY_H - y;
-    if (w <= 0 || h <= 0)
-        return;
-    for (int r = 0; r < h; r += DISPLAY_BAND_ROWS) {   /* (the display's own band size, proven) */
-        int n = h - r < DISPLAY_BAND_ROWS ? h - r : DISPLAY_BAND_ROWS;
-        panel_io_blit(x, y + r + PANEL_ROW_OFFSET, x + w - 1, y + r + n - 1 + PANEL_ROW_OFFSET,
-                      px + (long)r * pitch, pitch);
-    }
-}
-
-static void a_backlight(int pct)
-{
-    backlight_set(pct <= 0 ? 0 : pct >= 100 ? 100 : 100 - pct);
-}
-
-static const uint8_t *a_glyph(int ch)
-{
-    return font_glyph((uint8_t)ch);
-}
-
-static int a_key(gilb_key_t *ev)
-{
-    input_event_t e;
-
-    if (input_next(&e) <= 0)
-        return 0;
-    ev->key = e.key;
-    ev->gesture = e.gesture;
-    ev->taps = e.taps;
-    ev->steps = e.steps;
-    ev->t_ms = e.t_ms;
-    return 1;
-}
+/* ---- the API a program gets (the screen, the buttons and files: prg_api.c) --------------------- */
 
 static int a_poll(void)
 {
-    uint32_t now = time_ms();
-
-    input_scan(keys_adc(), keys_power());
-    ap_pump();
     if (L->serial)
         prg_cdc_poll();              /* (the host's requests are answered here: call poll often) */
-    if (!keys_power())
-        s_power_t0 = 0;
-    else if (!s_power_t0)
-        s_power_t0 = now | 1u;
-    /* (signed: t0 is now | 1, a millisecond ahead when now is even, and an unsigned
-       now - t0 then read as "held for ever": a tap left the program) */
-    return s_power_t0 && (int32_t)(now - s_power_t0) >= 2000;
+    return prg_poll();
 }
 
 static uint32_t a_ms(void)
@@ -147,21 +92,6 @@ static void a_sleep(uint32_t ms)
         cpu_wait_tick();
     } while (time_ms() - t0 < ms);
 }
-
-static void *a_open(const char *path, int mode)
-{
-    if (!path)
-        return NULL;
-    return mode == GF_WRITE ? fs_open_write(path) : mode == GF_APPEND ? fs_open_append(path) : fs_open_read(path);
-}
-
-static long a_read(void *f, void *buf, unsigned long n) { return f ? fs_read(f, buf, n) : -1; }
-static long a_write(void *f, const void *buf, unsigned long n) { return f ? fs_write(f, buf, n) : -1; }
-static long a_seek(void *f, long off) { return f ? fs_seek(f, off) : -1; }
-static long a_size(void *f) { return f ? fs_file_size(f) : -1; }
-static int a_close(void *f) { return f ? fs_close(f) : -1; }
-static int a_exists(const char *path) { return path ? fs_exists(path) : 0; }
-static void a_log(const char *s) { log_printf("app: %s", s ? s : ""); }
 
 /* Core B's RAM around the shared block (audio/audio_shared.h: AS_B_RAM, AS_SHARED 4 KiB, AS_B_TOP). */
 static int a_more_mem(gilb_mem_t *out, int max)
@@ -274,11 +204,8 @@ static int a_fast(int on)
 static const gilb_api_t k_api = {
     .version = GILB_API_VERSION, .api_size = sizeof(gilb_api_t),
     .board = BOARD == BOARD_512M, .screen_w = DISPLAY_W, .screen_h = DISPLAY_H,
-    .blit = a_blit, .sync = panel_io_sync, .backlight = a_backlight, .glyph = a_glyph,
-    .key = a_key, .poll = a_poll, .ms = a_ms, .sleep_ms = a_sleep,
-    .open = a_open, .read = a_read, .write = a_write, .seek = a_seek, .size = a_size, .close = a_close,
-    .exists = a_exists, .log = a_log, .dir = GILB_APP_DIR, .more_mem = a_more_mem,
-    .more_mem_a = a_more_mem_a,
+    PRG_API_COMMON, .sync = panel_io_sync, .poll = a_poll, .ms = a_ms, .sleep_ms = a_sleep,
+    .more_mem = a_more_mem, .more_mem_a = a_more_mem_a,
     .serial_open = a_serial_open, .serial_ready = a_serial_ready, .serial_read = a_serial_read,
     .serial_write = a_serial_write,
     .sound_open = a_sound_open, .sound_pos = a_sound_pos, .sound_close = a_sound_close,
@@ -467,7 +394,7 @@ static void run(int i)
         log_printf("programs: %s start (%ld B, %lu B of memory)", s_file[i], size,
                    (unsigned long)(h.mem_end - GILB_APP_BASE));
         drain();
-        s_power_t0 = 0;
+        prg_poll_start();
         L->lent_a = 0;
         L->lent_b = 0;
         L->serial = 0;

@@ -19,7 +19,7 @@
 #include <stdint.h>
 
 #define GILB_APP_MAGIC   0x50504147u    /* "GAPP" */
-#define GILB_API_VERSION 6u
+#define GILB_API_VERSION 7u
 #define GILB_APP_BASE    0x03030000u    /* where a program is loaded and runs */
 #define GILB_APP_END     0x0304C000u    /* 112 KiB: code, data, .bss, heap */
 #define GILB_APP_DIR     "/Internal/GILB/APPS"
@@ -62,6 +62,19 @@ typedef struct {
     uint32_t base, size;
 } gilb_mem_t;
 
+/* A box on the screen (text) */
+typedef struct {
+    int16_t x, y, w, h;
+} gilb_box_t;
+
+/* colors(): the theme's colours, in this order (more may follow) */
+enum { GC_BACK = 0, GC_SURFACE, GC_TEXT, GC_DIM, GC_ACCENT, GC_DANGER, GC_SUCCESS, GC_WARN, GC_DIVIDER,
+       GC_ON_ACCENT, GC_COUNT };
+/* text(): the player's fonts (with their line's height in pixels) and where in the box */
+enum { GT_SMALL = 0 /* 9 */, GT_BODY = 1 /* 22 */, GT_HEAD = 2 /* 22, bolder */, GT_TITLE = 3 /* 20 */,
+       GT_BIG = 4 /* 32: digits and capitals */ };
+enum { GA_LEFT = 0, GA_CENTER = 1, GA_RIGHT = 2 };
+
 /* open() modes */
 enum { GF_READ = 0, GF_WRITE = 1 /* create or empty */, GF_APPEND = 2 };
 
@@ -69,7 +82,7 @@ typedef struct gilb_api {
     uint32_t version;        /* GILB_API_VERSION of this firmware */
     uint32_t api_size;       /* sizeof(gilb_api_t) of this firmware */
     int board;               /* 0 = the 8 GB board, 1 = the 512 MB board */
-    int screen_w, screen_h;  /* 320 x 170 */
+    int screen_w, screen_h;  /* 480 x 222 on the SNOWSKY ECHO, 320 x 170 on the Echo Mini: ask, do not assume */
 
     /* ---- the screen: RGB565 pixels, (0, 0) top left ----
      * blit: w x h pixels from px (rows `pitch` pixels apart) to x, y; clipped to the screen.
@@ -155,6 +168,20 @@ typedef struct gilb_api {
      * keeps the fast clock off for that GILB build. Storage, the screen and the sound keep their own
      * clocks. More battery while on. 0, or < 0: not now (the reason is in GILB's log). */
     int (*fast)(int on);
+
+    /* ---- version 7 ---- */
+    /* The colours of the user's theme (RGB565), so that a program looks like the rest of the player: fills up
+     * to max into out, in GC_*'s order, and returns how many. */
+    int (*colors)(uint16_t *out, int max);
+    /* A line of text (UTF-8) in one of the player's own fonts (GT_*): paints the whole box in bg and the
+     * text on it in fg, centred up and down, GA_* across, cut at the box's edges. Straight to the screen,
+     * like blit, and finished when it returns. Returns the text's width; with box NULL it only measures. */
+    int (*text)(int font, const gilb_box_t *box, int align, const char *s, uint16_t fg, uint16_t bg);
+    /* The button that reads as pressed at this moment (GK_*, GK_NONE; not POWER), with no gesture and no
+     * delay. Five buttons share one wire, so it is one at most: of two held together, the one that comes
+     * first in VOL-, VOL+, PLAY, MENU, BACK. key() is right for nearly everything; this says whether a
+     * button is still held after GE_CHORD, which no release follows. */
+    int (*down)(void);
 } gilb_api_t;
 
 #endif

@@ -123,6 +123,7 @@ void cpu_wait_tick(void)
         g_sim_off = 1;
         pthread_exit(NULL);
     }
+    sim_app_run();                     /* --app: a game, once the firmware is up */
 }
 
 /* ---- the 10 ms tick (ap_tick.c on the device: keys_tick + audio_tick) ------------------------ */

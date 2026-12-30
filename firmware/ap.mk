@@ -86,6 +86,7 @@ AP_SERVICE_SRCS := \
   firmware/services/sd_selftest.c \
   firmware/services/selftest.c \
   firmware/services/programs.c \
+  firmware/services/prg_api.c \
   firmware/services/prg_cdc.c \
   firmware/services/prg_sound.c \
   firmware/services/gilb_move.c \
