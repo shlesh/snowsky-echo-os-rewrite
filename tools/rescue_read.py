@@ -141,6 +141,18 @@ def backup(ld, sectors, path, out):
     return same
 
 
+def through_buffers(write, read):
+    """(send, receive) from two system calls that take a buffer and its size and return the bytes moved."""
+    from ctypes import create_string_buffer
+
+    def receive(n):
+        buf = create_string_buffer(n)
+        got = read(buf, n)                   # (first the call, then the buffer's bytes)
+        return buf.raw[:got]
+
+    return lambda b: write(create_string_buffer(b, len(b)), len(b)), receive
+
+
 def windows():
     """Opens the player through WinUSB: (send, receive)."""
     import ctypes as c, winreg
@@ -199,11 +211,8 @@ def windows():
             raise c.WinError(c.get_last_error())
         return done.value
 
-    def receive(n):
-        buf = c.create_string_buffer(n)
-        return buf.raw[:move(usb.WinUsb_ReadPipe, pipes[1], buf, n)]
-
-    return lambda b: move(usb.WinUsb_WritePipe, pipes[0], c.create_string_buffer(b, len(b)), len(b)), receive
+    return through_buffers(lambda buf, n: move(usb.WinUsb_WritePipe, pipes[0], buf, n),
+                           lambda buf, n: move(usb.WinUsb_ReadPipe, pipes[1], buf, n))
 
 
 def fake(half, volume, waiting=()):
@@ -233,7 +242,16 @@ def fake(half, volume, waiting=()):
         part, queue[0] = queue[0][:n], queue[0][n:]
         return part
 
-    return send, receive
+    def write(buf, n):                       # as the system's calls: through buffers
+        send(buf.raw[:n])
+        return n
+
+    def read(buf, n):
+        part = receive(n)
+        buf[:len(part)] = part
+        return len(part)
+
+    return through_buffers(write, read)
 
 
 def main():
