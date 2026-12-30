@@ -3,6 +3,8 @@
 
     python tools/rescue_write.py check ECHOV300.IMG [report.txt]     proves that writing works
     python tools/rescue_write.py restore ECHOV300.IMG [report.txt]   the way back when the player does not start
+    python tools/rescue_write.py try ECHO_TEST.IMG [report.txt]      puts our test program into copy 1
+    python tools/rescue_write.py back [report.txt]                   puts the player's own firmware back into copy 1
     python tools/rescue_write.py --test                              no player: a made-up one
 
 Windows, with the WinUSB driver on USB 2207:262D; how to enter the rescue mode: rescue_read.py, next to this file.
@@ -11,11 +13,15 @@ First save a backup with rescue_read.py.
 check    needs a player that has this very file installed. It writes a pattern to an unused place and puts back
          what was there, then writes copy 2 of the firmware over itself: the same bytes. Copy 1 is not touched.
 restore  writes the file to copy 1, reads it back, then to copy 2 and reads it back. It asks first.
+try      takes only the test program (make probe BOARD=echo) and only while both copies are the same firmware. It
+         changes the first 257 sectors of copy 1 and nothing else, so copy 2 keeps the player's firmware.
+back     copies those 257 sectors from copy 2 and compares the two copies from end to end.
+Both write copy 1's header last: stopped half way, copy 1 has none and the player starts from copy 2.
 
 Nothing outside the firmware area (docs/ECHO.md, Storage layout) can be written: not the boot ROM's blocks, not the
 settings, not the music.
 """
-import hashlib, os, struct, sys
+import contextlib, hashlib, io, os, struct, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from rescue_read import MAX, READ, TEST, Loader, kind, through_buffers, windows   # noqa: E402
@@ -23,6 +29,7 @@ from rescue_read import MAX, READ, TEST, Loader, kind, through_buffers, windows 
 WRITE = 0x15
 HALF, AREA, VOLUME = 0x14000, 0x28000, 0x8C000   # copy 2, the area's end (SAVE), the music: loader sectors
 SPARE = 0x13F00                              # in copy 1's half, past any firmware of up to 39.9 MB
+TRIAL, TRIAL_SIZE = b"ECHO TEST", 257        # the test program's name in its header, its sectors
 
 
 class Stop(Exception):
@@ -142,6 +149,69 @@ def restore(ld, d, out):
     out("result: restored. Unplug the player and press reset.")
 
 
+def test_program(d):
+    """Checks the test program's file (tools/probe_img.py)."""
+    if d[0x10:0x20] != TRIAL.ljust(16, b"\0") or len(d) != TRIAL_SIZE * 512 or d[0x1F8:0x200] != b"RKnanoFW":
+        raise Stop("this is not the test program")
+    end = len(d) - 512
+    if d[end:] != d[:512] or crc(d[:end - 4]) != struct.unpack_from("<I", d, end - 4)[0]:
+        raise Stop("the test program's file is damaged")
+    return d
+
+
+def newer(a, b):
+    """The boot ROM starts the copy with the newer date. How it compares year, day and month is not known: both ways."""
+    (y, d, m), (y2, d2, m2) = (struct.unpack_from("<HBB", h) for h in (a, b))
+    return (y, m, d) > (y2, m2, d2) and (m, d, y) > (m2, d2, y2)
+
+
+def copies(ld, skip=0):
+    """The firmware's size with its header's copy, from copy 2, after comparing copy 1 with it from sector skip on."""
+    head = ld.read(HALF)
+    n = struct.unpack_from("<I", head, 0x1F4)[0] // 512 + 1
+    if not (kind(head) or "").startswith("firmware") or not TRIAL_SIZE < n <= SPARE or head[0x10:0x18] != b"Rockchip":
+        raise Stop("copy 2 is not a firmware of the official kind")
+    if ld.read(HALF + n - 1) != head:
+        raise Stop("copy 2 is damaged: its header's copy is missing")
+    print("comparing the two copies", flush=True)
+    for i, (a, b) in enumerate(zip(ld.each(skip, n - skip), ld.each(HALF + skip, n - skip))):
+        if a != b:
+            raise Stop("the two copies differ after sector 0x%06X" % (skip + i * MAX))
+    return n
+
+
+def first_part(ld, data, name):
+    """The first sectors of copy 1: its header gone first, back last."""
+    ld.put(0, bytes(512), "no header")
+    ld.put(1, data[512:], name)
+    ld.put(0, data[:512], "header")
+    if ld.differs(0, data) is not None:
+        raise Stop(name + ": copy 1 reads back different")
+
+
+def attempt(ld, d, out):
+    known_player(ld)
+    again = ld.read(0)[0x10:0x20] == d[0x10:0x20]
+    n = copies(ld, TRIAL_SIZE if again else 0)
+    out("copy 2: the player's firmware, %d sectors%s" % (n, "" if again else "; copy 1 is the same"))
+    if not newer(d, ld.read(HALF)):
+        raise Stop("the test program is not newer than the firmware: the player would not start it")
+    first_part(ld, d, "test program")
+    if copies(ld, TRIAL_SIZE) != n:
+        raise Stop("copy 2 changed")
+    out("copy 1: the test program, %d sectors, read back the same; copy 2 and the rest are unchanged" % TRIAL_SIZE)
+    out("result: ready. Unplug the player and press reset.")
+
+
+def back(ld, out):
+    known_player(ld)
+    n = copies(ld, TRIAL_SIZE)               # (only the first part of copy 1 can differ)
+    first_part(ld, b"".join(ld.each(HALF, TRIAL_SIZE)), "player's firmware")
+    copies(ld)
+    out("copy 1: the player's firmware again, %d sectors, the same as copy 2" % n)
+    out("result: put back. Unplug the player and press reset.")
+
+
 class Player:
     """A made-up ECHO: sectors in a dict. lose: a sector whose writes get lost; flip: one that takes a wrong bit;
     die: how many writes until it stops answering."""
@@ -198,6 +268,13 @@ class Player:
 
 
 def test():
+    with contextlib.redirect_stdout(io.StringIO()):      # (their progress)
+        write_test()
+        trial_test()
+    print("rescue_write: ok")
+
+
+def write_test():
     size = 300
     head = bytearray(512)
     head[0x1F4:0x200] = struct.pack("<I8s", size * 512, b"RKnanoFW")
@@ -267,42 +344,137 @@ def test():
     assert all(p.disk[at + i] == img[i * 512:][:512] for at in (0, HALF) for i in range(whole))
     p = Player(img, flip=HALF + 5)
     fails("a wrong bit in a restore", restore, Writer(*p.io), img, quiet)
-    print("rescue_write: ok")
+
+
+def trial_test():
+    """try and back on made-up players: healthy ones, wrong ones, and ones that fail at every single write."""
+    def image(size, name, date):
+        h = bytearray(512)
+        struct.pack_into("<HBB", h, 0, *date)
+        h[0x10:0x10 + len(name)] = name
+        h[0x1F4:0x200] = struct.pack("<I8s", (size - 1) * 512, b"RKnanoFW")
+        body = b"".join(hashlib.sha512(name + b"%d" % i).digest() for i in range((size - 2) * 8))
+        d = bytes(h) + body[:-4]
+        return d + struct.pack("<I", crc(d)) + bytes(h)
+
+    def quiet(s):
+        pass
+
+    def stops(fn, *a):
+        try:
+            fn(*a)
+        except (Stop, OSError) as e:
+            return str(e)
+        return None
+
+    old = image(700, b"Rockchip", (0x2026, 0x02, 0x12))
+    trial = test_program(image(TRIAL_SIZE, TRIAL, (0x2026, 0x31, 0x12)))
+    assert stops(test_program, old) and stops(test_program, trial[:9000] + b"!" + trial[9001:])
+    assert newer(trial, old) and not newer(old, old) and not newer(old, trial)
+    january = struct.pack("<HBB", 0x2027, 0x01, 0x01)                # newer as a date, older as a number
+    assert not newer(january, old)
+
+    full = lambda p: {k: v for k, v in p.disk.items() if any(v)}
+    mine = set(range(TRIAL_SIZE))
+    p = Player(old)
+    was = full(p)
+    for _ in range(2):                                               # a second time over itself, too
+        attempt(Writer(*p.io), trial, quiet)
+        assert p.wrote == mine and all(p.disk[i] == trial[i * 512:][:512] for i in mine)
+        assert {k: v for k, v in full(p).items() if k not in mine} == {k: v for k, v in was.items() if k not in mine}
+    p.wrote.clear()
+    back(Writer(*p.io), quiet)
+    assert p.wrote == mine and full(p) == was
+
+    def broken(p, at):
+        p.disk[at] = b"x" * 512
+        return p
+    for at in 5, 600, 699, HALF, HALF + 5, HALF + 699:               # the copies differ, or copy 2 is not whole
+        p = broken(Player(old), at)
+        assert stops(attempt, Writer(*p.io), trial, quiet) and not p.wrote, at
+    for at in 600, HALF, HALF + 600, HALF + 699:
+        p = broken(Player(old), at)
+        assert stops(back, Writer(*p.io), quiet) and not p.wrote, at
+    late = image(700, b"Rockchip", (0x2027, 0x02, 0x01))
+    p = Player(late)
+    assert "newer" in stops(attempt, Writer(*p.io), trial, quiet) and not p.wrote
+    p = Player(image(700, b"GILB", (0x2026, 0x02, 0x12)))
+    assert "official kind" in stops(attempt, Writer(*p.io), trial, quiet) and not p.wrote
+
+    # Whatever goes wrong at whichever write: copy 2 whole, and copy 1 whole or without a header.
+    writes = 2 + (TRIAL_SIZE - 1 + MAX - 1) // MAX
+    for fn, new in (lambda w: attempt(w, trial, quiet), trial), (lambda w: back(w, quiet), old[:TRIAL_SIZE * 512]):
+        for fault in [{"die": i} for i in range(1, writes + 1)] + [{"flip": i} for i in (0, 1, 100, 256)] + \
+                     [{"lose": i} for i in (0, 1, 100, 256)]:
+            p = Player(old, **fault)
+            if new is not trial:
+                for i in mine:
+                    p.disk[i] = trial[i * 512:][:512]
+            before = b"".join(p.disk[i] for i in range(TRIAL_SIZE))
+            said = stops(fn, Writer(*p.io))
+            now = b"".join(p.disk[i] for i in range(TRIAL_SIZE))
+            assert said or now == new, fault
+            whole = now in (new, before)
+            assert whole or now[0x1F8:0x200] != b"RKnanoFW" or fault in ({"flip": 0}, {"lose": 0}), fault
+            assert all(p.disk[HALF + i] == old[i * 512:][:512] for i in range(700)) and p.wrote <= mine
+            p.lose = p.flip = p.die = None                           # then once more: it must come right
+            p.queue.clear()
+            p.todo = None
+            if new is trial and now[:512] not in (old[:512], trial[:512]):
+                back(Writer(*p.io), quiet)
+            fn(Writer(*p.io))
+            assert b"".join(p.disk[i] for i in range(TRIAL_SIZE)) == new, fault
+
+
+COMMANDS = {"check": 1, "restore": 1, "try": 1, "back": 0}      # and how many files each needs
 
 
 def main():
     args = sys.argv[1:]
     if args == ["--test"]:
         return test()
-    if len(args) not in (2, 3) or args[0] not in ("check", "restore"):
+    files = COMMANDS.get(args[0] if args else None)
+    if files is None or len(args) - 1 - files not in (0, 1):
         sys.exit(__doc__)
-    if len(args) > 2 and os.path.exists(args[2]):
-        sys.exit(args[2] + " exists already; choose another name.")
+    report = args[1 + files] if len(args) > 1 + files else None
+    if report and os.path.exists(report):
+        sys.exit(report + " exists already; choose another name.")
     lines = []
 
     def out(s):
         print(s, flush=True)
         lines.append(s)
 
+    def sure(what, word):
+        if input("%s Type %s to go on: " % (what, word)).strip() != word:
+            raise Stop("not started")
+
     try:
-        with open(args[1], "rb") as f:
-            raw = f.read()
-        d, n = firmware(raw)
-        out("file: %d bytes, sha256 %s" % (len(raw), hashlib.sha256(raw).hexdigest()))
-        if args[0] == "restore":
-            if input("This replaces the firmware on the player. Type RESTORE to go on: ").strip() != "RESTORE":
-                raise Stop("not started")
-            restore(Writer(*windows()), d, out)
+        if files:
+            with open(args[1], "rb") as f:
+                raw = f.read()
+            out("file: %d bytes, sha256 %s" % (len(raw), hashlib.sha256(raw).hexdigest()))
+        if args[0] == "try":
+            d = test_program(raw)
+            sure("This puts the test program into the player's firmware copy 1.", "TRY")
+            attempt(Writer(*windows()), d, out)
+        elif args[0] == "back":
+            back(Writer(*windows()), out)
         else:
-            check(Writer(*windows()), d, n, out)
+            d, n = firmware(raw)
+            if args[0] == "restore":
+                sure("This replaces the firmware on the player.", "RESTORE")
+                restore(Writer(*windows()), d, out)
+            else:
+                check(Writer(*windows()), d, n, out)
     except (Stop, OSError, AssertionError) as e:
         out("STOPPED: %s" % (e or "a write outside its place was refused"))
         if isinstance(e, OSError):
             out("Unplug the player, press reset, enter the rescue mode again and run this once more.")
         sys.exit(1)
     finally:
-        if len(args) > 2 and lines:
-            with open(args[2], "x") as f:
+        if report and lines:
+            with open(report, "x") as f:
                 f.write("\n".join(lines) + "\n")
 
 

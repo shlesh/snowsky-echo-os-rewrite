@@ -75,7 +75,11 @@ typedef struct {
 /* GPIO0 pins the reference drives for the panel: 12, 15, 16..25
  * (0x03FF9000 = bits 12 + 15 + 16..25; exact mask extracted from the
  * reference's direction-register setup). */
+#if PANEL_ECHO                       /* its stock firmware leaves GPIO0.12 an input: never driven here */
+#define PANEL_DDR_MASK 0x03FF8000u
+#else
 #define PANEL_DDR_MASK 0x03FF9000u
+#endif
 
 /* GPIO2.15 = panel RESET (active low). */
 #define PIN_RESET      (1u << 15)
@@ -87,6 +91,7 @@ typedef struct {
  * their state across panel writes.
  */
 static uint32_t bus_ctl;
+#define BUS_IDLE ((GPIO0->dr & ~PANEL_DDR_MASK) | ((PIN_WR | PIN_CS) & PANEL_DDR_MASK))
 
 void panel_io_gpio0_pin(unsigned pin, int level)
 {
@@ -429,8 +434,13 @@ void panel_io_init(void)
     /* Mux every panel pin to GPIO first, as the reference does (0x03051ce8:
      * GPIO0 16..25, 15, 12; 0x03051cb0: GPIO2.15). Nothing guarantees the
      * ROM left them in GPIO mode. */
-    static const uint8_t gpio0_pins[] = {16, 17, 18, 19, 20, 21, 22, 23,
-                                         24, 25, 15, 12};
+    static const uint8_t gpio0_pins[] = {
+                                         16, 17, 18, 19, 20, 21, 22, 23,
+                                         24, 25, 15,
+#if !PANEL_ECHO
+                                         12,
+#endif
+    };
     for (unsigned i = 0; i < sizeof gpio0_pins; i++)
         iomux_gpio(0, gpio0_pins[i]);
     iomux_gpio(2, 15);
@@ -444,7 +454,7 @@ void panel_io_init(void)
 
     /* Control idle state: WR high, CS high, data pins low; unrelated
      * GPIO0 pins preserved. */
-    bus_ctl = (GPIO0->dr & ~PANEL_DDR_MASK) | PIN_WR | PIN_CS;
+    bus_ctl = BUS_IDLE;
     GPIO0->dr = bus_ctl;
 
     /*
@@ -471,12 +481,15 @@ void panel_io_init(void)
 }
 
 static int s_path;                /* PANEL_PATH_PIO, _VOP, _DMA: where bytes go now (below) */
+#ifndef PANEL_PIO_ONLY
+#define PANEL_PIO_ONLY 0             /* 1: the GPIO bus alone, the VOP and the DMA not even linked (firmware/probe) */
+#endif
 static void vop_send_cmd(uint8_t cmd);
 static void vop_send_data(uint8_t data);
 
 void panel_io_send_cmd(uint8_t cmd)
 {
-    if (s_path != PANEL_PATH_PIO) {
+    if (!PANEL_PIO_ONLY && s_path != PANEL_PATH_PIO) {
         panel_io_sync();          /* (a band still on its way first) */
         vop_send_cmd(cmd);
     } else {
@@ -486,7 +499,7 @@ void panel_io_send_cmd(uint8_t cmd)
 
 void panel_io_send_data(uint8_t data)
 {
-    if (s_path != PANEL_PATH_PIO) {
+    if (!PANEL_PIO_ONLY && s_path != PANEL_PATH_PIO) {
         panel_io_sync();
         vop_send_data(data);
     } else {
@@ -966,7 +979,7 @@ static void to_gpio(const char *why, int fault)
     vop_reset();
     pins_to(0);
     GPIO0->ddr |= PANEL_DDR_MASK;
-    bus_ctl = (GPIO0->dr & ~PANEL_DDR_MASK) | PIN_WR | PIN_CS;
+    bus_ctl = BUS_IDLE;
     GPIO0->dr = bus_ctl;
     s_path = PANEL_PATH_PIO;
     s_vop_stuck = 0;

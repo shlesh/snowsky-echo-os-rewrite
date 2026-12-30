@@ -9,6 +9,7 @@
  * teardown 0x03054bcc, VBUS 0x03051b1c. No interrupts: GAHBCFG global
  * interrupt stays off and everything is polled from usb_msc_run().
  */
+#include "board.h"
 #include "services/watchdog.h"
 #include <stdint.h>
 #include "services/scratch.h"
@@ -676,7 +677,7 @@ static void hw_on(void)
     phy_config();
     if (!s_keep_audio) {             /* the audio path off, as stock's VBUS-insert host path; not on */
         gpio_out(1, 4, 0);           /* the USB DAC's path, where the DAC is already up: 2.2 low there */
-        gpio_out(2, 0, 1);           /* cut its supply while I2S and I2C still drive its pins */
+        gpio_out(2, PIN2_SOUND, 1);  /* cut its supply while I2S and I2C still drive its pins */
         gpio_out(2, 2, 0);           /* (CS43131 audit 2026-10-16) */
         usb_dac_rail_cut();          /* the DAC is down now: its next start powers it up again */
     }

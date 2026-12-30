@@ -12,6 +12,7 @@
  */
 #include <stdint.h>
 
+#include "board.h"
 #include "clock.h"
 #include "panel_io.h"
 #include "rknanoc.h"
@@ -101,6 +102,10 @@ static const char *const k_name[USB_PROBE_STEPS][2] = {   /* [step][the pin's le
 /* Step k's pin state (on) or the state before it (off). */
 static void act(unsigned k, int on)
 {
+#if BOARD == BOARD_ECHO                  /* its supply pair only ever takes board_usb_supply()'s three states */
+    if (k == 2u || k == 3u || k == 6u)
+        return;
+#endif
     switch (k) {
     case 1: gpio_set(2, 1, on ? !W.g21 : W.g21); break;
     case 2: gpio_set(2, 0, on ? !W.g20 : W.g20); break;

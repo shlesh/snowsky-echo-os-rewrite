@@ -168,8 +168,9 @@ static uint32_t clus_lba(uint32_t c)
 }
 
 /* The names the stock updater of this board takes (stock seg08): 8 GB
- * HIFIECnn.IMG / ECHOMINI.IMG, 512 MB MINIVnnn.IMG / MINIMINI.IMG. The other
- * board's names are ignored, so an image built for it is never installed. */
+ * HIFIECnn.IMG / ECHOMINI.IMG, 512 MB MINIVnnn.IMG / MINIMINI.IMG, the ECHO
+ * ECHOVnnn.IMG / ECHOECHO.IMG. The other boards' names are ignored, so an image
+ * built for one of them is never installed. */
 static int is_update_name(const uint8_t *e)
 {
     if (memcmp(e + 8, "IMG", 3) != 0)
@@ -177,6 +178,10 @@ static int is_update_name(const uint8_t *e)
 #if BOARD == BOARD_512M
     return memcmp(e, "MINIMINI", 8) == 0 ||
            (memcmp(e, "MINIV", 5) == 0 && (unsigned)(e[5] - '0') < 10u &&
+            (unsigned)(e[6] - '0') < 10u && (unsigned)(e[7] - '0') < 10u);
+#elif BOARD == BOARD_ECHO
+    return memcmp(e, "ECHOECHO", 8) == 0 ||
+           (memcmp(e, "ECHOV", 5) == 0 && (unsigned)(e[5] - '0') < 10u &&
             (unsigned)(e[6] - '0') < 10u && (unsigned)(e[7] - '0') < 10u);
 #else
     return memcmp(e, "ECHOMINI", 8) == 0 ||

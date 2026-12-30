@@ -10,6 +10,11 @@
  *   power-off 0x03061f62: GPIO0.14 low, GPIO2.1 low, 5 ms, then GPIO2.6 low.
  * On the 8 GB board GPIO0.14 is only ever muxed to a peripheral and GPIO2.1
  * belongs to the DAC driver; board_early_init() leaves both alone there.
+ *
+ * SNOWSKY ECHO, from its stock V3.0.0 (docs/ECHO.md, Pins):
+ *   start 0x030532AA: GPIO2.6 output high (power hold); 0x0306264E, 0x0306266C: GPIO0.14 and GPIO2.0
+ *     high; 0x0305359E..0x03053656: GPIO1.4 and GPIO2.2 low (the sound chips off), GPIO2.14 high.
+ *   power-off 0x03061A86: GPIO0.14 low, GPIO2.0 low, 5 ms, then GPIO2.6 low.
  */
 #include "services/watchdog.h"
 #include <stdint.h>
@@ -26,6 +31,7 @@ typedef struct {
 } board_gpio_t;
 
 #define GPIO0 ((board_gpio_t *)0x40160000u)
+#define GPIO1 ((board_gpio_t *)0x40170000u)
 #define GPIO2 ((board_gpio_t *)0x50030000u)
 
 static void iomux_gpio(unsigned port, unsigned pin)
@@ -73,6 +79,15 @@ void board_early_init(void)
     s_strap = (int)((GPIO2->ext_porta >> 9) & 1u);
     out(GPIO2, 2, 9, 0);
     out(GPIO2, 2, 1, !s_strap);
+#elif BOARD == BOARD_ECHO
+    out(GPIO2, 2, 6, 1);                 /* power hold */
+    out(GPIO0, 0, 14, 1);                /* charging and the supply from USB: the normal state */
+    out(GPIO2, 2, PIN2_SUPPLY, 1);
+    out(GPIO1, 1, 4, 0);                 /* the sound chips off until dac_init() */
+    out(GPIO2, 2, 2, 0);
+    out(GPIO2, 2, 14, 1);                /* (the path's switch stays with the DAC driver, as on the others) */
+    out(GPIO2, 2, 10, 0);                /* two pins stock holds low and never touches again */
+    out(GPIO2, 2, 11, 0);
 #endif
 }
 
@@ -84,13 +99,17 @@ int board_usb_supply(int mode)
     panel_io_gpio0_pin(14, mode == BOARD_SUPPLY_NORMAL);   /* (GPIO0 goes through the panel's shadow) */
     out(GPIO2, 2, 1, mode == BOARD_SUPPLY_VBUS);           /* (NORMAL: !strap = 0 on this board) */
     return 0;
+#elif BOARD == BOARD_ECHO
+    panel_io_gpio0_pin(14, mode == BOARD_SUPPLY_NORMAL);
+    out(GPIO2, 2, PIN2_SUPPLY, mode != BOARD_SUPPLY_BATTERY);
+    return 0;
 #else
     (void)mode;
     return -1;
 #endif
 }
 
-int board_usb_switchable(void) { return BOARD == BOARD_512M && s_strap == 1; }
+int board_usb_switchable(void) { return BOARD == BOARD_ECHO || (BOARD == BOARD_512M && s_strap == 1); }
 
 /* Called by board_power_off() before the supply is cut. */
 void board_power_off_pins(void)
@@ -99,6 +118,9 @@ void board_power_off_pins(void)
 #if BOARD == BOARD_512M
     out(GPIO0, 0, 14, 0);
     out(GPIO2, 2, 1, 0);
+#elif BOARD == BOARD_ECHO
+    out(GPIO0, 0, 14, 0);
+    out(GPIO2, 2, PIN2_SUPPLY, 0);
 #endif
 }
 
@@ -148,7 +170,7 @@ void board_reboot_rockusb(void)
 
 const char *board_name(void)
 {
-    return BOARD == BOARD_512M ? "512M" : "8G";
+    return BOARD == BOARD_ECHO ? "ECHO" : BOARD == BOARD_512M ? "512M" : "8G";
 }
 
 int board_adc_ch2(void)
@@ -164,7 +186,8 @@ int board_adc_ch2(void)
 
 /* The headphone jacks (RECHO 0.10.1 0x03055EC0; stock reads the same two pins): GPIO0.13, pulled up,
  * high with a plug in one jack; GPIO2.8 low with a plug in the other. 0 = both empty. Both pins stay
- * GPIO inputs from board_early_init (nothing muxes them). */
+ * GPIO inputs from board_early_init (nothing muxes them). On the ECHO GPIO2.8's meaning is still open
+ * (docs/ECHO.md): its stock firmware counts high as "in". */
 int board_jack(void)
 {
     REG32(0x50010014u) = 0x00200020u;                /* GRF: GPIO0.13 pulled up (GPIO0.11's: emmc sd_present) */

@@ -6,6 +6,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "board.h"
 #include "bt_jieli.h"
 #include "clock.h"
 #include "services/bt_keys.h"
@@ -22,7 +23,7 @@
 #define PIN_POWER  7u                   /* GPIO2.7: 1 = module on */
 #define PIN_TX     16u                  /* GPIO2.16: UART1 TX (func1) */
 #define PIN_RX     17u                  /* GPIO2.17: UART1 RX (func1) */
-#define PIN_BT     0u                   /* GPIO2.0: 1 = analog path to the module [inferred meaning] */
+#define PIN_BT     PIN2_SOUND           /* GPIO2.0 (ECHO: 2.1): 1 = analog path to the module [inferred meaning] */
 #define PIN_JACK   14u                  /* GPIO2.14: 1 = jack output path [inferred meaning] */
 
 static void iomux2(unsigned pin, unsigned func)

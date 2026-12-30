@@ -33,11 +33,11 @@ BUILD_DIR := build
 # Header-change tracking: core A's objects' .d files.
 -include $(shell find build/cfw -name "*.d" 2>/dev/null)
 
-# BOARD=echo has only its screen so far: the simulator, not firmware. An image built from here would carry
-# the Echo Mini's storage layout and pins, so it is refused (docs/ECHO.md).
+# BOARD=echo: the simulator and the test program (firmware/probe), not firmware. The full firmware's image is
+# refused until the test program has run on a real ECHO (docs/ECHO.md, "Before the first image").
 ifeq ($(BOARD),echo)
-ifneq ($(filter-out sim clean host-tests test-tags,$(or $(MAKECMDGOALS),cfw-ap)),)
-$(error BOARD=echo builds only the simulator so far (make sim BOARD=echo). See docs/ECHO.md)
+ifneq ($(filter-out sim probe clean host-tests test-tags,$(or $(MAKECMDGOALS),cfw-ap)),)
+$(error BOARD=echo builds only the simulator and the test program so far (make sim|probe BOARD=echo). See docs/ECHO.md)
 endif
 endif
 
@@ -235,8 +235,19 @@ cfw-img: $(CFW_ELF) $(COREB_BINS) $(TEXT_FONTS) $(ICONS_BIN)
 	cp build/ReChord_AP5M.IMG build/$(UPDATE_IMG)
 	@echo "  update file for the $(BOARD) board: build/$(UPDATE_IMG)"
 
+# The ECHO's test program (firmware/probe/probe.c): screen, buttons and pins only, no storage driver.
+PROBE_SRCS := firmware/startup/ap_startup.c firmware/probe/probe.c firmware/drivers/board_rknanoc.c \
+  firmware/drivers/panel_io_rknanoc.c firmware/drivers/panel_init_rknanoc.c firmware/drivers/clock_rknanoc.c \
+  firmware/drivers/font.c firmware/drivers/font8x8.c firmware/services/input.c firmware/services/watchdog.c firmware/libc/mem.c
+probe: BOARD := echo
+probe:
+	@$(MKDIR_P) build/probe
+	$(CC) $(filter-out -DGILB_PROGRAMS=%,$(AP_CFLAGS)) -DPANEL_PIO_ONLY=1 -nostdlib -T firmware/probe/probe.ld \
+	    -Wl,--gc-sections,--no-warn-rwx-segments $(PROBE_SRCS) -lgcc -o build/probe/probe.elf
+	$(PYTHON) tools/probe_img.py build/probe/probe.elf build/probe/ECHO_TEST.IMG
+
 .DEFAULT_GOAL := cfw-ap
-.PHONY: cfw-ap cfw-img host-tests test-tags sim clean
+.PHONY: probe cfw-ap cfw-img host-tests test-tags sim clean
 HOSTCC ?= cc
 
 # Host tests of the service layer (fs/settings/log/input), the display
