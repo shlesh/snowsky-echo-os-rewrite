@@ -23,15 +23,30 @@ SWAP_VOLUME ?= 0
 # objects per board and key option (all are -D)
 OBJ     := $(OUT)/obj-$(BOARD)$(if $(filter 1,$(REVERSE_LISTS)),-rl)$(if $(filter 1,$(SWAP_VOLUME)),-sv)
 
+ifdef SDL_WIN
+# SDL_WIN=DIR: a Windows program, built with mingw-w64 on Linux. DIR is x86_64-w64-mingw32 of SDL's
+# SDL2-devel-<version>-mingw.tar.gz. SDL is linked in: one file.
+CC      := x86_64-w64-mingw32-gcc
+SDL_CFLAGS := -I$(SDL_WIN)/include/SDL2 -Dmain=SDL_main -D__USE_MINGW_ANSI_STDIO=1
+SDL_LIBS   := -L$(SDL_WIN)/lib -lmingw32 -lSDL2main -lSDL2 -static -lsetupapi -lole32 -loleaut32 \
+              -limm32 -lversion -lgdi32 -lwinmm -luser32 -ladvapi32 -lshell32 -luuid \
+              -Wl,--defsym,sd_write=0        # (weak and absent, as on Linux: startup/ap_ui.c)
+EXE     := .exe
+OBJ     := $(OBJ)-win
+else
 CC      ?= cc
 SDL_CFLAGS := $(shell sdl2-config --cflags)
 SDL_LIBS   := $(shell sdl2-config --libs)
+endif
+# VERSION=1.2.3: shown in Settings > System > About
+VERSION ?=
 
 # The firmware is written for a 32-bit Cortex-M3 and built with lenient warnings (ap.mk). On a
 # 64-bit PC the dangerous ones (a pointer through an int, a function used without a prototype)
 # are errors here, so the simulator never runs code that would silently truncate a pointer.
 CFLAGS  ?= -O1 -g
 CFLAGS  += -std=gnu11 -D_DEFAULT_SOURCE -DRECHORD_SIM -DRECHORD_AP_BUILD -DBOARD=$(BOARD_ID) -DPANEL_ECHO=$(PANEL_ECHO) -DRECHORD_LISTS_REVERSED=$(REVERSE_LISTS) -DRECHORD_VOLUME_SWAPPED=$(SWAP_VOLUME) \
+           $(if $(VERSION),-DOS_VERSION='"$(VERSION)"') \
            -Wall -Wno-unused-parameter -Wno-unused-variable -Wno-unused-function \
            -Wno-unused-but-set-variable -Wno-missing-braces -Wno-format-truncation \
            -Wno-stringop-truncation -Wno-misleading-indentation -Wno-address-of-packed-member \
@@ -62,7 +77,7 @@ FW_SRCS := \
   audio/mp3_info.c audio/seek.c audio/mp4.c audio/ape_info.c audio/asf.c
 
 # The simulator's own files.
-SIM_SRCS := sim_main.c sim_hw.c sim_storage.c sim_audio.c sim_ovl.c
+SIM_SRCS := sim_main.c sim_hw.c sim_storage.c sim_audio.c sim_ovl.c sim_win.c
 
 FW_OBJS  := $(patsubst %.c,$(OBJ)/fw/%.o,$(FW_SRCS))
 SIM_OBJS := $(patsubst %.c,$(OBJ)/sim/%.o,$(SIM_SRCS))
@@ -74,7 +89,7 @@ SIM_OBJS := $(patsubst %.c,$(OBJ)/sim/%.o,$(SIM_SRCS))
 #                        here so sim_hw.c gives the live ones (the keyboard, the real clock)
 GEN_OBJS := $(OBJ)/gen/ap_ovl.o $(OBJ)/gen/panel_io_sim.o
 
-BIN := $(OUT)/rechord_sim$(if $(filter 512m,$(BOARD)),,_$(BOARD))
+BIN := $(OUT)/rechord_sim$(if $(filter 512m,$(BOARD)),,_$(BOARD))$(EXE)
 
 all: $(BIN)
 

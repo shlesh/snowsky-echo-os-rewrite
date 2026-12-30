@@ -17,6 +17,15 @@
 #include "sim.h"
 #include "drivers/emmc.h"
 
+#ifdef _WIN32
+#include "sim_win.h"
+#define pread(fd, b, n, off) win_pread(fd, b, (unsigned)(n), (uint64_t)(off))
+#define pwrite(fd, b, n, off) win_pwrite(fd, b, (unsigned)(n), (uint64_t)(off))
+#define fsync _commit
+#else
+#define O_BINARY 0
+#endif
+
 #define SIM_USER_START 2048u
 
 typedef struct {
@@ -32,7 +41,7 @@ static int disk_open(disk_t *d, const char *path)
 {
     struct stat st;
 
-    d->fd = open(path, O_RDWR);
+    d->fd = open(path, O_RDWR | O_BINARY);
     if (d->fd < 0) {
         perror(path);
         return -1;

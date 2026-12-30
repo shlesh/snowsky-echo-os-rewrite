@@ -18,6 +18,9 @@
 #include <unistd.h>
 
 #include "sim.h"
+#ifdef _WIN32
+#include "sim_win.h"
+#endif
 
 #include "drivers/board.h"
 #include "drivers/rtc.h"
@@ -427,7 +430,11 @@ int rtc_read(rtc_time_t *t)
     time_t now = time(NULL) + s_rtc_off;
     struct tm tm;
 
+#ifdef _WIN32
+    win_localtime(&now, &tm);
+#else
     localtime_r(&now, &tm);
+#endif
     t->year = (uint16_t)(tm.tm_year + 1900);
     t->mon = (uint8_t)(tm.tm_mon + 1);
     t->day = (uint8_t)tm.tm_mday;

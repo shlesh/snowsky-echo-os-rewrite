@@ -15,12 +15,16 @@
 #include <math.h>
 #include <pthread.h>
 #include <signal.h>
-#include <spawn.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/wait.h>
 #include <unistd.h>
+#ifdef _WIN32
+#include "sim_win.h"
+#else
+#include <spawn.h>
+#include <sys/wait.h>
+#endif
 
 #include <SDL.h>
 
@@ -32,7 +36,9 @@
 #include "services/log.h"
 #include "services/queue.h"
 
+#ifndef _WIN32
 extern char **environ;
+#endif
 
 #define DEV_RATE 48000u
 #define RING_FRAMES (DEV_RATE * 2u)
@@ -120,7 +126,11 @@ none:
 
 /* ---- the decoder: ffmpeg -> ring ------------------------------------------------------------- */
 
+#ifdef _WIN32
+static void *s_proc;
+#else
 static pid_t s_pid;
+#endif
 static FILE *s_pipe;
 static pthread_t s_thr;
 static int s_thr_on;
@@ -158,10 +168,16 @@ static void decoder_stop(void)
     s_quit = 1;
     pthread_cond_broadcast(&s_cv);
     pthread_mutex_unlock(&s_mx);
+#ifdef _WIN32
+    win_stop(s_proc);
+    pthread_join(s_thr, NULL);
+    fclose(s_pipe);
+#else
     kill(s_pid, SIGTERM);
     pthread_join(s_thr, NULL);
     fclose(s_pipe);
     waitpid(s_pid, NULL, 0);
+#endif
     s_thr_on = 0;
     pthread_mutex_lock(&s_mx);
     s_quit = 0;
@@ -171,6 +187,23 @@ static void decoder_stop(void)
     pthread_mutex_unlock(&s_mx);
 }
 
+#ifdef _WIN32
+static int decoder_start(const char *path, uint32_t start_ms)
+{
+    char cmd[512];
+
+    snprintf(cmd, sizeof cmd, "ffmpeg -nostdin -v fatal -ss %u.%03u -i \"%s\" -map 0:a:0 -f s16le -ac 2 -ar 48000 -",
+             start_ms / 1000u, start_ms % 1000u, path);
+    s_pipe = win_run(cmd, &s_proc);
+    if (!s_pipe) {
+        sim_log("ffmpeg not found: install it to hear tracks (winget install ffmpeg)");
+        return -1;
+    }
+    s_thr_on = 1;
+    pthread_create(&s_thr, NULL, decoder, NULL);
+    return 0;
+}
+#else
 static int decoder_start(const char *path, uint32_t start_ms)
 {
     char ss[32], *argv[24];
@@ -219,9 +252,11 @@ static int decoder_start(const char *path, uint32_t start_ms)
     return 0;
 }
 
+#endif
+
 /* ---- tracks: out of the image into a temp file, described by ffprobe ------------------------- */
 
-static char s_tmp[64];
+static char s_tmp[300];
 static fs_ref_t s_tmp_ref;
 static int s_tmp_ok;
 
@@ -236,6 +271,12 @@ static int extract(const fs_ref_t *ref)
         return 0;                      /* (a seek replays the same file) */
     s_tmp_ok = 0;
     if (!s_tmp[0]) {
+#ifdef _WIN32
+        if (win_temp(s_tmp, sizeof s_tmp)) {
+            s_tmp[0] = 0;
+            return -1;
+        }
+#else
         int fd;
 
         strcpy(s_tmp, "/tmp/rechord_sim_XXXXXX");
@@ -243,6 +284,7 @@ static int extract(const fs_ref_t *ref)
         if (fd < 0)
             return -1;
         close(fd);
+#endif
     }
     f = fs_open_ref(ref);
     if (!f)
@@ -286,16 +328,25 @@ static uint32_t codec_of(const char *c, const char *fmt)
 
 static int probe(const char *path, audio_track_t *t)
 {
-    char cmd[256], line[256], codec[32] = "", fmt[64] = "", sfmt[16] = "";
+    char cmd[640], line[256], codec[32] = "", fmt[64] = "", sfmt[16] = "";
     double dur = 0;
     unsigned long br = 0;
     unsigned bits = 0, bps = 0;
     FILE *p;
+#ifdef _WIN32
+    void *proc = NULL;
+#endif
 
     snprintf(cmd, sizeof cmd, "ffprobe -v error -select_streams a:0 -show_entries "
              "stream=codec_name,sample_rate,channels,bits_per_raw_sample,bits_per_sample,sample_fmt,"
-             "bit_rate:format=format_name,duration -of default=nw=1 '%s' 2>/dev/null", path);
+             "bit_rate:format=format_name,duration -of default=nw=1 "
+#ifdef _WIN32
+             "\"%s\"", path);
+    p = win_run(cmd, &proc);
+#else
+             "'%s' 2>/dev/null", path);
     p = popen(cmd, "r");
+#endif
     if (!p)
         return -1;
     while (fgets(line, sizeof line, p)) {

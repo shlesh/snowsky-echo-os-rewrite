@@ -1917,6 +1917,11 @@ static void info_row(int i, row_t *r)
 VIEWER(info, "Track info", ICON_INFO, info_count, info_row);
 
 /* About */
+#ifdef OS_VERSION                         /* (a release: sim/Makefile VERSION=) */
+#define OS_NAME "ECHO OS " OS_VERSION DOT
+#else
+#define OS_NAME "GILB"
+#endif
 static int about_count(void) { return 5; }
 static void about_row(int i, row_t *r)
 {
@@ -1924,7 +1929,7 @@ static void about_row(int i, row_t *r)
     uint32_t s = time_ms() / 1000u;
 
     switch (i) {
-    case 0: pair(r, "Firmware", "GILB " __DATE__); break;
+    case 0: pair(r, "Firmware", OS_NAME " " __DATE__); break;
     case 1: pair(r, "Board", BOARD == BOARD_8G ? "8 GB (HIFIEC)" : "512 MB (MINIV)"); break;
     case 2: pair(r, "Battery", power_battery_text()); break;
     case 3: snprintf(v, sizeof v, "%u h %02u min", (unsigned)(s / 3600u), (unsigned)(s / 60u % 60u)); pair(r, "Uptime", v); break;

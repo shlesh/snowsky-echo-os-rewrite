@@ -254,7 +254,9 @@ int main(int argc, char **argv)
         usage();
     if (scale < 1 || scale > 8)
         scale = 3;
+#ifndef _WIN32
     signal(SIGPIPE, SIG_IGN);
+#endif
     if (headless)
         SDL_setenv("SDL_VIDEODRIVER", "dummy", 1);
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS) != 0) {
