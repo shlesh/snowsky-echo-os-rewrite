@@ -6,8 +6,8 @@
  * take the header line for a moment.
  *
  * Change detection is per field: frame_status() compares each header field (its text and its x
- * position) and invalidates only what changed (the volume field is about 40 x 18 px). The key
- * labels (frame_keys) are not drawn; they only say which keys have a hold (the hold line).
+ * position) and invalidates only what changed (the volume field is about 40 x 18 px). frame_keys()
+ * says which keys have a hold (the hold line).
  */
 #ifndef RECHORD_UI_FRAME_H
 #define RECHORD_UI_FRAME_H
@@ -53,11 +53,8 @@ const font_t *look_font(const char *s, const font_t *modern);
 void q_prompt(int icon, uint16_t c, const char *l1, const char *l2);
 uint16_t ui_mix(uint16_t a, uint16_t b, int t256);          /* a..b, t/256 of the way */
 
-/* ---- the keys (not drawn: their labels say which keys have a hold) ---- */
-enum { SLOT_VOLP, SLOT_VOLM, SLOT_PLAY, SLOT_MENU, SLOT_BACK, NSLOTS };
-int key_slot(int key);                                      /* KEY_* -> SLOT_*, -1 */
-typedef struct { const char *tap[NSLOTS], *hold[NSLOTS]; } keybar_t;
-void frame_keys(const keybar_t *k);       /* this screen's labels (the Key guide's data) */
+/* ---- the keys ---- */
+void frame_keys(int holds);               /* the keys of this screen that have a hold: a bit each, 1 << KEY_* */
 void frame_press(int key);                /* a key down: its hold line while it has a hold; KEY_NONE: up */
 int  frame_pressed(void);
 void frame_layer(const char *text);       /* the shortcut layer: the header line inverted, naming the keys; NULL: off */

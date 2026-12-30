@@ -127,22 +127,11 @@ uint16_t ui_mix(uint16_t a, uint16_t b, int t)
 
 /* ---- the keys, the hold line, toasts, the shortcut layer ---------------------------------------- */
 
-static keybar_t s_kb;                     /* the screen's labels: which keys have a hold */
+static int s_holds;                       /* the keys of this screen that have a hold: 1 << KEY_* */
 static const char *s_layer;               /* the shortcut layer's text, NULL: off */
 static int s_pressed = KEY_NONE, s_prog;
 static struct { uint8_t icon, tone, on; uint32_t until; char text[64]; } s_toast;
 
-int key_slot(int key)
-{
-    switch (key) {
-    case KEY_UP:     return SLOT_VOLP;
-    case KEY_DOWN:   return SLOT_VOLM;
-    case KEY_SELECT: return SLOT_PLAY;
-    case KEY_MENU:   return SLOT_MENU;
-    case KEY_BACK:   return SLOT_BACK;
-    default:         return -1;
-    }
-}
 
 static const lay_el_t *lay_title(void)    /* the layout's header title, NULL: the built-in's */
 {
@@ -168,16 +157,14 @@ static void inval_hold(void)
     ui_invalidate(0, HOLD_Y, DISPLAY_W - 1, HOLD_Y + 1);
 }
 
-void frame_keys(const keybar_t *k)
+void frame_keys(int holds)
 {
-    s_kb = *k;                            /* (not drawn: DESIGN 2.1 rev. 2) */
+    s_holds = holds;
 }
 
 static int has_hold(int key)
 {
-    int slot = key_slot(key);
-
-    return slot >= 0 && s_kb.hold[slot] && *s_kb.hold[slot];
+    return s_holds >> key & 1;
 }
 
 void frame_press(int key)
@@ -186,7 +173,7 @@ void frame_press(int key)
         return;
     if (s_prog)
         inval_hold();                     /* (the line of the key before goes) */
-    s_pressed = key_slot(key) >= 0 ? key : KEY_NONE;
+    s_pressed = key == KEY_POWER || key == KEY_CHORD ? KEY_NONE : key;
     s_prog = 0;
 }
 

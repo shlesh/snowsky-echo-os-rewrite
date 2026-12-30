@@ -3,9 +3,8 @@
  * keys, and the list / question templates.
  *
  * A page is const data: its name (logged as "ui: open <name>"), its kind, its key table and its
- * callbacks. The key table is data, {key, gesture, action, label}: the key bar's labels come from
- * the same rows the keys are dispatched by, so a label cannot say something the key does not do.
- * A label VERB asks the page (PLAY's verb depends on the focused row: OPEN, PLAY, CHANGE...).
+ * callbacks. The key table is data, {key, gesture, action, line}: the line that fills while a key is
+ * held comes from the same rows the keys are dispatched by, so it only shows where a hold does something.
  *
  * Lists address rows by the page's own ids (row_t.id), never by position: a row that is hidden
  * or added (Now Playing on Home, a device on Bluetooth) does not move what the others do.
@@ -51,9 +50,9 @@ enum {
 
 typedef struct {
     uint8_t key, gest, act;       /* KEY_*, IG_*, A_* */
-    const char *label;            /* key bar: an IG_DOWN / IG_TAP row's on the top line, IG_HOLD's below */
+    uint8_t line;                 /* an IG_HOLD row: LINE, the hold line while the key is down; ASK, the page's hold() says */
 } keydef_t;
-#define VERB ((const char *)1)
+enum { LINE = 1, ASK };
 
 /* ---- rows ---- */
 enum { R_CHEV = 1, R_OFF = 2, R_RADIO = 4, R_ON = 8, R_PLAYING = 16, R_NUM = 32, R_BOLD = 64 };
@@ -80,7 +79,7 @@ struct page {
     void (*leave)(void);          /* popped */
     void (*draw)(void);           /* PK_CUSTOM: the body; PK_QUESTION: the prompt */
     void (*tick)(void);           /* every pass on top */
-    const char *(*verb)(int i, int hold);
+    int (*hold)(int i);           /* PLAY held on row i does something (NULL: always) */
     const page_t *options;        /* MENU hold (NULL: the listening rows only) */
 };
 
@@ -105,7 +104,7 @@ void list_move(int d, int wrap);
 int list_count(void);
 
 /* ---- the frame, from the nav's state ---- */
-void nav_keys_changed(void);              /* the key bar labels again (a VERB changed) */
+void nav_keys_changed(void);              /* which keys have a hold, again (the page or its row changed) */
 void nav_draw(void);                      /* the frame and the top page (ui_render's draw) */
 void nav_key(const input_event_t *ev);    /* every gesture */
 void nav_tick(void);                      /* every pass */

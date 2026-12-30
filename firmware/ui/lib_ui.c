@@ -84,17 +84,17 @@ static void push(const page_t *p, int kind, int vol, int sec, uint32_t first, ui
 
 /* ---- keys ---- */
 
-#define LIST_MOVE { KEY_LIST_UP, IG_DOWN, A_UP, "UP" }, { KEY_LIST_UP, IG_REPEAT, A_UP, NULL }, \
-                  { KEY_LIST_DN, IG_DOWN, A_DOWN, "DOWN" }, { KEY_LIST_DN, IG_REPEAT, A_DOWN, NULL }
+#define LIST_MOVE { KEY_LIST_UP, IG_DOWN, A_UP }, { KEY_LIST_UP, IG_REPEAT, A_UP }, \
+                  { KEY_LIST_DN, IG_DOWN, A_DOWN }, { KEY_LIST_DN, IG_REPEAT, A_DOWN }
 #define k_lst k_list                /* screens.c's: the same keys as its lists */
 #define k_opt k_opts
 #define k_ask k_question
 static const keydef_t k_txt[] = {
-    { KEY_UP, IG_DOWN, A_UP, "\xE2\x80\xB9" }, { KEY_UP, IG_REPEAT, A_UP, NULL },
-    { KEY_DOWN, IG_DOWN, A_DOWN, "\xE2\x80\xBA" }, { KEY_DOWN, IG_REPEAT, A_DOWN, NULL },
-    { KEY_SELECT, IG_TAP, A_OPEN, "TYPE" }, { KEY_SELECT, IG_HOLD, A_OPEN_HOLD, "Aa" },
-    { KEY_MENU, IG_TAP, A_DONE, "DONE" },
-    { KEY_BACK, IG_TAP, A_SAFE, "DEL" }, { KEY_BACK, IG_HOLD, A_CANCEL, "CANCEL" },   /* (A_BACK: nav pops) */
+    { KEY_UP, IG_DOWN, A_UP }, { KEY_UP, IG_REPEAT, A_UP },
+    { KEY_DOWN, IG_DOWN, A_DOWN }, { KEY_DOWN, IG_REPEAT, A_DOWN },
+    { KEY_SELECT, IG_TAP, A_OPEN }, { KEY_SELECT, IG_HOLD, A_OPEN_HOLD, LINE },
+    { KEY_MENU, IG_TAP, A_DONE },
+    { KEY_BACK, IG_TAP, A_SAFE }, { KEY_BACK, IG_HOLD, A_CANCEL, LINE },   /* (A_BACK: nav pops) */
     { 0 }
 };
 
@@ -625,14 +625,12 @@ static void root_act(int a, int i)
     }
 }
 
-static const char *root_verb(int i, int hold)
+static int root_hold(int i)
 {
     uint8_t ids[R_N];
     int id = i < root_ids(ids) ? ids[i] : R_STATUS;
 
-    if (hold)
-        return id == R_SONGS || id == R_FAVS ? "PLAY ALL" : "";
-    return id == R_SHUFFLE ? "PLAY" : id == R_REFRESH ? "REFRESH" : id == R_SOURCE ? "CHANGE" : id == R_STATUS ? "" : "OPEN";
+    return id == R_SONGS || id == R_FAVS;
 }
 
 static void root_enter(int first)
@@ -646,7 +644,7 @@ static void root_enter(int first)
 
 const page_t pg_lroot = {
     .name = "library", .kind = PK_LIST, .icon = ICON_LIBRARY, .live = 1, .keys = k_lst, .title_fn = root_title,
-    .count = root_count, .row = root_row, .act = root_act, .enter = root_enter, .verb = root_verb,
+    .count = root_count, .row = root_row, .act = root_act, .enter = root_enter, .hold = root_hold,
 };
 
 /* ---- the views: a range of an index section, or a list's entries ---- */
@@ -852,15 +850,11 @@ static void view_act(int a, int i)
         open_row(C(), i, a == A_OPEN_HOLD);
 }
 
-static const char *view_verb(int i, int hold)
+static int view_hold(int i)
 {
-    ctx_t *c = C();
+    int k = C()->kind;
 
-    if (i >= view_count())
-        return "";
-    if (c->kind == V_LIST || c->kind == V_ALBUM || c->kind == V_SONGS || c->kind == V_ASONGS)
-        return hold ? "" : "PLAY";
-    return hold ? "PLAY ALL" : "OPEN";
+    return i < view_count() && k != V_LIST && k != V_ALBUM && k != V_SONGS && k != V_ASONGS;
 }
 
 static void view_tick(void)
@@ -898,13 +892,13 @@ static void view_enter(int first)
 const page_t pg_lview = {
     .name = "libview", .kind = PK_LIST, .icon = ICON_LIBRARY, .keys = k_lst, .title_fn = view_title,
     .count = view_count, .row = view_row, .act = view_act, .enter = view_enter, .tick = view_tick,
-    .verb = view_verb, .options = &pg_lopts,
+    .hold = view_hold, .options = &pg_lopts,
 };
 /* Library > Albums: the same view as a 2 x 2 cover grid (ui/nav.c PK_GRID) */
 const page_t pg_lgrid = {
     .name = "albums", .kind = PK_GRID, .icon = ICON_LIBRARY, .keys = k_lst, .title_fn = view_title,
     .count = view_count, .row = view_row, .act = view_act, .enter = view_enter, .tick = view_tick,
-    .verb = view_verb, .options = &pg_lopts,
+    .hold = view_hold, .options = &pg_lopts,
 };
 
 /* ---- Playlists ---- */
@@ -958,7 +952,7 @@ static void lists_act(int a, int i)
         list_open(i);
 }
 
-static const char *lists_verb(int i, int hold) { return i == 0 ? (hold ? "" : "MAKE") : hold ? "PLAY ALL" : "OPEN"; }
+static int lists_hold(int i) { return i != 0; }
 static void lists_tick(void) { C()->cur = nav_cursor(); }
 static void lists_enter(int first)
 {
@@ -969,7 +963,7 @@ static void lists_enter(int first)
 const page_t pg_llists = {
     .name = "playlists", .kind = PK_LIST, .icon = ICON_LIBRARY, .keys = k_lst, .title = "Playlists",
     .count = lists_count, .row = lists_row, .act = lists_act, .enter = lists_enter, .tick = lists_tick,
-    .verb = lists_verb, .options = &pg_lopts,
+    .hold = lists_hold, .options = &pg_lopts,
 };
 
 /* ---- what an add or an option is about ---- */
@@ -1499,11 +1493,10 @@ static void ask_act(int a, int i)
         nav_toast(rc ? ICON_WARN : ICON_CHECK, rc ? TOAST_WARN : TOAST_TEXT, rc ? "Could not delete it" : "Deleted");
     }
 }
-static const char *ask_verb(int i, int hold) { return hold ? "" : "KEEP"; }
 
 const page_t pg_lask = {
     .name = "libdelete", .kind = PK_QUESTION, .icon = ICON_WARN, .keys = k_ask, .title = "Delete playlist",
-    .count = ask_count, .row = ask_row, .act = ask_act, .enter = ask_enter, .draw = ask_draw, .verb = ask_verb,
+    .count = ask_count, .row = ask_row, .act = ask_act, .enter = ask_enter, .draw = ask_draw,
 };
 
 /* ---- the ways in (startup/ap_ovl.c's gates) ---- */

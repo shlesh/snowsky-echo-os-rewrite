@@ -58,85 +58,85 @@ const char *bt_state_text(bt_state_t st);   /* ap_bt.c */
 
 /* ---- key tables (DESIGN.md 3.2) ---------------------------------------------------------------- */
 
-#define LIST_MOVE { KEY_LIST_UP, IG_DOWN, A_UP, "UP" }, { KEY_LIST_UP, IG_REPEAT, A_UP, NULL }, \
-                  { KEY_LIST_DN, IG_DOWN, A_DOWN, "DOWN" }, { KEY_LIST_DN, IG_REPEAT, A_DOWN, NULL }
+#define LIST_MOVE { KEY_LIST_UP, IG_DOWN, A_UP }, { KEY_LIST_UP, IG_REPEAT, A_UP }, \
+                  { KEY_LIST_DN, IG_DOWN, A_DOWN }, { KEY_LIST_DN, IG_REPEAT, A_DOWN }
 const keydef_t k_list[] = {
     LIST_MOVE,
-    { KEY_SELECT, IG_TAP, A_OPEN, VERB }, { KEY_SELECT, IG_HOLD, A_OPEN_HOLD, VERB },
-    { KEY_MENU, IG_TAP, A_NP, "PLAYING" }, { KEY_MENU, IG_HOLD, A_OPTIONS, "OPTIONS" },
-    { KEY_BACK, IG_TAP, A_BACK, "BACK" }, { KEY_BACK, IG_HOLD, A_HOME, "HOME" },
+    { KEY_SELECT, IG_TAP, A_OPEN }, { KEY_SELECT, IG_HOLD, A_OPEN_HOLD, ASK },
+    { KEY_MENU, IG_TAP, A_NP }, { KEY_MENU, IG_HOLD, A_OPTIONS, LINE },
+    { KEY_BACK, IG_TAP, A_BACK }, { KEY_BACK, IG_HOLD, A_HOME, LINE },
     { 0 }
 };
 static const keydef_t k_menu[] = {       /* lists that are not music (Settings and its pages): PLAY held =
                                           * Now Playing (user request 2026-10-18; DEFAULT when nothing plays) */
     LIST_MOVE,
-    { KEY_SELECT, IG_TAP, A_OPEN, VERB }, { KEY_SELECT, IG_HOLD, A_GO_NP, VERB },
-    { KEY_MENU, IG_TAP, A_NP, "PLAYING" }, { KEY_MENU, IG_HOLD, A_OPTIONS, "OPTIONS" },
-    { KEY_BACK, IG_TAP, A_BACK, "BACK" }, { KEY_BACK, IG_HOLD, A_HOME, "HOME" },
+    { KEY_SELECT, IG_TAP, A_OPEN }, { KEY_SELECT, IG_HOLD, A_GO_NP, ASK },
+    { KEY_MENU, IG_TAP, A_NP }, { KEY_MENU, IG_HOLD, A_OPTIONS, LINE },
+    { KEY_BACK, IG_TAP, A_BACK }, { KEY_BACK, IG_HOLD, A_HOME, LINE },
     { 0 }
 };
 static const keydef_t k_home[] = {
     LIST_MOVE,
-    { KEY_SELECT, IG_TAP, A_OPEN, VERB }, { KEY_SELECT, IG_HOLD, A_GO_NP, VERB },
-    { KEY_MENU, IG_TAP, A_NP, "PLAYING" }, { KEY_MENU, IG_HOLD, A_OPTIONS, "OPTIONS" },
+    { KEY_SELECT, IG_TAP, A_OPEN }, { KEY_SELECT, IG_HOLD, A_GO_NP, ASK },
+    { KEY_MENU, IG_TAP, A_NP }, { KEY_MENU, IG_HOLD, A_OPTIONS, LINE },
     { 0 }
 };
 const keydef_t k_opts[] = {
     LIST_MOVE,
-    { KEY_SELECT, IG_TAP, A_OPEN, "CHOOSE" },
-    { KEY_MENU, IG_TAP, A_NP, "PLAYING" }, { KEY_MENU, IG_HOLD, A_CLOSE, "CLOSE" },
-    { KEY_BACK, IG_TAP, A_CLOSE, "CLOSE" }, { KEY_BACK, IG_HOLD, A_HOME, "HOME" },
+    { KEY_SELECT, IG_TAP, A_OPEN },
+    { KEY_MENU, IG_TAP, A_NP }, { KEY_MENU, IG_HOLD, A_CLOSE, LINE },
+    { KEY_BACK, IG_TAP, A_CLOSE }, { KEY_BACK, IG_HOLD, A_HOME, LINE },
     { 0 }
 };
 static const keydef_t k_choice[] = {
     LIST_MOVE,
-    { KEY_SELECT, IG_TAP, A_OPEN, "CHOOSE" },
-    { KEY_MENU, IG_TAP, A_NP, "PLAYING" },
-    { KEY_BACK, IG_TAP, A_CANCEL, "BACK" }, { KEY_BACK, IG_HOLD, A_HOME, "HOME" },
+    { KEY_SELECT, IG_TAP, A_OPEN },
+    { KEY_MENU, IG_TAP, A_NP },
+    { KEY_BACK, IG_TAP, A_CANCEL }, { KEY_BACK, IG_HOLD, A_HOME, LINE },
     { 0 }
 };
 const keydef_t k_question[] = {
     LIST_MOVE,
-    { KEY_SELECT, IG_TAP, A_OPEN, "CHOOSE" },
-    { KEY_BACK, IG_TAP, A_SAFE, VERB },
+    { KEY_SELECT, IG_TAP, A_OPEN },
+    { KEY_BACK, IG_TAP, A_SAFE },
     { 0 }
 };
 static const keydef_t k_np[] = {
-    { KEY_VOL_UP, IG_DOWN, A_VOL_UP, "VOL+" }, { KEY_VOL_UP, IG_REPEAT, A_VOL_UP, NULL },
-    { KEY_VOL_DN, IG_DOWN, A_VOL_DN, "VOL" MINUS }, { KEY_VOL_DN, IG_REPEAT, A_VOL_DN, NULL },
-    { KEY_UP, IG_HOLD, A_SEEK, NULL }, { KEY_DOWN, IG_HOLD, A_SEEK, NULL },     /* 2x+hold: seek */
-    { KEY_UP, IG_RELEASE, A_SEEK_GO, NULL }, { KEY_DOWN, IG_RELEASE, A_SEEK_GO, NULL },
-    { KEY_SELECT, IG_TAP, A_PLAY, VERB }, { KEY_SELECT, IG_HOLD, A_PLAY_HOLD, VERB },
-    { KEY_SELECT, IG_END, A_PLAY_END, NULL },
-    { KEY_MENU, IG_TAP, A_NP, "LIBRARY" }, { KEY_MENU, IG_HOLD, A_OPTIONS, "OPTIONS" },
-    { KEY_BACK, IG_TAP, A_VIEW, "VIEW" }, { KEY_BACK, IG_HOLD, A_HOME, "HOME" },   /* (back: MENU) */
+    { KEY_VOL_UP, IG_DOWN, A_VOL_UP }, { KEY_VOL_UP, IG_REPEAT, A_VOL_UP },
+    { KEY_VOL_DN, IG_DOWN, A_VOL_DN }, { KEY_VOL_DN, IG_REPEAT, A_VOL_DN },
+    { KEY_UP, IG_HOLD, A_SEEK }, { KEY_DOWN, IG_HOLD, A_SEEK },     /* 2x+hold: seek */
+    { KEY_UP, IG_RELEASE, A_SEEK_GO }, { KEY_DOWN, IG_RELEASE, A_SEEK_GO },
+    { KEY_SELECT, IG_TAP, A_PLAY }, { KEY_SELECT, IG_HOLD, A_PLAY_HOLD, ASK },
+    { KEY_SELECT, IG_END, A_PLAY_END },
+    { KEY_MENU, IG_TAP, A_NP }, { KEY_MENU, IG_HOLD, A_OPTIONS, LINE },
+    { KEY_BACK, IG_TAP, A_VIEW }, { KEY_BACK, IG_HOLD, A_HOME, LINE },   /* (back: MENU) */
     { 0 }
 };
 static const keydef_t k_dac[] = {
-    { KEY_VOL_UP, IG_DOWN, A_VOL_UP, "VOL+" }, { KEY_VOL_UP, IG_REPEAT, A_VOL_UP, NULL },
-    { KEY_VOL_DN, IG_DOWN, A_VOL_DN, "VOL" MINUS }, { KEY_VOL_DN, IG_REPEAT, A_VOL_DN, NULL },
-    { KEY_SELECT, IG_TAP, A_PLAY, "PAUSE" }, { KEY_SELECT, IG_HOLD, A_PLAY_HOLD, "NEXT" },
-    { KEY_SELECT, IG_END, A_PLAY_END, NULL },
-    { KEY_MENU, IG_TAP, A_NOP, NULL },
-    { KEY_BACK, IG_TAP, A_END, "END" }, { KEY_BACK, IG_HOLD, A_END, NULL },
+    { KEY_VOL_UP, IG_DOWN, A_VOL_UP }, { KEY_VOL_UP, IG_REPEAT, A_VOL_UP },
+    { KEY_VOL_DN, IG_DOWN, A_VOL_DN }, { KEY_VOL_DN, IG_REPEAT, A_VOL_DN },
+    { KEY_SELECT, IG_TAP, A_PLAY }, { KEY_SELECT, IG_HOLD, A_PLAY_HOLD, LINE },
+    { KEY_SELECT, IG_END, A_PLAY_END },
+    { KEY_MENU, IG_TAP, A_NOP },
+    { KEY_BACK, IG_TAP, A_END }, { KEY_BACK, IG_HOLD, A_END },
     { 0 }
 };
 static const keydef_t k_slider[] = {
-    { KEY_VOL_UP, IG_DOWN, A_VOL_UP, "+" }, { KEY_VOL_UP, IG_REPEAT, A_VOL_UP, NULL },
-    { KEY_VOL_DN, IG_DOWN, A_VOL_DN, MINUS }, { KEY_VOL_DN, IG_REPEAT, A_VOL_DN, NULL },
-    { KEY_SELECT, IG_TAP, A_DONE, "DONE" }, { KEY_SELECT, IG_HOLD, A_DEFAULT, "DEFAULT" },
-    { KEY_MENU, IG_TAP, A_NP, "PLAYING" },
-    { KEY_BACK, IG_TAP, A_CANCEL, "CANCEL" }, { KEY_BACK, IG_HOLD, A_HOME, "HOME" },
+    { KEY_VOL_UP, IG_DOWN, A_VOL_UP }, { KEY_VOL_UP, IG_REPEAT, A_VOL_UP },
+    { KEY_VOL_DN, IG_DOWN, A_VOL_DN }, { KEY_VOL_DN, IG_REPEAT, A_VOL_DN },
+    { KEY_SELECT, IG_TAP, A_DONE }, { KEY_SELECT, IG_HOLD, A_DEFAULT, LINE },
+    { KEY_MENU, IG_TAP, A_NP },
+    { KEY_BACK, IG_TAP, A_CANCEL }, { KEY_BACK, IG_HOLD, A_HOME, LINE },
     { 0 }
 };
 static const keydef_t k_view[] = {          /* paged: VOL turns pages */
-    { KEY_LIST_UP, IG_DOWN, A_UP, VERB }, { KEY_LIST_DN, IG_DOWN, A_DOWN, VERB },
-    { KEY_MENU, IG_TAP, A_NP, "PLAYING" }, { KEY_MENU, IG_HOLD, A_OPTIONS, "OPTIONS" },
-    { KEY_BACK, IG_TAP, A_BACK, "BACK" }, { KEY_BACK, IG_HOLD, A_HOME, "HOME" },
+    { KEY_LIST_UP, IG_DOWN, A_UP }, { KEY_LIST_DN, IG_DOWN, A_DOWN },
+    { KEY_MENU, IG_TAP, A_NP }, { KEY_MENU, IG_HOLD, A_OPTIONS, LINE },
+    { KEY_BACK, IG_TAP, A_BACK }, { KEY_BACK, IG_HOLD, A_HOME, LINE },
     { 0 }
 };
 static const keydef_t k_session[] = {        /* the USB disk session: storage is the computer's */
-    { KEY_BACK, IG_HOLD, A_NOP, "END" },
+    { KEY_BACK, IG_HOLD, A_NOP, LINE },
     { 0 }
 };
 
@@ -343,11 +343,11 @@ static void home_enter(int first)
         nav_set_cursor(np_loaded() ? 0 : 0);   /* Now Playing when loaded, else Folders: both row 0 */
 }
 
-static const char *home_verb(int i, int hold) { return hold ? (np_loaded() ? "PLAYING" : "") : "OPEN"; }
+static int home_hold(int i) { return np_loaded(); }
 
 const page_t pg_home = {
     .name = "home", .kind = PK_LIST, .icon = ICON_HOME, .live = 1, .keys = k_home, .title = "GILB",
-    .count = home_count, .row = home_row, .act = home_act, .enter = home_enter, .verb = home_verb,
+    .count = home_count, .row = home_row, .act = home_act, .enter = home_enter, .hold = home_hold,
 };
 
 /* ---- Folders: the volumes, then the folder browser ---------------------------------------------- */
@@ -531,11 +531,9 @@ static void vols_act(int a, int i)
     }
 }
 
-static const char *vols_verb(int i, int hold) { return hold ? "PLAY ALL" : "OPEN"; }
-
 const page_t pg_vols = {
     .name = "folders", .kind = PK_LIST, .icon = ICON_FOLDER, .live = 1, .keys = k_list, .title = "Folders",
-    .count = vols_count, .row = vols_row, .act = vols_act, .enter = vols_enter, .verb = vols_verb,
+    .count = vols_count, .row = vols_row, .act = vols_act, .enter = vols_enter,
 };
 
 static int s_br_n, s_br_more;
@@ -676,17 +674,12 @@ static void br_act(int a, int i)
     }
 }
 
-static const char *br_verb(int i, int hold)
-{
-    if (i >= s_br_n)
-        return hold ? "" : "OPEN";
-    return hold ? "PLAY ALL" : dirlist_is_dir(i) ? "OPEN" : "PLAY";
-}
+static int br_hold(int i) { return i < s_br_n; }
 
 const page_t pg_br = {
     .name = "browser", .kind = PK_LIST, .icon = ICON_FOLDER, .keys = k_list, .title_fn = br_title,
     .count = br_count, .row = br_row, .act = br_act, .enter = br_enter, .leave = br_leave, .tick = br_tick,
-    .verb = br_verb, .options = &pg_br_opts,
+    .hold = br_hold, .options = &pg_br_opts,
 };
 
 /* MENU on Now Playing with nothing under it: the playing track's album in the Library when the queue
@@ -1478,13 +1471,6 @@ int np_user(const input_event_t *ev)
     return 0;
 }
 
-static const char *np_verb(int i, int hold)
-{
-    if (N.win)
-        return hold ? "3x PREV" : "2x NEXT";
-    return hold ? "NEXT" : player_get_state() == PLAYER_PLAYING ? "PAUSE" : "PLAY";
-}
-
 static void np_enter(int first)
 {
     audio_status_t st;
@@ -1501,7 +1487,7 @@ extern const page_t pg_np_opts;
 
 const page_t pg_np = {
     .name = "player", .kind = PK_CUSTOM, .keys = k_np, .act = np_act, .enter = np_enter, .draw = np_draw,
-    .tick = np_poll, .verb = np_verb, .options = &pg_np_opts,
+    .tick = np_poll, .options = &pg_np_opts,
 };
 
 /* ---- the USB DAC session (Now Playing's template; ap_ui.c runs it) -----------------------------
@@ -1780,11 +1766,11 @@ static void q_act(int a, int i)
     }
 }
 
-static const char *q_verb(int i, int hold) { return hold ? "" : "PLAY"; }
+static int q_hold(int i) { return 0; }
 
 const page_t pg_queue = {
     .name = "queue", .kind = PK_LIST, .icon = ICON_QUEUE, .keys = k_list, .title_fn = q_title,
-    .count = q_count, .row = q_row, .act = q_act, .enter = q_enter, .verb = q_verb,
+    .count = q_count, .row = q_row, .act = q_act, .enter = q_enter, .hold = q_hold,
 };
 
 /* ---- viewers (2.2 V): label / value lines, VOL turns pages -------------------------------------- */
@@ -1872,8 +1858,6 @@ static void view_act(int a, int i)
     nav_push(p, pg);
 }
 
-static const char *view_verb(int i, int hold) { return view_pages() > 1 ? (hold ? "" : "PAGE") : ""; }
-
 static void view_title(char *o, int cap, const char *name)
 {
     if (view_pages() > 1)
@@ -1885,8 +1869,7 @@ static void view_title(char *o, int cap, const char *name)
 #define VIEWER(nm, ttl, ic, cnt, rw) \
     static void nm##_title(char *o, int cap) { view_title(o, cap, ttl); } \
     const page_t pg_##nm = { .name = #nm, .kind = PK_CUSTOM, .icon = ic, .keys = k_view, .title_fn = nm##_title, \
-        .count = cnt, .row = rw, .act = view_act, .enter = view_enter, .draw = view_draw, .tick = view_tick, \
-        .verb = view_verb }
+        .count = cnt, .row = rw, .act = view_act, .enter = view_enter, .draw = view_draw, .tick = view_tick }
 
 static void pair(row_t *r, const char *l, const char *v) { snprintf(r->text, sizeof r->text, "%s", l); snprintf(r->value, sizeof r->value, "%s", v); }
 
@@ -2447,19 +2430,14 @@ static void set_act(int a, int i)
     }
 }
 
-static const char *set_verb(int i, int hold)
+static int set_hold(int i)
 {
-    const set_t *s = &GRP.rows[i < GRP.n ? i : 0];
-
-    if (hold)
-        return np_loaded() ? "PLAYING" : s->field ? "DEFAULT" : "";
-    return s->kind == S_OPEN || s->kind == S_DO ? "OPEN" : s->kind == S_INFO ? "" : "CHANGE";
+    return np_loaded() || GRP.rows[i < GRP.n ? i : 0].field;
 }
-
 
 const page_t pg_set = {
     .name = "settings", .kind = PK_LIST, .icon = ICON_GEAR, .live = 1, .keys = k_menu, .title_fn = set_title,
-    .count = set_count, .row = set_row, .act = set_act, .verb = set_verb,
+    .count = set_count, .row = set_row, .act = set_act, .hold = set_hold,
 };
 
 /* The choice list: radio marks, the cursor on the current value; the theme previews as it moves. */
@@ -2561,7 +2539,6 @@ static void sl_draw(void)
     lay_screen_draw(LS_SLIDER, &x, 0);
 }
 
-
 static void sl_enter(int first)
 {
     if (first)
@@ -2613,11 +2590,11 @@ const page_t pg_slider = {
  * PLAY the next band, PLAY held the band to 0 dB. Each change is heard at once. Its code is
  * ui/eq_page.c, in an overlay (startup/ap_ovl.c ap_eq). */
 static const keydef_t k_eqed[] = {
-    { KEY_VOL_UP, IG_DOWN, A_VOL_UP, "+" }, { KEY_VOL_UP, IG_REPEAT, A_VOL_UP, NULL },
-    { KEY_VOL_DN, IG_DOWN, A_VOL_DN, MINUS }, { KEY_VOL_DN, IG_REPEAT, A_VOL_DN, NULL },
-    { KEY_SELECT, IG_TAP, A_DONE, "NEXT" }, { KEY_SELECT, IG_HOLD, A_DEFAULT, "0 dB" },
-    { KEY_MENU, IG_TAP, A_NP, "PLAYING" },
-    { KEY_BACK, IG_TAP, A_CANCEL, "BACK" }, { KEY_BACK, IG_HOLD, A_HOME, "HOME" },
+    { KEY_VOL_UP, IG_DOWN, A_VOL_UP }, { KEY_VOL_UP, IG_REPEAT, A_VOL_UP },
+    { KEY_VOL_DN, IG_DOWN, A_VOL_DN }, { KEY_VOL_DN, IG_REPEAT, A_VOL_DN },
+    { KEY_SELECT, IG_TAP, A_DONE }, { KEY_SELECT, IG_HOLD, A_DEFAULT, LINE },
+    { KEY_MENU, IG_TAP, A_NP },
+    { KEY_BACK, IG_TAP, A_CANCEL }, { KEY_BACK, IG_HOLD, A_HOME, LINE },
     { 0 }
 };
 void ap_eq(int a, int i);
@@ -2649,7 +2626,6 @@ void q_prompt(int icon, uint16_t c, const char *l1, const char *l2)
     ui_fill(0, BODY_Y, DISPLAY_W, 43, t->background);
     lay_screen_draw(LS_QUESTION, &x, 0);
 }
-
 
 /* The cable question (ap_ui.c pushes it on a cable plugged in with usb=ask). */
 static uint32_t s_q_t0;
@@ -2708,11 +2684,10 @@ static void cq_act(int a, int i)
     else if (a == A_SAFE)
         cq_choose(2);
 }
-static const char *cq_verb(int i, int hold) { return hold ? "" : "CHARGE"; }
+
 const page_t pg_cable = {
     .name = "cable", .kind = PK_QUESTION, .icon = ICON_USB, .keys = k_question, .title = "USB cable",
     .count = cq_count, .row = cq_row, .act = cq_act, .enter = cq_enter, .draw = cq_draw, .tick = cq_tick,
-    .verb = cq_verb,
 };
 
 /* The power menu (POWER held 1 s; held on to 2 s: off). */
@@ -2744,10 +2719,10 @@ static void pm_act(int a, int i)
         ap_screen(0);
     }
 }
-static const char *pm_verb(int i, int hold) { return hold ? "" : "CANCEL"; }
+
 const page_t pg_power = {
     .name = "power", .kind = PK_QUESTION, .icon = ICON_POWER, .keys = k_question, .title = "Power",
-    .count = pm_count, .row = pm_row, .act = pm_act, .draw = pm_draw, .verb = pm_verb,
+    .count = pm_count, .row = pm_row, .act = pm_act, .draw = pm_draw,
 };
 
 void np_power_menu(void)
@@ -2789,9 +2764,9 @@ static void rq_act(int a, int i)
         nav_toast(ICON_CHECK, TOAST_TEXT, "Settings restored");
     }
 }
-static const char *rq_verb(int i, int hold) { return hold ? "" : "CANCEL"; }
+
 const page_t pg_restore = {
     .name = "restore", .kind = PK_QUESTION, .icon = ICON_GEAR, .keys = k_question, .title = "Restore defaults",
-    .count = rq_count, .row = rq_row, .act = rq_act, .enter = rq_enter, .draw = rq_draw, .verb = rq_verb,
+    .count = rq_count, .row = rq_row, .act = rq_act, .enter = rq_enter, .draw = rq_draw,
 };
 static void restore_q(void) { nav_push(&pg_restore, 0); }

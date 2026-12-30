@@ -233,37 +233,19 @@ OVL_TEXT(libtag) void bt_act(int a, int i)
     nav_live_now();
 }
 
-static const char *bt_verb(int i, int hold)
-{
-    if (hold || i >= s_nrows)
-        return "";
-    switch (s_rows[i].kind) {
-    case ROW_POWER:
-    case ROW_LEVEL:      return "CHANGE";
-    case ROW_SCAN:       return "SCAN";
-    case ROW_DISCONNECT: return "DO";
-    case ROW_FORGET:     return "FORGET";
-    case ROW_PAIRED:     return here(g_cfg.bt_mac) ? "DISCONN." : "CONNECT";
-    default: {
-        const bt_dev_t *d = bt_scan_dev(s_rows[i].idx);
-
-        return d && here(d->mac) ? "DISCONN." : "CONNECT";
-    }
-    }
-}
 
 static const keydef_t k_bt[] = {
-    { KEY_UP, IG_DOWN, A_UP, "UP" }, { KEY_UP, IG_REPEAT, A_UP, NULL },
-    { KEY_DOWN, IG_DOWN, A_DOWN, "DOWN" }, { KEY_DOWN, IG_REPEAT, A_DOWN, NULL },
-    { KEY_SELECT, IG_TAP, A_OPEN, VERB }, { KEY_SELECT, IG_HOLD, A_GO_NP, "PLAYING" },
-    { KEY_MENU, IG_TAP, A_NP, "PLAYING" }, { KEY_MENU, IG_HOLD, A_OPTIONS, "OPTIONS" },
-    { KEY_BACK, IG_TAP, A_BACK, "BACK" }, { KEY_BACK, IG_HOLD, A_HOME, "HOME" },
+    { KEY_UP, IG_DOWN, A_UP }, { KEY_UP, IG_REPEAT, A_UP },
+    { KEY_DOWN, IG_DOWN, A_DOWN }, { KEY_DOWN, IG_REPEAT, A_DOWN },
+    { KEY_SELECT, IG_TAP, A_OPEN }, { KEY_SELECT, IG_HOLD, A_GO_NP, LINE },
+    { KEY_MENU, IG_TAP, A_NP }, { KEY_MENU, IG_HOLD, A_OPTIONS, LINE },
+    { KEY_BACK, IG_TAP, A_BACK }, { KEY_BACK, IG_HOLD, A_HOME, LINE },
     { 0 }
 };
 
 const page_t pg_bt = {
     .name = "bluetooth", .kind = PK_LIST, .icon = ICON_BT, .live = 1, .keys = k_bt, .title = "Bluetooth",
-    .count = build, .row = ap_bt_row, .act = ap_bt_act, .verb = bt_verb,
+    .count = build, .row = ap_bt_row, .act = ap_bt_act,
 };
 
 /* ---- glue ---------------------------------------------------------------------- */

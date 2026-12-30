@@ -724,42 +724,25 @@ static int menu_ba(const page_t *p, const keydef_t *d, int key, int gest);
 void nav_keys_changed(void)
 {
     const page_t *p = nav_top();
-    keybar_t k;
+    int m = 0;
 
-    int ba;
-
-    memset(&k, 0, sizeof k);
     if (p == &pg_np)                      /* VOL held: the line too when it is not the volume */
-        for (int i = BTN_UP_HOLD; i <= BTN_DN_HOLD; i += 2) {
-            int a = g_cfg.btn[i], s = key_slot(nav_kmap(i == BTN_UP_HOLD ? KEY_VOL_UP : KEY_VOL_DN));
-
-            if (s >= 0 && a > BA_QUIETER)
-                k.hold[s] = g_ba_names[a];
-        }
+        for (int i = BTN_UP_HOLD; i <= BTN_DN_HOLD; i += 2)
+            if (g_cfg.btn[i] > BA_QUIETER)
+                m |= 1 << nav_kmap(i == BTN_UP_HOLD ? KEY_VOL_UP : KEY_VOL_DN);
     for (const keydef_t *d = p ? p->keys : NULL; d && d->key; d++) {
-        int s = key_slot(nav_kmap(d->key));
-        const char *l = d->label;
+        int on;
 
-        if (s < 0 || !l)
+        if (!d->line)
             continue;
-        if (p == &pg_np && d->gest == IG_HOLD) {
-            int b = d->key == KEY_SELECT ? BTN_PLAY_HOLD : d->key == KEY_MENU ? BTN_MENU_HOLD : BTN_BACK_HOLD;
-
-            k.hold[s] = g_cfg.btn[b] ? g_ba_names[g_cfg.btn[b]] : NULL;   /* (the hold line: only when it does something) */
-            continue;
-        }
-        if (d->gest == IG_HOLD && (ba = menu_ba(p, d, d->key, IG_HOLD)) >= 0) {
-            k.hold[s] = ba ? g_ba_names[ba] : NULL;
-            continue;
-        }
-        if (l == VERB)
-            l = p->verb ? p->verb(nav_cursor(), d->gest == IG_HOLD) : "OPEN";
-        if (d->gest == IG_HOLD)
-            k.hold[s] = l;
-        else if (d->gest == IG_TAP || d->gest == IG_DOWN)
-            k.tap[s] = l;
+        if (p == &pg_np)                  /* (the line: only when it does something) */
+            on = g_cfg.btn[d->key == KEY_SELECT ? BTN_PLAY_HOLD : d->key == KEY_MENU ? BTN_MENU_HOLD : BTN_BACK_HOLD];
+        else if ((on = menu_ba(p, d, d->key, IG_HOLD)) < 0)
+            on = d->line == LINE || !p->hold || p->hold(nav_cursor());
+        if (on)
+            m |= 1 << nav_kmap(d->key);
     }
-    frame_keys(&k);
+    frame_keys(m);
 }
 
 void nav_draw(void)
