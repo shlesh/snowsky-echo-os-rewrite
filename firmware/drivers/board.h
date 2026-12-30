@@ -31,6 +31,24 @@
 #define PIN2_SUPPLY 1u
 #endif
 
+/* 1: this firmware never writes the firmware area. On the ECHO copy 2 is the official firmware, the way back, until our
+ * storage driver has shown on a real one that it reads and writes what it should: no slot repair, no update from the
+ * player, and the driver itself refuses every sector below the music storage (docs/ECHO.md, Storage layout). */
+#define BOARD_FW_LOCKED (BOARD == BOARD_ECHO)
+#define ECHO_MUSIC_LBA  0x8E000u
+
+/* While armed, the next reset ends in the boot ROM's USB rescue mode: a start that hangs (the watchdog) or faults gets
+ * there by itself. Armed first thing in Main(), taken back once the main loop has run for a while. */
+#if BOARD == BOARD_ECHO
+void board_rescue_arm(void);
+void board_rescue_disarm(void);
+int board_rescue_armed(void);
+#else
+#define board_rescue_arm()    ((void)0)
+#define board_rescue_disarm() ((void)0)
+#define board_rescue_armed()  0
+#endif
+
 /* Pin setup the stock firmware of this board does first thing at reset.
  * Call before any other driver touches the GPIOs. */
 void board_early_init(void);

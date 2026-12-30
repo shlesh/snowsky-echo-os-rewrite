@@ -73,8 +73,14 @@
 #define DISPLAY_ROW_BYTES (DISPLAY_W * 2)
 
 /* Rows rendered at a time (one band buffer, 16 x 320 x 2 = 10 KiB; RECHO 0.10 pushes 16-row bands too).
- * Two band buffers: while one is on its way to the panel (DMA), the next band renders into the other. */
+ * Two band buffers: while one is on its way to the panel (DMA), the next band renders into the other.
+ * The ECHO's rows are longer: 10 of them keep the buffers in the Echo Mini's memory and each transfer
+ * below the size known to work there. */
+#if PANEL_ECHO
+#define DISPLAY_BAND_ROWS 10
+#else
 #define DISPLAY_BAND_ROWS 16
+#endif
 
 /* Now Playing's bottom band (volume, seek, progress): the last 32 rows (138 on the Echo Mini) */
 #define NP_BAND_Y (DISPLAY_H - 32)

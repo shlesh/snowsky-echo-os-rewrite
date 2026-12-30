@@ -114,6 +114,7 @@ int board_usb_switchable(void) { return BOARD == BOARD_ECHO || (BOARD == BOARD_5
 /* Called by board_power_off() before the supply is cut. */
 void board_power_off_pins(void)
 {
+    board_rescue_disarm();               /* (on the cable the chip stays on: a reset then is a normal start) */
     bt_board_off();                      /* the BT module off first (stock ram:0306745c) */
 #if BOARD == BOARD_512M
     out(GPIO0, 0, 14, 0);
@@ -167,6 +168,32 @@ void board_reboot_rockusb(void)
     for (;;)
         ;
 }
+
+#if BOARD == BOARD_ECHO
+/* The two marks board_reboot_rockusb() leaves for the ROM; seen to work on a real ECHO (the test program). */
+static uint32_t s_reg3;
+
+void board_rescue_arm(void)
+{
+    s_reg3 = REG32(0x5002004Cu) & 0xFFFFu;
+    REG32(0x0309FFF0u) = 0x6F6E614Eu;                /* "NanoCRebootFlag" */
+    REG32(0x0309FFF4u) = 0x62655243u;
+    REG32(0x0309FFF8u) = 0x46746F6Fu;
+    REG32(0x0309FFFCu) = 0x0067616Cu;
+    REG32(0x5002004Cu) = 0xFFFF18AFu;
+}
+
+void board_rescue_disarm(void)
+{
+    if (!s_reg3)
+        return;
+    REG32(0x5002004Cu) = 0xFFFF0000u | (s_reg3 == 0x18AFu ? 0x18DFu : s_reg3);   /* (the ROM's own value) */
+    REG32(0x0309FFF0u) = 0;
+    s_reg3 = 0;
+}
+
+int board_rescue_armed(void) { return s_reg3 != 0; }
+#endif
 
 const char *board_name(void)
 {

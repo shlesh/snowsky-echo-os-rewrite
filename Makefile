@@ -33,14 +33,6 @@ BUILD_DIR := build
 # Header-change tracking: core A's objects' .d files.
 -include $(shell find build/cfw -name "*.d" 2>/dev/null)
 
-# BOARD=echo: the simulator and the test program (firmware/probe), not firmware. The full firmware's image is
-# refused until the test program has run on a real ECHO (docs/ECHO.md, "Before the first image").
-ifeq ($(BOARD),echo)
-ifneq ($(filter-out sim probe clean host-tests test-tags,$(or $(MAKECMDGOALS),cfw-ap)),)
-$(error BOARD=echo builds only the simulator and the test program so far (make sim|probe BOARD=echo). See docs/ECHO.md)
-endif
-endif
-
 include firmware/ap.mk
 
 # ---- CFW AP (fw1) clean-room image: milestone 1, boots to OUR screen ----
@@ -207,8 +199,10 @@ $(CFW_ELF): $(CFW_OBJS) $(AP_LDSCRIPT) tools/ap_size.py tools/ovl_pack.py
 # HARD GATE in tools/pack_fw1.py: no scatter row below 0x03004000 (ROM-owned
 # RAM - the 2026-08-25 brick). Debrick: docs/DEBRICK-LINUX.md.
 # The update file the board's stock updater takes (firmware/drivers/board.h):
-# 512 MB MINIVnnn.IMG, 8 GB HIFIECnn.IMG. 900/90 sort above any stock version.
-UPDATE_IMG := $(if $(filter 8g,$(BOARD)),HIFIEC90.IMG,MINIV900.IMG)
+# 512 MB MINIVnnn.IMG, 8 GB HIFIECnn.IMG. 900/90 sort above any stock version. The ECHO's is ECHOVnnn.IMG, but
+# its firmware goes into copy 1 only for now, in rescue mode (docs/ECHO.md), so it has another name on purpose: the
+# player's own updater writes both copies.
+UPDATE_IMG := $(if $(filter echo,$(BOARD)),ECHO_OS.IMG,$(if $(filter 8g,$(BOARD)),HIFIEC90.IMG,MINIV900.IMG))
 
 # The baked fonts (tools/gen_font.py in the project repo), loaded at boot by
 # firmware/drivers/text_load.c into the fonts window (firmware_ap.ld).
@@ -229,11 +223,16 @@ $(ICONS_BIN): firmware/drivers/fonts/icons_data.c tools/icons_bin.py
 cfw-img: $(CFW_ELF) $(COREB_BINS) $(TEXT_FONTS) $(ICONS_BIN)
 	@test $$(wc -c < $(TEXT_FONTS)) -le $(TEXT_FONTS_MAX) || \
 	    { echo "$(TEXT_FONTS) is over the fonts window ($(TEXT_FONTS_MAX) B, firmware_ap.ld)"; exit 1; }
+ifeq ($(BOARD),echo)
+	$(PYTHON) tools/echo_img.py build/$(UPDATE_IMG) $(CFW_RES_ELF) $(COREB_MODULES) \
+	    --module fonts=$(TEXT_FONTS) --module icons=$(ICONS_BIN) $(CFW_OVL_MODULES)
+else
 	$(PYTHON) tools/make_fw1.py $(CFW_RES_ELF) -o build/ReChord_AP.IMG --stock "$(STOCK_IMG)" \
 	    $(if $(FONT_IMG),--fonts "$(FONT_IMG)") $(COREB_MODULES) \
 	    --module fonts=$(TEXT_FONTS) --module icons=$(ICONS_BIN) $(CFW_OVL_MODULES)
 	cp build/ReChord_AP5M.IMG build/$(UPDATE_IMG)
 	@echo "  update file for the $(BOARD) board: build/$(UPDATE_IMG)"
+endif
 
 # The ECHO's test program (firmware/probe/probe.c): screen, buttons and pins only, no storage driver.
 PROBE_SRCS := firmware/startup/ap_startup.c firmware/probe/probe.c firmware/drivers/board_rknanoc.c \

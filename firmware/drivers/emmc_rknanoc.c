@@ -671,6 +671,8 @@ static int wq_send(void)
     Q.fl = k;
     watchdog_feed();
     select_mmc(dev);
+    if (BOARD_FW_LOCKED && !dev && Q.lba[h] < ECHO_MUSIC_LBA)
+        return -30;
     if (sd_out())
         return 1;
     clk_gate(CARD_GATE, 1);
@@ -929,6 +931,8 @@ static int block_write_once(uint32_t arg, uint32_t count, const void *buf)
 
 static int raw_write(uint32_t lba, uint32_t count, const void *buf)
 {
+    if (BOARD_FW_LOCKED && lba < ECHO_MUSIC_LBA)
+        return -30;
     watchdog_feed();
     if (Q.flight == 1)                    /* (the queue's own retry comes here with none) */
         wq_done(1);
@@ -956,7 +960,7 @@ uint32_t emmc_fw_sectors(void)
 /* Firmware area only: [EMMC_FW_BASE, EMMC_FW_BASE + emmc_fw_sectors()). */
 int emmc_fw_write(uint32_t rel, uint32_t count, const void *buf)
 {
-    if (count == 0u || rel + count < rel || rel + count > s_fw_sectors)
+    if (BOARD_FW_LOCKED || count == 0u || rel + count < rel || rel + count > s_fw_sectors)
         return -30;
     emmc_sync();
     return raw_write(EMMC_FW_BASE + rel, count, buf);

@@ -58,14 +58,6 @@ void bt_early_pins(void) { pin_low(7); pin_low(17); pin_low(16); }
 void bt_board_off(void) { bt_early_pins(); }
 
 /* ---- the way back ---- */
-static void rescue_flag(void)                    /* the two marks board_reboot_rockusb() leaves for the ROM */
-{
-    static const char k_tag[16] __attribute__((aligned(4))) = "NanoCRebootFlag";
-
-    for (unsigned i = 0; i < 4u; i++)
-        REG32(0x0309FFF0u + 4u * i) = ((const uint32_t *)(const void *)k_tag)[i];
-    REG32(0x5002004Cu) = 0xFFFF18AFu;
-}
 
 static void rescue(void)
 {
@@ -324,7 +316,7 @@ uint32_t Main(void)
     int page = 0, fresh = 1, key = KEY_NONE, was = -1;
     unsigned held = 0, idle = 0;
 
-    rescue_flag();
+    board_rescue_arm();
     watchdog_start();
     board_early_init();
     adc_init();

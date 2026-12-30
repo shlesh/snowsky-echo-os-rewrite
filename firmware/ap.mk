@@ -190,15 +190,15 @@ AP_ARCH_FLAGS := -mcpu=cortex-m3 -mthumb -mfloat-abi=soft
 # Board variant (firmware/drivers/board.h): make BOARD=512m (default), 8g, or echo (the SNOWSKY ECHO).
 BOARD ?= 512m
 BOARD_ID := $(if $(filter 8g,$(BOARD)),1,$(if $(filter echo,$(BOARD)),3,2))
-# REVERSE_LISTS=1: VOL- moves up in lists, VOL+ down (ui/nav.h KEY_LIST_UP)
-REVERSE_LISTS ?= 0
+# REVERSE_LISTS=1: VOL- moves up in lists, VOL+ down (ui/nav.h KEY_LIST_UP). As it comes on the ECHO.
+REVERSE_LISTS ?= $(if $(filter echo,$(BOARD)),1,0)
 # SWAP_VOLUME=1: VOL- raises the volume (and sliders, EQ bands, seeking forward), VOL+ lowers it
 # (ui/nav.h KEY_VOL_UP)
 SWAP_VOLUME ?= 0
 # PROGRAMS=1: a beta build, with Home > Games (docs/PROGRAMS.md). Off in normal and
 # release builds (release/build.sh): the program loader, its API and the USB keyboard are still being
 # tested, and nobody should get them by accident.
-PROGRAMS ?= 0
+PROGRAMS ?= $(if $(filter echo,$(BOARD)),1,0)
 
 AP_CFLAGS := $(AP_ARCH_FLAGS) -Os -Wall \
   -Wno-unused-parameter -Wno-unused-variable \

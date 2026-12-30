@@ -540,7 +540,9 @@ void panel_io_delay_ms(uint16_t ms)
  * the GPIO bus ("key->px 14 ms px 54400" after a hold, 19-22 on GPIO: docs/MERGE_NOTES_display.md).
  * display=gpio (or pio) stays the escape. */
 #ifndef PANEL_PATH_DEFAULT
-#define PANEL_PATH_DEFAULT PANEL_PATH_DMA
+/* The ECHO: the bus as its test program drove a real one. The VOP and the DMA have not run on it (display=dma in
+ * GILB.CFG tries them). */
+#define PANEL_PATH_DEFAULT (PANEL_ECHO ? PANEL_PATH_PIO : PANEL_PATH_DMA)
 #endif
 #define PANEL_ROW_OFFSET_PHYS PANEL_ROW_OFFSET
 

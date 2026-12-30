@@ -194,6 +194,14 @@ static void power_off(const char *why);
 /* After a USB session: offer an update image (fw_update.c names) if present. */
 static void update_prompt(void)
 {
+#if BOARD_FW_LOCKED
+    screen("Firmware update");
+    line(2, "from a computer, for now:");
+    line(3, "hold VOL- at power-on (USB recovery)");
+    line(5, "press any key");
+    display_flush_rows(0, DISPLAY_H - 1);
+    ask(1);
+#else
     static fw_image_t img;
     char buf[40];
     int r;
@@ -248,6 +256,7 @@ static void update_prompt(void)
     display_flush_rows(0, DISPLAY_H - 1);
     ask(1);                              /* no working warm reboot yet */
     power_off(NULL);
+#endif
 }
 
 /* Before anything that ends the session (power off, USB disk): the settings and
@@ -561,7 +570,7 @@ static void usb_session(void)
      * says "eject on the PC or press power", and the reference updater
      * scans after "usb: exit key pressed" too (ECHOLOG). With no image
      * present fw_update_find returns FWU_NONE and we return seamlessly. */
-    if (r == USB_EXIT_EJECT || r == USB_EXIT_UNPLUG || r == USB_EXIT_USER)
+    if (!BOARD_FW_LOCKED && (r == USB_EXIT_EJECT || r == USB_EXIT_UNPLUG || r == USB_EXIT_USER))
         update_prompt();
     ui_invalidate_all();
 }
@@ -1167,7 +1176,7 @@ static void rockusb_flow(const char *why)
         screen("USB recovery (boot ROM)");
         line(1, why);
         line(3, "On a computer: rkdeveloptool");
-        line(4, "  ld, then wl 0 MINIV390.IMG, rd");
+        line(4, BOARD == BOARD_ECHO ? "  or tools/rescue_write.py" : "  ld, then wl 0 MINIV390.IMG, rd");
         line(6, usb_cable() ? "rebooting into USB mode..." : "connect USB to a computer");
         line(7, usb_cable() ? "still here? unplug, RST, then" : "POWER: switch off instead");
         line(8, usb_cable() ? "hold all keys + plug in USB" : "");
@@ -1294,7 +1303,7 @@ static void recovery_menu(void)
         screen("Recovery");
         line(1, why);
         line(2, s_user ? "storage ok" : s_emmc[0] ? s_emmc : "storage: none");
-        line(4, "PLAY  install an update (MINIV*.IMG)");
+        line(4, BOARD == BOARD_ECHO ? "PLAY  install an update" : "PLAY  install an update (MINIV*.IMG)");
         line(5, "MENU  USB disk: copy the image");
         line(6, "BACK  start normally");
         line(7, "VOL-  USB recovery for a computer");
@@ -1466,7 +1475,7 @@ void ap_ui_loop(void)
     if (s_user) {         /* a slot left invalid (an update cut short): copied from the good one */
         int r;
 
-        r = fw_update_repair(repair_progress);   /* silent unless a slot needs it (rare) */
+        r = BOARD_FW_LOCKED ? 0 : fw_update_repair(repair_progress);   /* silent unless a slot needs it (rare) */
         if (r)
             log_printf("fw: slot repair %d (%s)", r, r == 1 ? "slot 1 rebuilt from slot 2" :
                        r == 2 ? "slot 2 rebuilt from slot 1" : "failed");

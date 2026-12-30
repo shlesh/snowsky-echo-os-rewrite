@@ -26,6 +26,7 @@
 #include "drivers/clock.h"
 #include "ui/theme.h"       /* THEME_* geometry + palette (theme module) */
 #include "services/bootcrumb.h"
+#include "services/watchdog.h"
 
 void ap_ui_loop(void);   /* ap_ui.c */
 
@@ -35,6 +36,10 @@ uint32_t Main(void)
 {
     int rc;
 
+#if BOARD == BOARD_ECHO
+    board_rescue_arm();       /* a start that hangs or faults ends in the USB rescue mode (drivers/board.h) */
+    watchdog_start();
+#endif
     bootcrumb_init();         /* the boot trail on the eMMC, before anything that could stop us */
     bootcrumb(BC_BOARD);
     board_early_init();       /* board pins first, as the stock reset handler */

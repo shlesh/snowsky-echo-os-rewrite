@@ -45,7 +45,7 @@ jobs:
           make probe BOARD=echo
           mkdir pictures
           python3 tools/probe_test.py build/probe pictures
-          sha256sum build/probe/ECHO_TEST.IMG >> "$GITHUB_STEP_SUMMARY"
+          echo "::notice title=ECHO_TEST.IMG::$(sha256sum < build/probe/ECHO_TEST.IMG)"
       - uses: actions/upload-artifact@v7
         with:
           name: test-program

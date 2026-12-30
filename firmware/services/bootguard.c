@@ -12,6 +12,7 @@
 #include "bootcrumb.h"
 #include "drivers/clock.h"
 #include "drivers/panel_io.h"
+#include "drivers/board.h"
 
 volatile bootguard_rec_t g_bootguard_rec __attribute__((section(".noinit")));   /* (tests: by symbol) */
 #define REC        (&g_bootguard_rec)
@@ -47,6 +48,8 @@ void bootguard_fault(const uint32_t *frame, uint32_t exc)
     REC->check = check(n, pc, lr);
     __asm__ volatile("dsb");
     bootcrumb_fault(pc, lr, exc);                    /* and on the eMMC, if the trail is on */
+    if (board_rescue_armed())
+        board_reboot_rockusb();                      /* a fault while starting: the USB rescue mode at once */
     if (n >= BOOTGUARD_MAX_CRASHES)
         board_power_off();                           /* no reset loop: off, the record kept */
     SCB_AIRCR = 0x05FA0004u;                         /* SYSRESETREQ: if the chip resets, the ROM boots */
@@ -82,5 +85,6 @@ void bootguard_poll(void)
         done = 1;
         if (valid())
             bootguard_clear();
+        board_rescue_disarm();
     }
 }
