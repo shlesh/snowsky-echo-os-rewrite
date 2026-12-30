@@ -117,6 +117,8 @@ class Echo:
             if o == 0x50:
                 v = self.out[port] & self.dir[port]
                 for (p, n), level in self.inputs.items():
+                    if (p, n) == (0, 11) and self.regs[GRF].get(0x14, 0) & 8:
+                        level = 0                # (the card's line without its pull, as on a real ECHO)
                     if p == port and not self.dir[port] >> n & 1:
                         v |= level << n
                 return v

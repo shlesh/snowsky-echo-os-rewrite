@@ -264,6 +264,24 @@ static void page_colours(int fresh)
     text(1, 190, "HOLD MENU: NEXT PAGE");
 }
 
+/* Every pin that has changed since the start, but the screen's: for a signal that is on another pin than expected. */
+static uint32_t s_moved[3];
+
+static void watch_pins(void)
+{
+    static const uint32_t k_mask[3] = { 0xFC007FFFu, 0xFFFFFFFFu, 0xFFFFFFFFu };
+    static uint32_t s_first[3], s_on;
+
+    for (unsigned i = 0; i < 3u; i++) {
+        uint32_t v = REG32((i == 0 ? 0x40160000u : i == 1u ? 0x40170000u : 0x50030000u) + 0x50u) & k_mask[i];
+
+        if (!s_on)
+            s_first[i] = v;
+        s_moved[i] |= v ^ s_first[i];
+    }
+    s_on = 1;
+}
+
 static void page_chip(int fresh)
 {
     static const uint32_t k_reg[] = {            /* the clocks as the boot ROM leaves them, and the pin setup */
@@ -283,17 +301,22 @@ static void page_chip(int fresh)
         s_ink = 0xFFFF;
         number(x + 6, y, REG32(k_reg[i]), 8, 16);
     }
+    s_ink = 0xFFE0;
+    text(0, ROW(9), "CHANGED");
+    number(8, ROW(9), s_moved[0], 5, 16);
+    number(14, ROW(9), s_moved[1], 5, 16);
+    number(20, ROW(9), s_moved[2], 5, 16);
     s_ink = 0x07E0;
     text(0, ROW(10), "HOLD MENU: FIRST PAGE");
 }
 
-/* The card and socket pins as our firmware reads them: inputs, the first two pulled up (emmc_rknanoc.c's
- * sd_present(), board_jack()). */
+/* The card and socket pins, set as the stock firmware sets them: inputs, the pull bit 0 for the card and 1 for the
+ * socket. With 1 for the card it read 0 on a real ECHO, card in or out (2026-12-31). */
 static void sense_pins(void)
 {
     REG32(0x50010004u) = 0x0CC00000u;            /* GPIO0.11 and 0.13 are GPIOs */
     REG32(0x40160004u) &= ~(1u << 11 | 1u << 13);
-    REG32(0x50010014u) = 0x00280028u;
+    REG32(0x50010014u) = 0x00280020u;
 }
 
 uint32_t Main(void)
@@ -317,6 +340,7 @@ uint32_t Main(void)
         int now = keys_power() ? KEY_POWER : input_map_adc((int)raw);
 
         watchdog_feed();
+        watch_pins();
         if (now == was && now != key) {          /* twice the same: a voltage on its way is no button */
             key = now;
             held = 0;

@@ -96,6 +96,10 @@ def buttons(e):
     e.wait(300)
     need(bytes(e.frame) == before, "a reading between two buttons counts as a press")
     e.inputs[2, 8] = 1
+    now = bytes(e.frame)
+    e.inputs[0, 11] ^= 1
+    e.wait(300)
+    need(bytes(e.frame) != now, "a card going in or out is not shown")
     e.wait(300)
     need(bytes(e.frame) != before, "a changing socket pin is not shown")
     e.shot("2-buttons")
