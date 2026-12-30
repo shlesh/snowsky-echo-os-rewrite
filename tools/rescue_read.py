@@ -25,7 +25,7 @@ class Loader:
     """The chip's loader through two pipes: send(bytes), receive(count) -> bytes."""
 
     def __init__(self, send, receive):
-        self.send, self.receive, self.tag = send, receive, 0
+        self.send, self.receive, self.tag = send, receive, int.from_bytes(os.urandom(3), "little")
 
     def command(self, op, count, address=0, sectors=0):
         assert op in (TEST, READ)
@@ -38,10 +38,21 @@ class Loader:
             if not part:
                 raise OSError("the player sent %d of %d bytes" % (len(data), count))
             data += part
-        sig, tag, _, status = struct.unpack("<4sIIB", self.receive(13))
-        if sig != b"USBS" or tag != self.tag or status:
-            raise OSError("command 0x%02X was refused (status %d)" % (op, status))
+        reply = self.receive(13)
+        if op == TEST:                       # an older reply can still be waiting: read on up to this command's
+            for _ in range(64):
+                if self.answers(reply):
+                    break
+                try:
+                    reply = self.receive(13)
+                except OSError:              # (nothing more came)
+                    break
+        if not self.answers(reply) or reply[12]:
+            raise OSError("command 0x%02X, tag %08X: unexpected reply %s" % (op, self.tag, reply.hex() or "(empty)"))
         return data
+
+    def answers(self, reply):
+        return len(reply) == 13 and reply[:8] == b"USBS" + struct.pack("<I", self.tag)
 
     def read(self, sector, n=1):
         assert 0 < n <= MAX
@@ -195,7 +206,7 @@ def windows():
     return lambda b: move(usb.WinUsb_WritePipe, pipes[0], c.create_string_buffer(b, len(b)), len(b)), receive
 
 
-def fake(half, volume):
+def fake(half, volume, waiting=()):
     """A made-up player: two firmware copies, a SAVE block, a partition table; answers in small pieces."""
     head = bytearray(b"\x11" * 512)
     head[0x1F4:0x200] = struct.pack("<I8s", 75775 * 512, b"RKnanoFW")
@@ -203,7 +214,7 @@ def fake(half, volume):
     mbr[0x1C2], mbr[0x1C6:0x1CE], mbr[0x1FE:] = 11, struct.pack("<II", 64, 14688192), b"\x55\xAA"
     older = head[:0x40] + b"older" + head[0x45:]
     disk = {0: head, 75775: head, half: older, half + 75775: older, 2 * half: b"SAVE" + bytes(508), volume: mbr}
-    queue = []
+    queue = list(waiting)
 
     def send(b):
         assert len(b) == 31 and b[:4] == b"USBC" and b[12] == 0x80
@@ -214,8 +225,10 @@ def fake(half, volume):
         queue.append(b"USBS" + struct.pack("<IIB", tag, 0, 0))
 
     def receive(n):
-        while not queue[0]:
+        while queue and not queue[0]:
             queue.pop(0)
+        if not queue:
+            raise OSError("timeout")
         n = min(n, 5000)
         part, queue[0] = queue[0][:n], queue[0][n:]
         return part
@@ -231,6 +244,15 @@ def main():
             ld = Loader(*fake(half, volume))
             assert survey(ld, said.append) == (half, volume)
             assert sum("header copy matches" in s for s in said) == 2 and "DOES NOT" not in "".join(said), said
+        old = b"USBS" + bytes(9)
+        Loader(*fake(half, volume, [old, old[:7], old])).command(TEST, 0)      # older replies are skipped
+        send, receive = fake(half, volume)
+        for sends, op, count in ((lambda b: None, TEST, 0), (lambda b: send(b[:4] + bytes(4) + b[8:]), READ, 512)):
+            try:                                                                # no reply; another command's
+                Loader(sends, receive).command(op, count, 0, 1)
+                raise SystemExit("a wrong reply was taken")
+            except OSError:
+                pass
         with tempfile.TemporaryDirectory() as d:
             path = os.path.join(d, "b.bin")
             assert backup(ld, volume + 1, path, said.append)
@@ -262,6 +284,9 @@ def main():
                 out("backup: not made, the end of the firmware area is unknown")
             else:
                 backup(ld, volume + 1 if volume is not None else 2 * half, names[1], out)
+    except OSError as e:
+        out("stopped: %s" % e)
+        sys.exit(1)
     finally:
         if names and lines:
             with open(names[0], "x") as f:
