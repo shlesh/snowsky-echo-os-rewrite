@@ -14,6 +14,31 @@
 #define CONFIG_PATH "/Internal/GILB.TXT"
 #define LOOK_PATH "/Internal/GILB/LOOK.TXT"   /* GILB's Land's selection after an install (config_look_file) */
 
+/* Settings > Buttons: what a press or a hold does (docs/KEYS.md; ui/screens.c ui_do). The order is the
+ * settings file's (buttons=, a letter each, 'a' = BA_NONE): add new ones before BA_ROW's place is taken by
+ * giving BA_ROW its own letter ('z'), never in between. */
+enum {
+    BA_NONE = 0, BA_LOUDER, BA_QUIETER, BA_NEXT, BA_PREV, BA_PLAY, BA_NP, BA_OPTIONS, BA_HOME, BA_BACK,
+    BA_VIEW, BA_FAV, BA_MODE, BA_THEME, BA_SCREEN, BA_LOCK, BA_N,
+    BA_ROW = BA_N                /* menus, PLAY held: what the list itself does with it */
+};
+/* g_cfg.btn's places: Now Playing's (a press, then its hold), then the menus' */
+enum {
+    BTN_UP = 0, BTN_UP_HOLD, BTN_DN, BTN_DN_HOLD, BTN_PLAY, BTN_PLAY_HOLD, BTN_PLAY2, BTN_PLAY3,
+    BTN_MENU, BTN_MENU_HOLD, BTN_BACK, BTN_BACK_HOLD,
+    BTN_M_MENU, BTN_M_MENU_HOLD, BTN_M_BACK_HOLD, BTN_M_PLAY_HOLD, BTN_N
+};
+#ifndef PANEL_ECHO
+#define PANEL_ECHO 0
+#endif
+#if PANEL_ECHO                   /* (the ECHO's: design/ui-preview.html) */
+#define BTN_DEFAULTS BA_LOUDER, BA_PREV, BA_QUIETER, BA_NEXT, BA_PLAY, BA_VIEW, BA_NEXT, BA_PREV, \
+                     BA_OPTIONS, BA_FAV, BA_BACK, BA_HOME, BA_OPTIONS, BA_HOME, BA_NP, BA_ROW
+#else                            /* (GILB's on the Echo Mini) */
+#define BTN_DEFAULTS BA_LOUDER, BA_LOUDER, BA_QUIETER, BA_QUIETER, BA_PLAY, BA_NEXT, BA_NEXT, BA_PREV, \
+                     BA_NP, BA_OPTIONS, BA_VIEW, BA_HOME, BA_NP, BA_OPTIONS, BA_HOME, BA_ROW
+#endif
+
 enum { CFG_USB_ASK = 0, CFG_USB_DISK, CFG_USB_DAC, CFG_USB_CHARGE };
 enum { CFG_RESUME_OFF = 0, CFG_RESUME_FOLDER, CFG_RESUME_TRACK };
 /* USB DAC power (dac_charge=off|on|power), stock MINIV390's "UAC charging" modes */
@@ -29,6 +54,8 @@ typedef struct {
     uint8_t idle;                            /* the idle screen (ui/idle.c): 1 on */
     uint8_t keys_list, keys_vol;             /* Settings > Buttons: 1 = VOL- moves up in lists / turns the
                                               * volume up (ui/nav.h nav_kmap); the build's defaults */
+    uint8_t btn[BTN_N];                      /* BA_* by BTN_* */
+    uint8_t hold, scroll;                    /* hold time: short, normal, long; lists held: slow, normal, fast */
     uint8_t dac_mhz;             /* core A in USB DAC mode: 50, 100 or 200 (MHz) */
     uint8_t usb_out;             /* USB-C earphones: 1 = host mode while no cable (drivers/usb_out.h) */
     uint8_t usb_vbus;            /* what powers them: USB_OUT_SUPPLY_PORT, _GPIO21 */
@@ -77,6 +104,7 @@ enum { CFG_CPU_B_96 = 0, CFG_CPU_B_AUTO = 1, CFG_CPU_B_STOCK = 2 };
 extern config_t g_cfg;
 extern const char *const g_eq_names[9];   /* eq= values, as the Settings list shows them */
 
+extern const uint8_t g_btn_def[BTN_N];
 void config_defaults(void);      /* RECHO's defaults; browse/track/volume kept unless all */
 void config_reset(void);         /* everything to defaults */
 int config_load(void);           /* 0, or < 0 (defaults stay); the lay overlay's: */

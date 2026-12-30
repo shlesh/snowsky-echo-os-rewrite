@@ -259,7 +259,7 @@ void nav_header(hdr_t *h)
 
 enum { H_NP, H_FOLDERS, H_LIB, H_QUEUE, H_BT, H_USB, H_SETTINGS, H_N };
 extern const page_t pg_vols, pg_queue, pg_set;
-enum { G_ROOT, G_PLAYBACK, G_DISPLAY, G_POWER, G_USB, G_SYSTEM, G_DEV, G_KEYS };
+enum { G_ROOT, G_PLAYBACK, G_DISPLAY, G_POWER, G_USB, G_SYSTEM, G_DEV, G_KEYS, G_KNP, G_KMENU };
 
 static int home_ids(uint8_t *ids)
 {
@@ -812,6 +812,7 @@ static struct {
     int8_t dir;
     uint32_t t0, from, to;           /* the hold's time, the position then, the target (ms) */
 } K;
+static int s_no_seek;                /* a VOL press does not change the volume: no x2 + hold seek either */
 static int s_vol0;                   /* the volume before a VOL multi-press (its first press) */
 
 static void np_title(char *o, int cap)
@@ -1222,7 +1223,7 @@ void np_act(int a, int i)
 
         /* single presses stay instant; a second press held becomes the seek at its hold (no
          * repeat first), and the seek then takes the presses' steps back (s_vol0) */
-        if (K.on || (ev && ev->gesture == IG_REPEAT && ev->taps >= 2))
+        if (K.on || (ev && ev->gesture == IG_REPEAT && ev->taps >= 2 && !s_no_seek))
             break;
         if (!ev || ev->taps <= 1)
             s_vol0 = player_get_volume();
@@ -1299,6 +1300,182 @@ void np_act(int a, int i)
         ap_npx_next();
         break;
     }
+}
+
+const char *const g_ba_names[] = {        /* BA_* */
+    "Nothing", "Louder", "Quieter", "Next track", "Previous track", "Play / pause", "Now Playing / library",
+    "Options", "Home", "Back", "Cover / lyrics", "Favourite", "Play mode", "Next theme", "Screen off", "Lock keys",
+    "Play folder / album"
+};
+
+static void toggle_play(void)
+{
+    if (player_get_state() == PLAYER_PLAYING)
+        player_pause();
+    else
+        log_printf("ui: play: %d", player_play());
+}
+
+static void theme_next(void);
+
+void ui_do(int ba)
+{
+    log_printf("ui: button: %s", ba <= BA_ROW ? g_ba_names[ba] : "?");
+    if (!power_screen_on() && (ba == BA_NP || ba == BA_OPTIONS || ba == BA_HOME || ba == BA_BACK || ba == BA_VIEW ||
+                               ba == BA_THEME || ba == BA_SCREEN || ba == BA_LOCK))
+        return;                           /* (blind: only what is heard, and the favourite) */
+    switch (ba) {
+    case BA_LOUDER:
+    case BA_QUIETER:
+        np_act(ba == BA_LOUDER ? A_VOL_UP : A_VOL_DN, 0);
+        if (nav_top() != &pg_np)
+            nav_toast(ICON_SPEAKER, TOAST_TEXT, "Volume: %d dB", player_get_volume());
+        break;
+    case BA_NEXT:
+        ensure_playing(player_next());
+        break;
+    case BA_PREV:
+        ensure_playing(player_prev());
+        break;
+    case BA_PLAY:
+        toggle_play();
+        break;
+    case BA_NP:
+        nav_act(A_NP);
+        break;
+    case BA_OPTIONS:
+        nav_act(A_OPTIONS);
+        break;
+    case BA_HOME:
+        nav_act(A_HOME);
+        break;
+    case BA_BACK:
+        nav_act(A_BACK);
+        break;
+    case BA_VIEW:
+        if (nav_top() == &pg_np)
+            ap_npx_next();
+        else
+            nav_act(A_NP);
+        break;
+    case BA_FAV:
+        if (np_loaded())
+            ap_lib_np(LIB_NP_FAV_KEY);
+        else
+            nav_toast(ICON_NOTE, TOAST_TEXT, "Nothing is playing");
+        break;
+    case BA_MODE: {
+        int m = player_cycle_mode() % 4;
+
+        nav_toast(mode_icon() == NO_ICON ? ICON_REPEAT : mode_icon(), TOAST_TEXT, "Play mode: %s", k_modes[m]);
+        break;
+    }
+    case BA_THEME:
+        theme_next();
+        break;
+    case BA_SCREEN:
+        ap_screen(0);
+        break;
+    case BA_LOCK:
+        g_locked = 1;
+        nav_toast(ICON_LOCK, TOAST_TEXT, "Keys locked");
+        break;
+    }
+}
+
+static int is_volume(int ba) { return ba == BA_LOUDER || ba == BA_QUIETER; }
+
+/* Some press on Now Playing must leave it (MENU's or BACK's own, or a hold). */
+static int np_way_out(void)
+{
+    static const uint8_t k[] = { BTN_PLAY_HOLD, BTN_MENU, BTN_MENU_HOLD, BTN_BACK, BTN_BACK_HOLD };
+
+    for (unsigned i = 0; i < sizeof k; i++) {
+        int a = g_cfg.btn[k[i]];
+
+        if (a == BA_NP || a == BA_HOME || a == BA_BACK)
+            return 1;
+    }
+    return 0;
+}
+
+int np_user(const input_event_t *ev)
+{
+    static uint8_t s_fired;               /* this VOL press's hold came */
+    const uint8_t *b;
+    int g = ev->gesture;
+
+    if (K.on && ev->key != K.key)
+        np_act(A_SEEK_GO, 0);
+    if (ev->key == KEY_UP || ev->key == KEY_DOWN) {
+        int tv, hv;
+
+        b = &g_cfg.btn[ev->key == nav_kmap(KEY_VOL_UP) ? BTN_UP : BTN_DN];
+        tv = is_volume(b[0]);
+        hv = is_volume(b[1]);
+        s_no_seek = !tv;
+        if (g == IG_DOWN) {
+            s_fired = 0;
+            if (tv) {                     /* at once: a hold that is something else takes it back */
+                np_act(b[0] == BA_LOUDER ? A_VOL_UP : A_VOL_DN, 0);
+                return b[0] == BA_LOUDER ? A_VOL_UP : A_VOL_DN;
+            }
+        } else if (g == IG_REPEAT) {
+            if (hv)
+                np_act(b[1] == BA_LOUDER ? A_VOL_UP : A_VOL_DN, 0);
+        } else if (g == IG_HOLD) {
+            s_fired = 1;
+            if (tv && ev->taps >= 2) {
+                np_act(A_SEEK, 0);
+            } else if (!hv && b[1] != BA_NONE) {
+                if (tv && player_get_volume() != s_vol0) {
+                    player_set_volume(s_vol0);
+                    N.band = 0;
+                    if (nav_top() == &pg_np)
+                        np_inval_band();
+                }
+                ui_do(b[1]);
+            }
+        } else if (g == IG_RELEASE) {
+            if (K.on)
+                np_act(A_SEEK_GO, 0);
+            else if (!s_fired && !hv && !tv)
+                ui_do(b[0]);              /* (let go between the first repeat and a longer hold time) */
+        } else if (g == IG_TAP && !tv) {
+            ui_do(b[0]);
+        }
+        return 0;
+    }
+    if (ev->key == KEY_SELECT) {
+        b = &g_cfg.btn[BTN_PLAY];
+        if (g == IG_TAP) {
+            if (b[0] == BA_PLAY)
+                np_act(A_PLAY, 0);        /* (at once; the 2nd and 3rd press: when the window closes) */
+            else
+                ui_do(b[0]);
+        } else if (g == IG_HOLD) {
+            if (ev->taps <= 1 || b[0] != BA_PLAY)
+                ui_do(b[1]);
+        } else if (g == IG_END && b[0] == BA_PLAY) {
+            N.win = 0;
+            if (ev->taps >= 2) {
+                int a = g_cfg.btn[ev->taps == 2 ? BTN_PLAY2 : BTN_PLAY3];
+
+                if (a != BA_NEXT && a != BA_PREV)
+                    toggle_play();        /* (the first press's pause is not what was meant) */
+                if (a != BA_NONE)
+                    ui_do(a);
+            }
+        }
+        return 0;
+    }
+    if (g != IG_TAP && g != IG_HOLD)
+        return 0;
+    if (ev->key == KEY_BACK && g == IG_TAP && !np_way_out())
+        ui_do(BA_BACK);
+    else if (ev->key == KEY_MENU || ev->key == KEY_BACK)
+        ui_do(g_cfg.btn[(ev->key == KEY_MENU ? BTN_MENU : BTN_BACK) + (g == IG_HOLD)]);
+    return 0;
 }
 
 static const char *np_verb(int i, int hold)
@@ -1861,6 +2038,17 @@ void theme_apply(void)
         theme_load_index(0);
 }
 
+/* a button's "Next theme": the Look's next one, kept */
+static void theme_next(void)
+{
+    *theme_sel() = (uint8_t)((*theme_sel() + 1u) % (unsigned)theme_count());
+    theme_apply();
+    frame_invalidate();
+    ui_invalidate_all();
+    config_save_later();
+    nav_toast(ICON_SUN, TOAST_TEXT, "Theme: %s", theme_name(*theme_sel()) ? theme_name(*theme_sel()) : "");
+}
+
 static void look_set(void)
 {
     theme_apply();
@@ -2028,9 +2216,45 @@ static const set_t g_display[] = {
 };
 /* which volume key moves up in lists, which turns the volume up (ui/nav.h nav_kmap) */
 static const char *const n_vkey[] = { "VOL+", "VOL" MINUS };
+static const char *const n_hold[] = { "Short", "Normal", "Long" };
+static const char *const n_scroll[] = { "Slow", "Normal", "Fast" };
+#if PANEL_ECHO
+#define BACK_NAME "RETURN"                /* (as FiiO's guide calls the ECHO's) */
+#else
+#define BACK_NAME "BACK"
+#endif
+static void buttons_reset(void)
+{
+    memcpy(g_cfg.btn, g_btn_def, sizeof g_cfg.btn);
+    g_cfg.keys_list = RECHORD_LISTS_REVERSED;
+    g_cfg.keys_vol = RECHORD_VOLUME_SWAPPED;
+    g_cfg.hold = g_cfg.scroll = 1;
+    config_save_later();
+    ui_invalidate_all();
+    nav_toast(ICON_CHECK, TOAST_TEXT, "Buttons: as they came");
+}
+/* a press or a hold: any of BA_*; the menus' PLAY hold also "what the list does" (BA_ROW) */
+#define BTN(i, ic, nm) { ic, S_CHOICE, (i) == BTN_M_PLAY_HOLD ? BA_N + 1 : BA_N, 0, nm, &g_cfg.btn[i], g_ba_names, nav_keys_changed }
+static const set_t g_knp[] = {            /* in BTN_*'s order (set_row, set_act) */
+    BTN(BTN_UP, ICON_SPEAKER, "VOL+ press"), BTN(BTN_UP_HOLD, ICON_SPEAKER, "VOL+ hold"),
+    BTN(BTN_DN, ICON_SPEAKER, "VOL" MINUS " press"), BTN(BTN_DN_HOLD, ICON_SPEAKER, "VOL" MINUS " hold"),
+    BTN(BTN_PLAY, ICON_PLAY, "PLAY press"), BTN(BTN_PLAY_HOLD, ICON_PLAY, "PLAY hold"),
+    BTN(BTN_PLAY2, ICON_PLAY, "PLAY twice"), BTN(BTN_PLAY3, ICON_PLAY, "PLAY 3 times"),
+    BTN(BTN_MENU, ICON_GEAR, "MENU press"), BTN(BTN_MENU_HOLD, ICON_GEAR, "MENU hold"),
+    BTN(BTN_BACK, ICON_PREV, BACK_NAME " press"), BTN(BTN_BACK_HOLD, ICON_PREV, BACK_NAME " hold"),
+};
+static const set_t g_kmenu[] = {
+    BTN(BTN_M_MENU, ICON_GEAR, "MENU press"), BTN(BTN_M_MENU_HOLD, ICON_GEAR, "MENU hold"),
+    BTN(BTN_M_BACK_HOLD, ICON_PREV, BACK_NAME " hold"), BTN(BTN_M_PLAY_HOLD, ICON_PLAY, "PLAY hold"),
+};
 static const set_t g_keys[] = {
+    { ICON_NOTE, S_OPEN, 0, 0, "While playing", 0, 0, 0, &pg_set, G_KNP },
+    { ICON_LIBRARY, S_OPEN, 0, 0, "In menus", 0, 0, 0, &pg_set, G_KMENU },
     { ICON_CHIP, S_CYCLE, 2, RECHORD_LISTS_REVERSED, "Up in lists", &g_cfg.keys_list, n_vkey },
     { ICON_SPEAKER, S_CYCLE, 2, RECHORD_VOLUME_SWAPPED, "Volume up", &g_cfg.keys_vol, n_vkey },
+    { ICON_CLOCK, S_CYCLE, 3, 1, "Hold time", &g_cfg.hold, n_hold },
+    { ICON_CHIP, S_CYCLE, 3, 1, "Scroll speed", &g_cfg.scroll, n_scroll },
+    { ICON_UPDATE, S_DO, 0, 0, "Reset the buttons", 0, 0, buttons_reset },
 };
 extern const page_t pg_batt, pg_about, pg_diag, pg_dev;
 static const set_t g_power[] = {
@@ -2076,8 +2300,19 @@ static const struct { const char *title; uint8_t icon, n; const set_t *rows; } k
     { "Display", ICON_SUN, ROWS(g_display), g_display }, { "Power", ICON_POWER, ROWS(g_power), g_power },
     { "USB", ICON_USB, ROWS(g_usb), g_usb }, { "System", ICON_INFO, ROWS(g_system), g_system },
     { "Developer", ICON_BUG, ROWS(g_dev), g_dev }, { "Buttons", ICON_CHIP, ROWS(g_keys), g_keys },
+    { "While playing", ICON_CHIP, ROWS(g_knp), g_knp }, { "In menus", ICON_CHIP, ROWS(g_kmenu), g_kmenu },
 };
-#define GRP (k_groups[nav_arg() < 8 ? nav_arg() : 0])
+#define GRP (k_groups[nav_arg() < ROWS(k_groups) ? nav_arg() : 0])
+
+/* A row's name: with "Volume up" set to the other key, the two VOL keys' rows trade names. */
+static const char *set_label(const set_t *s)
+{
+    return s >= g_knp && s < g_knp + 4 && g_cfg.keys_vol ? g_knp[(s - g_knp) ^ 2].label : s->label;
+}
+static int set_def(const set_t *s)
+{
+    return s->field >= g_cfg.btn && s->field < g_cfg.btn + BTN_N ? g_btn_def[s->field - g_cfg.btn] : s->def;
+}
 
 static const set_t *s_edit;              /* the setting a choice list / the slider edits */
 static uint8_t s_orig;
@@ -2130,7 +2365,7 @@ static void set_row(int i, row_t *r)
 
     r->id = (uint16_t)i;
     r->icon = s->icon;
-    snprintf(r->text, sizeof r->text, "%s", s->label);
+    snprintf(r->text, sizeof r->text, "%s", set_label(s));
     snprintf(r->value, sizeof r->value, "%s", set_value(s, b, sizeof b));
     if (s->kind != S_CYCLE && s->kind != S_INFO)
         r->flags = R_CHEV;
@@ -2152,13 +2387,13 @@ static void set_act(int a, int i)
     if (a == A_OPEN_HOLD) {               /* DEFAULT */
         if (!s->field)
             return;
-        *(s->kind == S_THEME ? theme_sel() : s->field) = s->def;
+        *(s->kind == S_THEME ? theme_sel() : s->field) = (uint8_t)set_def(s);
         if (s->kind == S_THEME)
             theme_load_index(s->def), frame_invalidate(), ui_invalidate_all();
         if (s->fn)
             s->fn();
         config_save_later();
-        nav_toast(ICON_CHECK, TOAST_TEXT, "%s: %s (default)", s->label, set_value(s, b, sizeof b));
+        nav_toast(ICON_CHECK, TOAST_TEXT, "%s: %s (default)", set_label(s), set_value(s, b, sizeof b));
         list_row_changed(i);
         return;
     }
@@ -2240,7 +2475,7 @@ static void ch_row(int i, row_t *r)
              s_edit->kind == S_LOOK && i >= 2 ? theme_name_look(s_bun[i - 2] >> 7, s_bun[i - 2] & 0x7F) : s_edit->names[i]);
 }
 
-static void ch_title(char *o, int cap) { snprintf(o, (unsigned)cap, "%s", s_edit->label); }
+static void ch_title(char *o, int cap) { snprintf(o, (unsigned)cap, "%s", set_label(s_edit)); }
 
 static void ch_enter(int first)
 {

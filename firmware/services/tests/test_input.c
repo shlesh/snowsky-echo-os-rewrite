@@ -392,6 +392,25 @@ static void test_repeat(void)
     }
     input_set_repeat(INPUT_REPEAT_LIST);
     reset();
+    for (int sp = 0; sp < 3; sp++) {         /* slow, normal, fast: 3 s held is 53 rows at the normal pace */
+        static const unsigned want[] = { 27, 53, 105 };
+        unsigned sum = 0;
+
+        input_set_scroll(sp);
+        feed(30, 0, 2);
+        for (int i = 0; i < 300; i++) {
+            feed(30, 0, 1);
+            while (input_next(&ev) == 1)
+                if (ev.gesture == IG_REPEAT) {
+                    CHECK(ev.steps >= 1 && ev.steps <= 2);   /* never back, never a jump */
+                    sum += ev.steps;
+                }
+        }
+        CHECK(sum == want[sp]);
+        feed(1023, 0, 2);
+        reset();
+    }
+    input_set_scroll(1);
 }
 
 /* The ladder as QEMU's key-ramp-ms=25 drives it, with the driver's edges (input_sample_edges): a

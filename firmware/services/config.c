@@ -46,6 +46,10 @@ static const char *const k_clock[] = { "12", "24", "off" };           /* clock= 
 static const char *const k_grid[] = { "year", "name" };               /* album_grid= */
 static const char *const k_look[] = { "modern", "retro" };            /* look= */
 
+static const char *const k_hold[] = { "short", "normal", "long" };    /* hold= */
+static const char *const k_scroll[] = { "slow", "normal", "fast" };   /* scroll= */
+const uint8_t g_btn_def[BTN_N] = { BTN_DEFAULTS };
+
 static uint32_t s_hash, s_save_at;
 static int s_idle_only;              /* the save waiting is the volume's alone: not while playing */
 
@@ -63,6 +67,8 @@ void config_defaults(void)
     g_cfg.idle = 1;
     g_cfg.keys_list = RECHORD_LISTS_REVERSED;   /* (make REVERSE_LISTS=, SWAP_VOLUME=) */
     g_cfg.keys_vol = RECHORD_VOLUME_SWAPPED;
+    memcpy(g_cfg.btn, g_btn_def, sizeof g_cfg.btn);
+    g_cfg.hold = g_cfg.scroll = 1;           /* normal */
     g_cfg.tags = 1;
     g_cfg.cpu = 0;
     g_cfg.dac_mhz = 50;                      /* the DAC needs ~7-12 % of it (QEMU profile) */
@@ -143,6 +149,22 @@ OVL_TEXT(lay) static void set(const char *k, const char *v)
         g_cfg.keys_list = (uint8_t)i;
     else if (!strcmp(k, "volume_up") && (i = pick(v, k_vkey, 2)) >= 0)
         g_cfg.keys_vol = (uint8_t)i;
+    else if (!strcmp(k, "buttons")) {      /* a letter each, in BTN_*'s order; one that is unknown: the default */
+        for (i = 0; i < BTN_N && v[i]; i++) {
+            int a = v[i] == 'z' ? BA_ROW : v[i] - 'a';
+
+            if (a >= 0 && (a < BA_N || (a == BA_ROW && i == BTN_M_PLAY_HOLD)))
+                g_cfg.btn[i] = (uint8_t)a;
+        }
+        if (i == BTN_N && v[i] >= 'a' && v[i] <= 'c') {      /* then the hold time and the scroll speed */
+            g_cfg.hold = (uint8_t)(v[i] - 'a');
+            if (v[i + 1] >= 'a' && v[i + 1] <= 'c')
+                g_cfg.scroll = (uint8_t)(v[i + 1] - 'a');
+        }
+    } else if (!strcmp(k, "hold") && (i = pick(v, k_hold, 3)) >= 0)
+        g_cfg.hold = (uint8_t)i;
+    else if (!strcmp(k, "scroll") && (i = pick(v, k_scroll, 3)) >= 0)
+        g_cfg.scroll = (uint8_t)i;
     else if (!strcmp(k, "tags") && (i = pick(v, k_off_on, 2)) >= 0)
         g_cfg.tags = (uint8_t)i;
     else if (!strcmp(k, "cpu") && (i = pick(v, k_cpu, 2)) >= 0)
@@ -359,7 +381,7 @@ static int text_of(char *t, unsigned long cap)
                     "play=%s\nbrightness=%u\nscreen_off=%s\nauto_off=%s\nusb=%s\nresume=%s\nstrip=%s\nidle=%s\n"
                     "list_up=%s\nvolume_up=%s\n"
                     "tags=%s\ncpu=%s\ndac_mhz=%u\ndac_charge=%s\nusb_out=%s\nusb_vbus=%s\nusb_out_ma=%u\nvolume=%s\n"
-                    "# where the browser and the player were\nbrowse=%s\ncursor=%u\n%s%s%s",
+                    "browse=%s\ncursor=%u\n%s%s%s",
                     k_play[g_cfg.play % 4u], g_cfg.brightness, so, ao, k_usb[g_cfg.usb % 4u],
                     k_resume[g_cfg.resume % 3u], k_off_on[g_cfg.strip & 1u], k_off_on[g_cfg.idle & 1u],
                     k_vkey[g_cfg.keys_list & 1u], k_vkey[g_cfg.keys_vol & 1u], k_off_on[g_cfg.tags & 1u],
@@ -371,6 +393,21 @@ static int text_of(char *t, unsigned long cap)
     if (g_cfg.display != CFG_DISPLAY_AUTO && g_cfg.display < 5u) {
         int d = snprintf(t + n, cap - (unsigned long)n, "display=%s\n", k_display[g_cfg.display]);
 
+        if (d < 0 || (unsigned long)(n + d) >= cap)
+            return n + d;
+        n += d;
+    }
+    /* only when not the default, and short: with every name at its longest the file just fits (test_config.c) */
+    if (memcmp(g_cfg.btn, g_btn_def, sizeof g_cfg.btn) || g_cfg.hold != 1u || g_cfg.scroll != 1u) {
+        char b[BTN_N + 3];
+        int d;
+
+        for (int i = 0; i < BTN_N; i++)
+            b[i] = (char)(g_cfg.btn[i] >= BA_ROW ? 'z' : 'a' + g_cfg.btn[i]);
+        b[BTN_N] = (char)('a' + g_cfg.hold % 3u);
+        b[BTN_N + 1] = (char)('a' + g_cfg.scroll % 3u);
+        b[BTN_N + 2] = 0;
+        d = snprintf(t + n, cap - (unsigned long)n, "buttons=%s\n", b);
         if (d < 0 || (unsigned long)(n + d) >= cap)
             return n + d;
         n += d;

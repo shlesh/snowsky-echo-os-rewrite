@@ -959,7 +959,7 @@ OVL_TEXT(usbdac) static int uac_tick(void)
     s_power_armed |= !power;                /* (the 512 MB testers, 2026-11-29) */
     s_power = power;
     input_scan(keys_adc(), power);          /* (the watchdog: a loop that scans the keys is alive) */
-    input_set_repeat(nav_volume_keys() ? INPUT_REPEAT_VOLUME : INPUT_REPEAT_LIST);
+    nav_input_prefs();
     while (input_next(&ev) > 0)
         nav_key(&ev);
     if (power_poll(1, POWER_SESSION_DAC) == POWER_OFF_BATTERY)   /* (no auto power off: the cable is in) */
@@ -1661,7 +1661,7 @@ void ap_ui_loop(void)
         s_power = power;
         input_scan(adc, power);
         /* VOL held: the volume's pace on Now Playing and with the screen off, the lists' elsewhere */
-        input_set_repeat(nav_volume_keys() ? INPUT_REPEAT_VOLUME : INPUT_REPEAT_LIST);
+        nav_input_prefs();
         while (input_next(&ev) > 0)
             nav_key(&ev);
         if (s_later) {                   /* what a row started (a USB session, a bring-up tool) */

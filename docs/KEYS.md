@@ -9,7 +9,7 @@ are quick taps in a row.
 
 ## Which way the volume buttons go
 
-Two build settings change the volume buttons. Release notes say which a build uses.
+Two build settings give the volume buttons their defaults. Release notes say which a build uses.
 
 | Build | In lists and menus | Volume (and anything that goes up or down) |
 |---|---|---|
@@ -21,6 +21,48 @@ Two build settings change the volume buttons. Release notes say which a build us
 shortcut. The tables below say **VOL up** / **VOL down** for "the button that raises" / "the one that
 lowers", and **list up** / **list down** for moving in lists. The power-on buttons are the same in every
 build. (Code: `firmware/ui/nav.h`, `KEY_LIST_UP` and `KEY_VOL_UP`.)
+
+## Changing what the buttons do
+
+**Settings > Buttons** changes all of this on the player:
+
+- **While playing**: the action for a press and for a hold of VOL+, VOL-, PLAY, MENU and BACK (the ECHO's RETURN), and
+  for PLAY pressed twice and 3 times. VOL+, VOL- and PLAY also work with the screen off, for the actions you can hear and
+  Favourite.
+- **In menus**: MENU pressed and held, BACK held, PLAY held.
+- **Up in lists**, **Volume up**: which volume button does it.
+- **Hold time**: 0.3, 0.5 or 0.7 s. **Scroll speed**: half, normal or double.
+- **Reset the buttons**.
+
+The actions: Nothing, Louder, Quieter, Next track, Previous track, Play / pause, Now Playing / library, Options, Home,
+Back, Cover / lyrics, Favourite, Play mode, Next theme, Screen off, Lock keys.
+
+Some things cannot be changed, so that no setting can lock you out: POWER, BACK's press and PLAY's press in menus, and
+the shortcut bar. If nothing on Now Playing leaves it, BACK's press does. When a volume button's press is the volume and
+its hold is something else, the hold takes the press's step back. Twice, then hold, still seeks.
+
+What each comes with:
+
+| While playing | SNOWSKY ECHO | Echo Mini |
+|---|---|---|
+| VOL+ press / hold | Louder / Previous track | Louder / Louder |
+| VOL- press / hold | Quieter / Next track | Quieter / Quieter |
+| PLAY press / hold | Play / Cover, lyrics | Play / Next track |
+| PLAY twice / 3 times | Next / Previous track | Next / Previous track |
+| MENU press / hold | Options / Favourite | Library / Options |
+| BACK press / hold | Back / Home | Cover, lyrics / Home |
+
+| In menus | SNOWSKY ECHO | Echo Mini |
+|---|---|---|
+| MENU press / hold | Options / Home | Now Playing / Options |
+| BACK hold | Now Playing | Home |
+| PLAY hold | what the list does | what the list does |
+
+In `GILB.TXT` this is one line, `buttons=`, written when something is not the default: a letter for each place in the
+order above (`BTN_*` in `firmware/services/config.h`), `a` for Nothing, `b` for Louder and so on, `z` for what the list
+does; then `a`, `b` or `c` for the hold time and the scroll speed.
+
+**The tables below are the Echo Mini's.**
 
 ## Everywhere
 

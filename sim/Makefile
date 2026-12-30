@@ -106,6 +106,9 @@ $(OBJ)/gen/panel_io_sim.o: $(FW)/drivers/panel_io_sim.c
 	    -Dpanel_io_poll=psim_panel_io_poll -c $< -o $@
 
 clean:
-	rm -rf $(OUT)/fw $(OUT)/sim $(OUT)/gen $(BIN)
+	rm -rf $(OBJ) $(BIN)
 
 .PHONY: all clean
+
+# a changed header rebuilds what includes it (-MMD wrote these)
+-include $(shell find $(OBJ) -name '*.d' 2>/dev/null)

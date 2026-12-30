@@ -11,6 +11,8 @@ For fixes to the official firmware that already work today, such as the skipping
 
 ![Home, library, song list, Now Playing, lyrics, up next and spectrum in the simulator](docs/images/simulator-screens.png)
 
+![The Cyberpunk theme and the button settings in the simulator](docs/images/cyberpunk-and-buttons.png)
+
 ## Try it
 
 The planned interface, in a browser: download [`design/ui-preview.html`](design/ui-preview.html) and open it. Click or
@@ -25,13 +27,16 @@ sim/mkimage.sh ~/Music build/sim/internal.img
 build/sim/rechord_sim_echo build/sim/internal.img
 ```
 
-[`sim/README.md`](sim/README.md) lists the keys and options.
+[`sim/README.md`](sim/README.md) lists the keys and options. `python3 sim/tests/test_buttons.py` checks the button settings.
 
 ## Status
 
 - [x] Screens at the ECHO's size, in the simulator
 - [x] Volume - moves up in lists by default (Settings, Buttons)
-- [ ] The preview's look and button settings in the firmware
+- [x] Every button can be given another action, for a press and for a hold (Settings, Buttons; [docs/KEYS.md](docs/KEYS.md))
+- [x] Hold time and scroll speed settings
+- [x] A Cyberpunk theme, the default on the ECHO
+- [ ] The rest of the preview: its Now Playing screen, quick panel, button labels, screen animations
 - [ ] The ECHO's screen, storage, battery, headphone sockets and Bluetooth
 - [ ] Restoring a player through its USB rescue mode, proven before anyone installs this
 - [ ] First image for the player

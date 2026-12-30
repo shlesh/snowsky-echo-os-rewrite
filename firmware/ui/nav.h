@@ -124,6 +124,11 @@ void nav_header(hdr_t *h);                /* the services' state into the header
 extern const page_t pg_np, pg_home, pg_opts, pg_dac, pg_vols;   /* (pg_dac: the usbdac overlay's; see g_dac_page) */
 extern const page_t *g_dac_page;      /* &pg_dac while a USB DAC session runs, else NULL: resident code's way to it */
 extern const keydef_t k_list[], k_opts[], k_question[];   /* screens.c: lists, options, questions */
+int np_user(const input_event_t *ev);     /* Now Playing's keys by Settings > Buttons: the volume step made (A_VOL_*), or 0 */
+void ui_do(int ba);                       /* a button's action (services/config.h BA_*), on any page */
+extern const char *const g_ba_names[];    /* as Settings shows them */
+void nav_act(int a);                      /* a page action (A_*), as its key does it */
+void nav_input_prefs(void);               /* the hold time and the scroll speed to services/input.c */
 void np_act(int act, int i);              /* Now Playing's keys (also with the screen off) */
 void np_seek_cancel(void);                /* a seek being held ends without going (the chord) */
 void theme_apply(void);                   /* the colours the Look wants: LCD (Retro) or the Theme setting's */

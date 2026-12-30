@@ -16,6 +16,7 @@
  *   Paper    — warm light/sepia for daylight (no pure white/black pair).
  *   Night    — very dim, for bedside use.
  *   Contrast — black, white and yellow, WCAG ratios 13..21.
+ *   Cyberpunk — near-black violet, cyan and hot pink; only on the SNOWSKY ECHO, its default.
  *   Pink     — deep plum with a rose accent (the user, 2026-11-24).
  *
  * Look: Retro's built-ins (theme_retro_get) are three colours each, glass (the background),
@@ -33,8 +34,44 @@
 #include "theme.h"
 #include "theme_priv.h"
 
+#ifndef PANEL_ECHO
+#define PANEL_ECHO 0
+#endif
+
 static const theme_t builtin_themes[] =
 {
+#if PANEL_ECHO                           /* the SNOWSKY ECHO's default (design/ui-preview.html): first, as a theme= that is
+                                          * not in the settings file is the first one */
+    {
+        .name = "Cyberpunk",
+        .background = 0x0021,   /* 07060F */
+        .surface    = 0x1085,   /* 15122A */
+        .text       = 0xF7BF,   /* F2F4FF */
+        .text_dim   = 0x9C98,   /* 9A93C4 */
+        .accent     = 0x079F,   /* 00F0FF */
+        .danger     = 0xFAAC,   /* FF5566 */
+        .success    = 0x3FB4,   /* 3DF5A0 */
+        .header_bg  = 0x0021,   /* 07060F */
+        .divider    = 0xF951,   /* FF2A8A */
+        .text_off   = 0x528F,   /* 57507A */
+        .on_accent  = 0x0021,   /* 07060F */
+        .sel_bg     = 0x079F,   /* 00F0FF */
+        .sel_text   = 0x0021,   /* 07060F */
+        .value      = 0x079F,   /* 00F0FF */
+        .keybar_bg  = 0x1085,   /* 15122A */
+        .key_text   = 0xF7BF,   /* F2F4FF */
+        .key_hold   = 0x9C98,   /* 9A93C4 */
+        .key_press  = 0xF951,   /* FF2A8A */
+        .bar_track  = 0x292A,   /* 2A2550 */
+        .bar_fill   = 0xF951,   /* FF2A8A */
+        .badge_bg   = 0x292A,   /* 2A2550 */
+        .badge_text = 0xF7BF,   /* F2F4FF */
+        .hires      = 0xF951,   /* FF2A8A */
+        .warn       = 0xFD84,   /* FFB020 */
+        .scroll     = 0xF951,   /* FF2A8A */
+        .spacing = 8, .radius = 0, .font_id = 0,
+    },
+#endif
     {
         .name = "Classic",
         .background = 0x1083,   /* 121218 */

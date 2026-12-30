@@ -79,12 +79,14 @@ int input_next(input_event_t *ev);
 int input_hold_progress(int key);
 /* ms the key has been down (0 when up): POWER's 1 s menu / 3 s off, the letter jump at 3 s. */
 uint32_t input_held_ms(int key);
-/* The hold time: 400, 500 (default) or 700 ms (Settings "Hold time"). */
+/* The hold time: 300, 500 (default) or 700 ms (Settings > Buttons > Hold time). */
 void input_set_hold_ms(uint32_t ms);
 /* How VOL+/VOL- repeat: lists (8, 16, 32 rows/s after 0.4, 1, 2 s) or volume (1 dB a 100 ms from
  * 0.4 s, 2 dB a 100 ms after 1 s). */
 enum { INPUT_REPEAT_LIST = 0, INPUT_REPEAT_VOLUME = 1 };
 void input_set_repeat(int profile);
+/* The lists' pace: 0 half, 1 as above (default), 2 twice as fast (Settings > Buttons > Scroll speed). */
+void input_set_scroll(int speed);
 /* "VOLP", "VOLM", "PLAY", "MENU", "BACK", "POWER", "CHORD" and "tap", "x2", "x3", "hold", "x2hold",
  * "x3hold", "down", "repeat", "release", "end", "chord" (logs: "ui: key PLAY.x2 ..."). */
 const char *input_key_name(int key);

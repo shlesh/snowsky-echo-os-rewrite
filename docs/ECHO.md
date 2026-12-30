@@ -34,8 +34,15 @@ Until then `make BOARD=echo` builds the simulator and nothing else.
 
 Check after a change to shared code: the Echo Mini simulator (`make sim BOARD=8g`) must still draw the same screens.
 
+## Button settings and the chip's memory
+
+Settings > Buttons ([KEYS.md](KEYS.md)) adds about 3.5 KB of code (compiled for the player's processor, before linking).
+GILB's notes say memory for code that stays loaded is short, so whether it fits is still to be checked when the
+first image is linked.
+
 ## Host tests
 
 `make host-tests` needs `lame`, `flac`, `ffmpeg`, `vorbis-tools` and `opus-tools`. It stops at the display tests:
 seven of their checks no longer match the drawing code (two in `test_display_list`, four in `test_font_ppm`, one in
-`test_text`). They fail the same way in GILB at the imported commit. Everything else passes.
+`test_text`), and later one in `tools/test_fs_write.py` (the text in a screenshot). All eight fail the same way in GILB
+at the imported commit. The other tests pass when run one by one.

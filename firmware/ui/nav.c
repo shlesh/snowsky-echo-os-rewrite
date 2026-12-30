@@ -719,18 +719,39 @@ OVL_TEXT(viz) void nav_grid_draw(void)
 
 /* ---- the frame --------------------------------------------------------------------------------- */
 
+static int menu_ba(const page_t *p, const keydef_t *d, int key, int gest);
+
 void nav_keys_changed(void)
 {
     const page_t *p = nav_top();
     keybar_t k;
 
+    int ba;
+
     memset(&k, 0, sizeof k);
+    if (p == &pg_np)                      /* VOL held: the line too when it is not the volume */
+        for (int i = BTN_UP_HOLD; i <= BTN_DN_HOLD; i += 2) {
+            int a = g_cfg.btn[i], s = key_slot(nav_kmap(i == BTN_UP_HOLD ? KEY_VOL_UP : KEY_VOL_DN));
+
+            if (s >= 0 && a > BA_QUIETER)
+                k.hold[s] = g_ba_names[a];
+        }
     for (const keydef_t *d = p ? p->keys : NULL; d && d->key; d++) {
         int s = key_slot(nav_kmap(d->key));
         const char *l = d->label;
 
         if (s < 0 || !l)
             continue;
+        if (p == &pg_np && d->gest == IG_HOLD) {
+            int b = d->key == KEY_SELECT ? BTN_PLAY_HOLD : d->key == KEY_MENU ? BTN_MENU_HOLD : BTN_BACK_HOLD;
+
+            k.hold[s] = g_cfg.btn[b] ? g_ba_names[g_cfg.btn[b]] : NULL;   /* (the hold line: only when it does something) */
+            continue;
+        }
+        if (d->gest == IG_HOLD && (ba = menu_ba(p, d, d->key, IG_HOLD)) >= 0) {
+            k.hold[s] = ba ? g_ba_names[ba] : NULL;
+            continue;
+        }
         if (l == VERB)
             l = p->verb ? p->verb(nav_cursor(), d->gest == IG_HOLD) : "OPEN";
         if (d->gest == IG_HOLD)
@@ -852,6 +873,48 @@ int nav_kmap(int k)
     return k;
 }
 
+/* Settings > Buttons on the pages that are not Now Playing: what replaces the table's row (BA_*), or -1:
+ * the row itself. Lists' own keys (moving, opening, BACK's press) stay, so no setting can lock anyone out. */
+static int menu_ba(const page_t *p, const keydef_t *d, int key, int gest)
+{
+    int ba = -1, opts = 0;
+
+    if (!p || p == &pg_np || p == g_dac_page)
+        return -1;
+    if (p->keys == k_opts && key == KEY_MENU && (gest == IG_TAP || gest == IG_HOLD)) {
+        const uint8_t *b = &g_cfg.btn[nav_below() == &pg_np ? BTN_MENU : BTN_M_MENU];
+
+        return b[gest == IG_HOLD] == BA_OPTIONS ? BA_BACK : -1;   /* (the press that opened them closes them) */
+    }
+    if (!d) {
+        if (p != &pg_home || key != KEY_BACK || gest != IG_HOLD)
+            return -1;
+        ba = g_cfg.btn[BTN_M_BACK_HOLD];
+        return ba == BA_HOME ? -1 : ba;
+    }
+    if (key == KEY_BACK && gest == IG_HOLD && d->act == A_HOME) {
+        ba = g_cfg.btn[BTN_M_BACK_HOLD];
+    } else if (key == KEY_SELECT && gest == IG_HOLD && (d->act == A_OPEN_HOLD || d->act == A_GO_NP)) {
+        ba = g_cfg.btn[BTN_M_PLAY_HOLD];
+    } else if (key == KEY_MENU && (d->act == A_NP || d->act == A_OPTIONS)) {
+        for (const keydef_t *o = p->keys; o->key; o++)
+            opts |= o->act == A_OPTIONS;
+        if (!opts)                            /* (a choice, an editor: MENU's press stays Now Playing) */
+            return -1;
+        ba = g_cfg.btn[gest == IG_HOLD ? BTN_M_MENU_HOLD : BTN_M_MENU];
+    }
+    return ba == BA_ROW ? -1 : ba;
+}
+
+void nav_input_prefs(void)
+{
+    static const uint16_t ms[] = { 300, INPUT_HOLD_MS, 700 };
+
+    input_set_hold_ms(ms[g_cfg.hold % 3u]);
+    input_set_scroll(g_cfg.scroll);
+    input_set_repeat(nav_volume_keys() ? INPUT_REPEAT_VOLUME : INPUT_REPEAT_LIST);
+}
+
 static const keydef_t *lookup(const page_t *p, const input_event_t *ev)
 {
     for (const keydef_t *d = p ? p->keys : NULL; d && d->key; d++)
@@ -959,6 +1022,8 @@ static void act(int a)
     }
 }
 
+void nav_act(int a) { act(a); }
+
 void nav_key(const input_event_t *ev)
 {
     const keydef_t *d;
@@ -1012,8 +1077,14 @@ void nav_key(const input_event_t *ev)
         if (ev->key == KEY_UP || ev->key == KEY_DOWN || ev->key == KEY_SELECT) {
             const page_t *mp = g_dac_page && nav_top() == g_dac_page ? g_dac_page : &pg_np;
 
+            if (g_locked)
+                return;
+            if (mp == &pg_np) {
+                np_user(ev);
+                return;
+            }
             d = lookup(mp, ev);
-            if (d && !g_locked)
+            if (d)
                 mp->act(d->act, 0);
         } else if (ev->gesture == IG_TAP) {
             ap_screen(1);
@@ -1037,7 +1108,34 @@ void nav_key(const input_event_t *ev)
             nav_toast(ICON_LOCK, TOAST_WARN, "Keys locked: VOL+ then VOL\xE2\x88\x92, then MENU");
         return;
     }
+    if (nav_top() == &pg_np) {
+        int v;
+
+        seq = ui_inval_seq;
+        s_undo.p = NULL;
+        v = np_user(ev);
+        if (ui_inval_seq != seq)
+            display_mark_input(ev->t_ms - (ev->gesture == IG_DOWN ? ev->in_ms : 0u), ev->in_ms);
+        if (v && ev->gesture == IG_DOWN) {    /* (for the chord, as below) */
+            s_undo.t = ev->t_ms;
+            s_undo.p = &pg_np;
+            s_undo.d = v == A_VOL_UP ? -1 : 1;
+        }
+        return;
+    }
     d = lookup(nav_top(), ev);
+    {
+        int ba = menu_ba(nav_top(), d, ev->key, ev->gesture);
+
+        if (ba >= 0) {
+            seq = ui_inval_seq;
+            s_undo.p = NULL;
+            ui_do(ba);
+            if (ui_inval_seq != seq)
+                display_mark_input(ev->t_ms, ev->in_ms);
+            return;
+        }
+    }
     if (!d && ev->key == KEY_BACK && ev->gesture == IG_TAP && nav_depth() == 1) {
         nav_idle(1);                      /* BACK on Home: the idle screen (when on, and nothing plays) */
         return;

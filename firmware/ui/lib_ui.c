@@ -1621,10 +1621,11 @@ void lib_ui_np(int what)
         return;
     }
     B.what = AB_PATH;
-    if (what == LIB_NP_FAV) {
+    if (what == LIB_NP_FAV || what == LIB_NP_FAV_KEY) {
         int k;
 
-        nav_pop();                       /* (the options) */
+        if (what == LIB_NP_FAV)
+            nav_pop();                   /* (the options) */
         if (lib_ui_np_fav() && (k = fav_index(B.one.path)) >= 0) {
             nav_toast(ICON_CHECK, TOAST_TEXT, m3u_remove(0, k) ? "Could not remove it" : "Removed from favourites");
         } else {

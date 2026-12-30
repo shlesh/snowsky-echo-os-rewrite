@@ -133,6 +133,7 @@ unsigned input_dropped(void)
 
 static uint32_t s_hold_ms = INPUT_HOLD_MS;
 static int s_repeat_profile = INPUT_REPEAT_LIST;
+static uint32_t s_scroll = 2u;   /* lists: rows by this many halves */
 
 static struct {
     int last;                /* the previous sample's key: two agreeing samples count */
@@ -154,6 +155,11 @@ void input_set_hold_ms(uint32_t ms)
     s_hold_ms = ms >= 200u && ms <= 2000u ? ms : INPUT_HOLD_MS;
 }
 
+void input_set_scroll(int speed)
+{
+    s_scroll = speed <= 0 ? 1u : speed == 1 ? 2u : 4u;
+}
+
 void input_set_repeat(int profile)
 {
     s_repeat_profile = profile;
@@ -172,6 +178,8 @@ static uint32_t sweep_ms(int key)
 
 /* Repeat steps due after `held` ms (DESIGN 4.4): lists 1 step at 400 ms, then 8/s, 16/s after
  * 1 s, 32/s after 2 s; volume 1 a 100 ms from 400 ms, 2 a 100 ms after 1 s. */
+static uint32_t list_due(uint32_t held);
+
 static uint32_t repeat_due(uint32_t held)
 {
     if (held < INPUT_REPEAT_MS)
@@ -181,6 +189,11 @@ static uint32_t repeat_due(uint32_t held)
             return 1u + (held - INPUT_REPEAT_MS) / 100u;
         return 7u + 2u * ((held - 1000u) / 100u);
     }
+    return 1u + (list_due(held) - 1u) * s_scroll / 2u;
+}
+
+static uint32_t list_due(uint32_t held)
+{
     if (held < 1000u)
         return 1u + (held - INPUT_REPEAT_MS) * 8u / 1000u;
     if (held < 2000u)
