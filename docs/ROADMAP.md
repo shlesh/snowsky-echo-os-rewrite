@@ -8,7 +8,7 @@ animation or Bluetooth. Code that is not needed all the time is loaded only whil
 - [x] GILB's screens at the ECHO's 480 x 222
 - [x] Every button customizable (Settings > Buttons)
 - [x] **Automatic releases**: every commit is tested, built and published with its own version
-- [ ] **A firmware file you can install.** First, on a real ECHO: read the storage layout, prove that the stock
+- [ ] **A firmware file you can install.** First, on a real ECHO: read the storage layout (done), prove that the stock
       firmware can be restored through USB rescue mode, check the pins, start a first image that only draws and reads
       buttons. After that every release has the file to download and install
 - [ ] **New look**: Now Playing, quick panel, button hints, animations (sketch: [ui-preview.html](../design/ui-preview.html))

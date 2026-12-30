@@ -2,6 +2,7 @@
 """Where a player's firmware areas are, read over USB in rescue mode. It can only read.
 
     python tools/rescue_read.py [report.txt [backup.bin]]   Windows, with the WinUSB driver on USB 2207:262D (Zadig)
+    python tools/rescue_read.py --file backup.bin           no player: the same report from a backup
     python tools/rescue_read.py --test                      no player: a made-up one
 
 Rescue mode: press reset, card out, hold every button but Power while plugging in USB, for about 5 seconds.
@@ -100,7 +101,14 @@ def survey(ld, out):
     if not 0 < size < SCAN_END:
         out("result: the first header gives an impossible size")
         return None
-    half = next((a for a in sorted(heads) if a > size), None)
+    # Copy 2 starts with the same header (one update writes both). Older firmware leaves other headers behind.
+    half = next((a for a in sorted(heads) if a > size and heads[a] == heads[0]), None)
+    for a in sorted(heads):
+        if a not in (0, half):
+            out("at 0x%06X: another header, left over from other firmware" % a)
+    if half is None:
+        half = next((a for a in sorted(heads) if a > size), None)
+        out("no header like the first one: copy 2 is another version, or missing")
     for name, at in ("copy 1", 0), ("copy 2", half):
         if at is None:
             out(name + ": not found")
@@ -139,6 +147,17 @@ def backup(ld, sectors, path, out):
     same = len(set(sums)) == 1 and os.path.getsize(path) == sectors * 512
     out("backup: %d sectors, %s, sha256 %s" % (sectors, "read twice, the same" if same else "NOT GOOD: the readings differ", sums[0]))
     return same
+
+
+class File(Loader):
+    """A backup instead of a player."""
+
+    def __init__(self, path):
+        self.f = open(path, "rb")
+
+    def command(self, op, count, address=0, sectors=0):
+        self.f.seek(address * 512)
+        return self.f.read(count).ljust(count, b"\0")   # (past its end: nothing)
 
 
 def through_buffers(write, read):
@@ -222,7 +241,8 @@ def fake(half, volume, waiting=()):
     mbr = bytearray(512)
     mbr[0x1C2], mbr[0x1C6:0x1CE], mbr[0x1FE:] = 11, struct.pack("<II", 64, 14688192), b"\x55\xAA"
     older = head[:0x40] + b"older" + head[0x45:]
-    disk = {0: head, 75775: head, half: older, half + 75775: older, 2 * half: b"SAVE" + bytes(508), volume: mbr}
+    disk = {0: head, 75775: head, 0x12800: older, half: head, half + 75775: head, 2 * half: b"SAVE" + bytes(508),
+            volume: mbr}
     queue = list(waiting)
 
     def send(b):
@@ -257,7 +277,7 @@ def fake(half, volume, waiting=()):
 def main():
     if "--test" in sys.argv:
         import tempfile
-        for half, volume in ((0x14000, 0x8C000), (0x12800, 0x25800)):
+        for half, volume in ((0x14000, 0x8C000), (0x13000, 0x26800)):
             said = []
             ld = Loader(*fake(half, volume))
             assert survey(ld, said.append) == (half, volume)
@@ -274,6 +294,8 @@ def main():
         with tempfile.TemporaryDirectory() as d:
             path = os.path.join(d, "b.bin")
             assert backup(ld, volume + 1, path, said.append)
+            again = []
+            assert survey(File(path), again.append) == (half, volume) and again == said[-1 - len(again):-1]
             data = open(path, "rb").read()
             assert len(data) == (volume + 1) * 512 and data[half * 512 + 0x1F8:][:8] == b"RKnanoFW" and data[-2:] == b"\x55\xAA"
             try:
@@ -283,6 +305,9 @@ def main():
                 pass
         assert kind(bytes(512)) is None and kind(b"\xFF" * 512) is None
         print("rescue_read: ok")
+        return
+    if sys.argv[1:2] == ["--file"]:
+        survey(File(sys.argv[2]), print)
         return
     lines, names = [], sys.argv[1:]
     for name in names:

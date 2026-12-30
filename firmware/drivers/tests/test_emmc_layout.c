@@ -162,6 +162,25 @@ int main(void)
     fat32(0x88000);
     CHECK(layout(&user) == 0 && s_fw_sectors == 0x22000u);
 
+    /* the ECHO on stock 3.0.0, as read from a real one (docs/ECHO.md): 75,360-sector images in 0x14000-sector
+     * halves, another firmware's header left at 0x13000, SAVE, the volume at 0x8C000 after the area's start */
+    reset();
+    slot(0x2000, 75360u * 512u);
+    slot(0x2000 + 0x14000, 75360u * 512u);
+    put32(sector(0x2000 + 0x13000) + 0x1F4, 77216u * 512u);
+    memcpy(sector(0x2000 + 0x13000) + 0x1F8, "RKnanoFW", 8);
+    memcpy(sector(0x2000 + 0x28000), "SAVE", 4);
+    {
+        uint8_t *m = sector(0x2000 + 0x8C000);   /* an MBR: FAT32 (LBA) from sector 64 */
+
+        m[0x1C2] = 0x0B;
+        put32(m + 0x1C6, 64);
+        put32(m + 0x1CA, 14688192u);
+        m[0x1FE] = 0x55, m[0x1FF] = 0xAA;
+    }
+    CHECK(layout(&user) == 0 && s_fw_sectors == 0x28000u && user == 0x8E000u && s_write_floor == 0x8E000u);
+    CHECK(s_sectors - user == 14688256u);        /* (what a PC sees over USB) */
+
     /* slot 1 exactly 1 MiB long: its header copy at 0x2800 is not taken for slot 2 */
     reset();
     slot(0x2000, 0x100000);

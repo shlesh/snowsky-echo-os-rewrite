@@ -8,7 +8,8 @@
  * Physical layout, both units measured (docs/HANDOVER.md verdict #22, docs/BOARD_DIFF_512M.md):
  * the IDB at 0x40 (copies every 0x400), the firmware area from EMMC_FW_BASE (0x2000) for the
  * IDB's system size (0x22000 sectors), slot 1 at its start and slot 2 half way, a "SAVE" block
- * right after it, the user volume further on (0x88000).
+ * right after it, the user volume further on (0x88000). The ECHO's area is 0x28000 sectors, its volume at
+ * 0x8E000 (read from one, docs/ECHO.md); nothing here depends on either number.
  */
 #ifndef RECHORD_EMMC_LAYOUT_H
 #define RECHORD_EMMC_LAYOUT_H

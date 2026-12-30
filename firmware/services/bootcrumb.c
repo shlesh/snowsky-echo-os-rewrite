@@ -29,6 +29,9 @@
 #define FW_PHYS   0x2000u
 #define FW2_LBA   0x11000u
 #define CRUMB_LBA 0x10EA4u
+#ifndef PANEL_ECHO
+#define PANEL_ECHO 0
+#endif
 #define TAG0      0x474C4245u              /* "EBLG" */
 #define TAG_RC    0x31424352u              /* "RCB1" (+ sector) */
 #define PAIRS     60u
@@ -220,6 +223,8 @@ void bootcrumb_init(void)
     uint32_t carry_k[16], carry_v[16], ncarry = 0;
 
     s_mode = 0;
+    if (PANEL_ECHO)                        /* never there: both addresses are inside its firmware (docs/ECHO.md) */
+        return;
     if (begin())
         return;
     for (uint32_t m = 1; m <= 2u && !s_mode; m++) {

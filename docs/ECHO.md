@@ -12,20 +12,43 @@ What differs from the Echo Mini, which GILB was written for. The full notes on t
 | Buttons | the same five voltage ranges on ADC channel 1; power on GPIO2.5 | the same | Read; which button gives which range is very likely the same too |
 | Audio chips | two on I2C at `0x60` and `0x66`, very likely CS43131 | the same | Read |
 | Pins | nearly all the same | | Read; battery, charging, sockets and Bluetooth need checking one by one |
-| Internal storage | about 7.5 GB, FAT32 | 8 GB or 512 MB | Seen; the stock firmware finds its areas the way `emmc_layout()` does (Read), with a bigger firmware area whose size has not been read yet |
+| Internal storage | the same 8 GB size, other areas: [below](#storage-layout) | 8 GB or 512 MB | Read from a real one |
 | Update file | `ECHOV300.IMG`; the updater checks a marker and a repeated header, not a signature | `HIFIECnn.IMG`, `MINIVnnn.IMG` | Read; a modified stock image installs: seen |
 | USB rescue mode | `2207:262d`: player off, hold every button but Power while plugging in | similar | Entering it: seen. Restoring through it: not tried |
 
 ## Before the first image
 
-1. Read the ECHO's internal storage layout and compare it with `firmware/drivers/emmc_layout.h`:
-   `tools/rescue_read.py`, which can only read.
+1. Done: read the ECHO's internal storage layout and compare it with `firmware/drivers/emmc_layout.h`.
 2. Restore the stock firmware through the rescue mode once, so that a bad image can always be undone.
 3. Write the ECHO's panel setup (`firmware/drivers/panel_init_rknanoc.c`) and check every pin in
    `firmware/drivers/board_rknanoc.c`.
 4. Make the first test image only draw on the screen and read the buttons. It must not write to storage.
 
 Until then `make BOARD=echo` builds the simulator and nothing else.
+
+## Storage layout
+
+Read from a real ECHO on stock 3.0.0 through the rescue mode, with `tools/rescue_read.py`, which can only read.
+Sectors of 512 bytes; the chip's loader counts from storage sector `0x2000`.
+
+| Loader sector | Storage sector | What |
+|---|---|---|
+| not readable | `0x40` ... | the boot ROM's own blocks |
+| `0x00000` | `0x02000` | firmware copy 1: 75,360 sectors, then a copy of its header |
+| `0x13000` | `0x15000` | a header left over from other firmware (77,216 sectors); unused |
+| `0x14000` | `0x16000` | firmware copy 2, the same header |
+| `0x28000` | `0x2A000` | `SAVE`: the player's settings |
+| `0x8C000` | `0x8E000` | the music storage: partition table, one partition from sector 64 of 14,688,192 sectors |
+
+- The firmware area is `0x28000` sectors (80 MiB), so an image can have up to `0x14000` (40 MiB). The Echo Mini has 68 MiB.
+- The music storage's size over USB, 14,688,256 sectors, ends exactly at the chip's end (15,269,888).
+- `emmc_layout()` finds all of this without a change; `firmware/drivers/tests/test_emmc_layout.c` has these numbers.
+- Firmware copy 1 was byte for byte the image installed by the normal update, so that is how an update is stored.
+- GILB's boot log writes to loader sector `0x10EA4`, free on the Echo Mini and inside the firmware here. It is
+  switched off for the ECHO (`firmware/services/bootcrumb.c`).
+
+To read your own player: `python tools/rescue_read.py report.txt backup.bin`, on Windows with the WinUSB driver
+for USB `2207:262D` (Zadig). The backup is for restoring that player; it holds FiiO's firmware, so do not publish it.
 
 ## How the screen size works
 
