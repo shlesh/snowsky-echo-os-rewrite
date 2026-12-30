@@ -216,6 +216,10 @@ class Echo:
             i = 0 if cmd == 0x2A else 2
             self.win[i:i + 2] = struct.unpack(">HH", bytes(self.args))
 
+    def direction(self):
+        """The panel's last MADCTL (36). With bit 6 the rows run from the bottom up, seen on a real ECHO."""
+        return ([a for c, a, _ in self.cmds if c == 0x36 and a] or [[0]])[-1][0]
+
     def picture(self):
         rows = []
         for y in range(H):
@@ -223,4 +227,4 @@ class Echo:
             for (p,) in struct.iter_unpack(">H", self.frame[y * W * 2:(y + 1) * W * 2]):
                 row += bytes(((p >> 11) * 255 // 31, (p >> 5 & 63) * 255 // 63, (p & 31) * 255 // 31))
             rows.append(bytes(row))
-        return pack_png(rows, W, H)
+        return pack_png(rows[::-1] if self.direction() & 0x40 else rows, W, H)

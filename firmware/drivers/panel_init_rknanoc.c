@@ -177,8 +177,8 @@ static const panel_init_step_t panel_init_variant_b[] = {
 #if PANEL_ECHO
 /*
  * The SNOWSKY ECHO's panel, very likely an ST7796 family part (F0 C3, F0 96 is its unlock): the list its
- * stock V3.0.0 sends (0x03004140, 24 commands; it asks the panel for no ID), then 36 68, which turns the
- * picture to landscape. Read from the firmware, not yet tried on a player.
+ * stock V3.0.0 sends (0x03004140, 24 commands; it asks the panel for no ID), without the 36 68
+ * that follows there: with it our picture stood on its head on a real ECHO (2026-12-31), its rows from the bottom up.
  */
 static const panel_init_step_t panel_init_echo[] = {
     { 0x11, 0, { 0 }, 120 },                                     /* sleep out */
@@ -198,7 +198,6 @@ static const panel_init_step_t panel_init_echo[] = {
     { 0x29, 0, { 0 }, 0 }, { 0x21, 0, { 0 }, 0 },                /* display on, inversion on */
     { 0x2A, 4, { 0x00, 0x31, 0x01, 0x0E }, 0 },
     { 0x2B, 4, { 0x00, 0x00, 0x01, 0xDF }, 0 }, { 0x2C, 0, { 0 }, 0 },
-    { 0x36, 1, { 0x68 }, 0 },                                    /* landscape */
     { PANEL_INIT_END, 0, { 0 }, 0 }
 };
 #endif

@@ -10,7 +10,7 @@ from echo_emu import Echo, Harm, Reset, W, H   # noqa: E402
 
 KEYS = {"volume -": 0, "volume +": 150, "play": 270, "menu": 360, "return": 516, "none": 1023}
 PANEL = [0x11, 0xF0, 0xF0, 0x36, 0x3A, 0xB4, 0xB6, 0xB7, 0xB9, 0xC0, 0xC1, 0xC2, 0xC5, 0xE8, 0xE0, 0xE1, 0xF0, 0xF0,
-         0x35, 0x29, 0x21, 0x2A, 0x2B, 0x2C, 0x36]
+         0x35, 0x29, 0x21, 0x2A, 0x2B, 0x2C]
 # the only pins the program may drive: (port, pin) -> the levels it may give them
 MAY = {(0, 14): {1}, (0, 15): {0}, (1, 4): {0}, (2, 0): {1}, (2, 2): {0}, (2, 4): {0, 1}, (2, 6): {1}, (2, 7): {0},
        (2, 10): {0}, (2, 11): {0}, (2, 14): {1}, (2, 15): {0, 1}, (2, 16): {0}, (2, 17): {0}}
@@ -73,7 +73,8 @@ def start(e):
     need([c for c, _, _ in e.cmds][:len(PANEL)] == PANEL,
          "the panel's start commands are " + " ".join("%02X" % c for c, _, _ in e.cmds[:30]))
     need(e.cmds[1][2] - e.cmds[0][2] >= 120_000, "less than 120 ms after sleep-out")
-    need(e.cmds[24][1] == [0x68] and e.outside == 0, "%d pixels outside the picture" % e.outside)
+    need(e.direction() == 0x28, "the picture is turned (36 %02X)" % e.direction())
+    need(e.outside == 0, "%d pixels outside the picture" % e.outside)
     light = [drawn for _, p, n, level, drawn in e.log if (p, n, level) == (2, 4, 1)]
     need(light and light[0] >= W * H, "the light comes on before the picture")    # (drawing takes no time here)
     need(e.level(2, 6) == 1 and e.level(2, 0) == 1 and e.level(0, 14) == 1, "power hold or supply pins")
