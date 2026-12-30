@@ -129,4 +129,11 @@ jobs:
           fi
           (cd dist && sha256sum ./* | sed 's|\./||' > SHA256SUMS.txt)
           sh release/notes.sh "$TAG" dist > notes.md
-          gh release create "$TAG" --target "$GITHUB_SHA" --prerelease --title "$TAG" --notes-file notes.md dist/*
+          gh release create "$TAG" --target "$GITHUB_SHA" --prerelease --title "$TAG" --notes-file notes.md dist/* && exit 0
+          # GitHub refuses a tag on a commit whose workflow file differs from main's. That happens when a newer
+          # commit changed this file meanwhile; the newer commit's release then has these changes too.
+          if [ "$(gh api "repos/$GH_REPO/commits/main" --jq .sha)" != "$GITHUB_SHA" ]; then
+            echo "::warning::$TAG was overtaken by a newer commit and is not published"
+            exit 0
+          fi
+          exit 1
