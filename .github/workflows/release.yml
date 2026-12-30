@@ -105,7 +105,7 @@ jobs:
       - name: Start it, play, press buttons, read its log
         run: |
           mkdir try
-          unzip -q dist/*windows*.zip -d try
+          python -m zipfile -e dist/*windows*.zip try
           python sim/tests/smoke.py try/*/echo-sim.exe try/*/demo.img ${{ needs.package.outputs.version }}
 
   release:
