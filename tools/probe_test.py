@@ -3,7 +3,7 @@
 
     python3 tools/probe_test.py build/probe [picture folder]        after make probe BOARD=echo
 """
-import os, re, struct, subprocess, sys
+import concurrent.futures, os, re, struct, subprocess, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from echo_emu import Echo, Harm, Reset, W, H   # noqa: E402
@@ -21,11 +21,41 @@ def need(ok, what):
         raise SystemExit("probe_test: " + what)
 
 
-def main(folder, pictures=None):
-    elf, img = os.path.join(folder, "probe.elf"), open(os.path.join(folder, "ECHO_TEST.IMG"), "rb").read()
+class Run(Echo):
+    """An ECHO that has just been switched on with the image, and hands on its buttons."""
+    pictures = None
+
+    def wait(self, ms):
+        end = self.us + ms * 1000
+        self.run(lambda: self.us >= end)
+
+    def press(self, k, ms, after=300):
+        """k held for ms, then let go; returns the picture while it was down."""
+        if k == "power":
+            self.inputs[2, 5] = 1
+        else:
+            self.adc[1] = KEYS[k]
+        self.wait(ms)
+        down = bytes(self.frame)
+        self.adc[1], self.inputs[2, 5] = KEYS["none"], 0
+        self.wait(after)
+        return down
+
+    def shot(self, name):
+        if self.pictures:
+            with open(os.path.join(self.pictures, name + ".png"), "wb") as f:
+                f.write(self.picture())
+
+    def pins(self):
+        for us, port, n, level, _ in self.log:
+            need(level is not None and level in MAY.get((port, n), ()),
+                 "GPIO%d.%d becomes %s after %d ms" % (port, n, level, us // 1000))
+
+
+def parts(elf, img):
+    """No storage, USB, sound or Bluetooth code in the image, and none of their addresses."""
     names = subprocess.run(["arm-none-eabi-nm", elf], check=True, capture_output=True, text=True).stdout
     sym = {n: int(a, 16) & ~1 for a, n in re.findall(r"^(\w+) [tT] (\S+)$", names, re.M)}
-    # No storage, USB, sound or Bluetooth code in the image, and none of their addresses.
     bad = [n for n in sym if re.search(r"emmc|sdcard|sd_|usb_(?!cable)|dac_|i2s|bt_(?!early_pins|board_off)|fs_", n)]
     need(not bad, "drivers that must not be here: " + " ".join(bad))
     words = set(struct.unpack("<%dI" % (len(img) // 4), img))      # (the code's address constants are aligned)
@@ -33,85 +63,115 @@ def main(folder, pictures=None):
         need(base not in words, "the address 0x%08X is in the image" % base)
     delays = [a for n, a in sym.items() if re.match(r"delay_us(\.|$)", n)]
     need(delays, "delay_us is not in the program")
+    return delays
 
-    def shot(e, name):
-        if pictures:
-            with open(os.path.join(pictures, name + ".png"), "wb") as f:
-                f.write(e.picture())
 
-    def wait(e, ms):
-        end = e.us + ms * 1000
-        e.run(lambda: e.us >= end)
-
-    def pins(e):
-        for us, port, n, level in e.log:
-            need(level is not None and level in MAY.get((port, n), ()),
-                 "GPIO%d.%d becomes %s after %d ms" % (port, n, level, us // 1000))
-
-    # 1. The start: nothing but the allowed pins, the panel's commands in order, the light only over a picture.
-    e = Echo(img, delays)
-    wait(e, 3000)
-    pins(e)
-    need([c for c, _, _ in e.cmds][:len(PANEL)] == PANEL, "the panel's start commands are " + " ".join("%02X" % c for c, _, _ in e.cmds[:30]))
+def start(e):
+    """Nothing but the allowed pins, the panel's commands in order, the light only over a whole picture."""
+    e.wait(3000)
+    e.pins()
+    need([c for c, _, _ in e.cmds][:len(PANEL)] == PANEL,
+         "the panel's start commands are " + " ".join("%02X" % c for c, _, _ in e.cmds[:30]))
     need(e.cmds[1][2] - e.cmds[0][2] >= 120_000, "less than 120 ms after sleep-out")
     need(e.cmds[24][1] == [0x68] and e.outside == 0, "%d pixels outside the picture" % e.outside)
-    light = [us for us, p, n, level in e.log if (p, n, level) == (2, 4, 1)]
-    need(light and light[0] > e.cmds[25][2], "the light comes on before the picture")
+    light = [drawn for _, p, n, level, drawn in e.log if (p, n, level) == (2, 4, 1)]
+    need(light and light[0] >= W * H, "the light comes on before the picture")    # (drawing takes no time here)
     need(e.level(2, 6) == 1 and e.level(2, 0) == 1 and e.level(0, 14) == 1, "power hold or supply pins")
-    shot(e, "1-pins")
+    e.shot("1-start")
 
-    # 2. Each button is named, and Menu goes round the three pages.
+
+def buttons(e):
+    """Each button is shown in the order it was pressed; a socket's change is shown; no false presses."""
+    e.wait(1500)
     first = bytes(e.frame)
-    seen = set()
-    for k in "volume -", "volume +", "play", "none":
-        e.adc[1] = KEYS[k]
-        wait(e, 300)
-        seen.add(bytes(e.frame))
-    need(len(seen) == 4, "two buttons look the same")
+    seen = {e.press(k, 150) for k in ("power", "volume +", "volume -", "play", "menu", "return")}
+    need(len(seen) == 6, "two buttons look the same")
+    before = bytes(e.frame)
+    need(before != first, "the buttons pressed are not shown")
+    for v in 700, 420, 190, 700:             # voltages between two buttons
+        e.adc[1] = v
+        e.wait(60)
+    e.adc[1] = KEYS["none"]
+    e.wait(300)
+    need(bytes(e.frame) == before, "a reading between two buttons counts as a press")
     e.inputs[2, 8] = 1
-    wait(e, 300)
-    need(bytes(e.frame) != first, "a changing socket pin is not shown")
-    shot(e, "2-socket")
-    for name in "3-screen", "4-chip", "5-pins":
-        e.adc[1] = KEYS["menu"]
-        wait(e, 1500)
-        e.adc[1] = KEYS["none"]
-        wait(e, 1500)
-        shot(e, name)
+    e.wait(300)
+    need(bytes(e.frame) != before, "a changing socket pin is not shown")
+    e.shot("2-buttons")
+    e.pins()
+
+
+def pages(e):
+    """Holding Menu goes round the three pages."""
+    e.wait(1500)
+    seen = set()
+    for name in "3-screen", "4-chip", "5-again":
+        e.press("menu", 2500)
+        seen.add(bytes(e.frame))
+        e.shot(name)
         if name == "3-screen":               # the white line on all four edges
             row = lambda y: e.frame[y * W * 2:(y + 1) * W * 2]
             need(row(0) == row(H - 1) == b"\xFF" * W * 2 and
                  all(row(y)[:2] == row(y)[-2:] == b"\xFF\xFF" for y in range(H)), "the frame is not on the edges")
+    need(len(seen) == 3, "Menu does not go round three pages")
     need(e.outside == 0, "pixels outside the picture")
-    pins(e)
+    e.pins()
 
-    # 3. The ways back: Return for three seconds; ten minutes without a button.
-    for key, least, most in ("return", 3_000_000, 5_000_000), ("none", 600_000_000, 900_000_000):
-        e = Echo(img, delays)
-        wait(e, 3000)
-        e.adc[1], at = KEYS[key], e.us
+
+def back(e, page, key, least, most):
+    """The way back: into the rescue mode, the light off first."""
+    e.wait(1500)
+    for _ in range(page):
+        e.press("menu", 2500)
+    e.adc[1], at = KEYS[key], e.us
+    try:
+        e.wait(1_000_000)
+    except Reset as r:
+        need(r.rescue, key + ": reset without the marks for the rescue mode")
+    else:
+        need(False, key + ": no way back")
+    need(least <= e.us - at <= most, "%s: back after %d ms" % (key, (e.us - at) // 1000))
+    need([x[3] for x in e.log if x[1:3] == (2, 4)][-2:] == [0, None], "the light stays on")
+
+
+def harm(e):
+    """The checks themselves notice harm."""
+    for what, do in {
+        "an input driven": lambda: e.check(0x50030000, 4, 1 << 9),
+        "a GPIO interrupt register": lambda: e.check(0x40160000, 0x30, 1),
+        "the watchdog first": lambda: e.check(0x40120000, 0, 0x17),
+        "a pin first": lambda: e.gpio(2, 4, 1 << 4),
+    }.items():
         try:
-            wait(e, 1_000_000)
-        except Reset as r:
-            need(r.rescue, key + ": reset without the marks for the rescue mode")
-        else:
-            need(False, key + ": no way back")
-        need(least <= e.us - at + 3_000_000 and e.us - at <= most, "%s: back after %d ms" % (key, (e.us - at) // 1000))
-        need(e.level(2, 4) is None, "the light stays on")
-
-    # 4. The marks and the watchdog come before the first pin moves, so a hang anywhere ends in the rescue mode.
-    e = Echo(img, delays)
-    e.run(lambda: e.fed is not None)
-    need(e.regs[0x50020000].get(0x4C) == 0x18AF and not e.log, "pins move before the way back is set")
-
-    # 5. The checks themselves notice harm.
-    e = Echo(img, delays)
-    for what, args in (("an input driven", (0x50030000, 4, 1 << 9)), ("a GPIO interrupt register", (0x40160000, 0x30, 1))):
-        try:
-            e.check(*args)
+            do()
         except Harm:
             continue
         need(False, what + " was let through")
+
+
+JOBS = [(start,), (buttons,), (pages,), (harm,), (back, 0, "none", 280_000_000, 900_000_000)] + \
+       [(back, page, "return", 1_400_000, 2_500_000) for page in range(3)]
+
+
+def job(i, img, delays, pictures):
+    Run.pictures = pictures
+    try:
+        JOBS[i][0](Run(img, delays), *JOBS[i][1:])
+    except (Harm, Reset) as e:
+        return "probe_test: %s: %s" % (JOBS[i][0].__name__, e)
+    except SystemExit as e:
+        return str(e)
+
+
+def main(folder, pictures=None):
+    with open(os.path.join(folder, "ECHO_TEST.IMG"), "rb") as f:
+        img = f.read()
+    delays = parts(os.path.join(folder, "probe.elf"), img)
+    with concurrent.futures.ProcessPoolExecutor() as pool:
+        runs = [pool.submit(job, i, img, delays, pictures) for i in range(len(JOBS))]
+        bad = [r.result() for r in runs if r.result()]
+    if bad:
+        raise SystemExit("\n".join(bad))
     print("probe_test: the test image starts, draws, reads the buttons and always finds its way back")
 
 

@@ -8,7 +8,9 @@
  *
  * The way back does not depend on any of that working: before anything else the "start in USB rescue mode"
  * flag is set and the watchdog runs, so a program that hangs resets into the rescue mode by itself. RETURN
- * held for three seconds, or ten minutes without a button, goes there too (on battery: the player goes off).
+ * held, or no button for some minutes, goes there too (on battery: the player goes off).
+ *
+ * A short press only shows what was read, so that one photo of page 1 has all buttons on it.
  */
 #include <stdint.h>
 
@@ -24,7 +26,11 @@
 
 #define REG32(a) (*(volatile uint32_t *)(a))
 #define ADC      ((volatile uint32_t *)0x400D0000u)
-#define PASS_MS  40u
+/* Times are what delay_ms() is asked for. Nothing here knows the clock: at the crystal's 24 MHz it waits about
+ * three times as long, at a PLL's 96 MHz about as long as asked. */
+#define PASS_MS  12u
+#define HOLD_MS  1500u
+#define IDLE_MS  300000u
 #define SCALE    2
 #define CELL     (8 * SCALE)
 #define COLS     (DISPLAY_W / CELL)
@@ -138,23 +144,39 @@ static int pin(unsigned port, unsigned n)
 static const char *key_name(int k)
 {
     switch (k) {
-    case KEY_DOWN:   return "VOLUME -";
-    case KEY_UP:     return "VOLUME +";
-    case KEY_SELECT: return "PLAY    ";
-    case KEY_MENU:   return "MENU    ";
-    case KEY_BACK:   return "RETURN  ";
-    default:        return "none    ";
+    case KEY_POWER:  return "POWER ";
+    case KEY_DOWN:   return "VOL - ";
+    case KEY_UP:     return "VOL + ";
+    case KEY_SELECT: return "PLAY  ";
+    case KEY_MENU:   return "MENU  ";
+    case KEY_BACK:   return "RETURN";
+    default:         return "-     ";
     }
 }
 
-/* ---- the pages ---- */
+/* ---- the pages: rows of 18 pixels ---- */
+#define ROW(r) (3 + 18 * (r))
+#define PRESSES 6u
+static struct { uint8_t key; uint16_t raw; } s_press[PRESSES];   /* the last ones, the oldest first */
+static unsigned s_presses;                       /* ever */
+
+static void pressed(int key, unsigned raw)
+{
+    if (s_presses >= PRESSES)
+        for (unsigned i = 1; i < PRESSES; i++)
+            s_press[i - 1u] = s_press[i];
+    s_press[s_presses < PRESSES ? s_presses : PRESSES - 1u].key = (uint8_t)key;
+    s_press[s_presses < PRESSES ? s_presses : PRESSES - 1u].raw = (uint16_t)raw;
+    s_presses++;
+}
+
 static const struct { uint8_t port, n; const char *what; } k_pin[] = {
     { 0, 11, "CARD   0.11" }, { 0, 13, "SOCKET 0.13" }, { 2, 8, "SOCKET 2.8 " }, { 2, 3, "CHARGE 2.3 " },
     { 2, 5, "POWER  2.5 " }, { 2, 9, "?      2.9 " }, { 0, 12, "?      0.12" }, { 1, 11, "?      1.11" },
 };
 #define PINS (sizeof k_pin / sizeof k_pin[0])
 static uint8_t s_seen[PINS];                     /* bit 0: read as 0 once, bit 1: as 1 */
-static uint32_t s_shown[4 + PINS];               /* what is on the screen: only a change is drawn */
+static uint32_t s_shown[5 + PINS];               /* what is on the screen: only a change is drawn */
 
 static int changed(unsigned i, uint32_t v)
 {
@@ -166,37 +188,49 @@ static int changed(unsigned i, uint32_t v)
 
 static void page_pins(int fresh, int key, unsigned raw)
 {
-    unsigned power = (unsigned)keys_power(), bat = adc(0) * 5000u >> 10, remote = adc(2);
+    unsigned bat = adc(0) * 5000u >> 10, remote = adc(2);
 
     if (fresh) {
         for (unsigned i = 0; i < sizeof s_shown / sizeof s_shown[0]; i++)
             s_shown[i] = 0xFFFFFFFFu;
         s_ink = 0x07FF;
-        text(0, 4, "ECHO TEST 1/3  PINS + BUTTONS");
+        text(0, ROW(0), "ECHO TEST 1/3");
         s_ink = 0xFFFF;
-        text(0, 28, "BUTTON");
-        text(16, 28, "READING");
-        text(0, 48, "BATTERY       MV   REMOTE");
+        text(0, ROW(1), "PRESS ALL 6, FROM THE LEFT:");
+        text(20, ROW(0), "BAT");
+        text(0, ROW(5), "NOW");
+        text(17, ROW(5), "REMOTE");
         for (unsigned i = 0; i < PINS; i++)
-            text(i & 1u ? 15 : 0, 76 + (int)(i / 2u) * 22, k_pin[i].what);
+            text(i & 1u ? 15 : 0, ROW(6 + (int)(i / 2u)), k_pin[i].what);
         s_ink = 0x07E0;
-        text(0, 176, "MENU: NEXT PAGE");
-        text(0, 198, "HOLD RETURN: BACK TO THE PC");
+        text(0, ROW(10), "HOLD MENU: NEXT PAGE");
+        text(0, ROW(11), "HOLD RETURN: BACK TO THE PC");
     }
     s_ink = 0xFFE0;
-    if (changed(0, power ? 100u : (uint32_t)key))
-        text(7, 28, power ? "POWER   " : key_name(key));
-    if (changed(1, raw))
-        number(24, 28, raw, 4, 10);
-    if (changed(2, bat))
-        number(8, 48, bat, 5, 10);
+    if (changed(0, s_presses))
+        for (unsigned i = 0; i < PRESSES && i < s_presses; i++) {
+            int x = i & 1u ? 15 : 0, y = ROW(2 + (int)(i / 2u));
+
+            number(x, y, i + 1u, 1, 10);
+            text(x + 2, y, key_name(s_press[i].key));
+            if (s_press[i].key == KEY_POWER)     /* (a pin of its own, no reading) */
+                text(x + 9, y, "    ");
+            else
+                number(x + 9, y, s_press[i].raw, 4, 10);
+        }
+    if (changed(1, (uint32_t)key))
+        text(4, ROW(5), key_name(key));
+    if (changed(2, raw))
+        number(11, ROW(5), raw, 4, 10);
     if (changed(3, remote))
-        number(26, 48, remote, 4, 10);
+        number(24, ROW(5), remote, 4, 10);
+    if (changed(4, bat))
+        number(24, ROW(0), bat, 5, 10);
     for (unsigned i = 0; i < PINS; i++) {
-        int v = pin(k_pin[i].port, k_pin[i].n), x = i & 1u ? 27 : 12, y = 76 + (int)(i / 2u) * 22;
+        int v = pin(k_pin[i].port, k_pin[i].n), x = i & 1u ? 27 : 12, y = ROW(6 + (int)(i / 2u));
 
         s_seen[i] |= (uint8_t)(1u << v);
-        if (changed(4u + i, (uint32_t)v | (uint32_t)s_seen[i] << 1)) {
+        if (changed(5u + i, (uint32_t)v | (uint32_t)s_seen[i] << 1)) {
             text(x, y, v ? "1" : "0");
             text(x + 1, y, s_seen[i] == 3u ? "*" : " ");     /* it has changed since the start */
         }
@@ -227,7 +261,7 @@ static void page_colours(int fresh)
         fill(16 + i * 14, 120, 14, 32, (uint16_t)(i << 11 | i << 6 | i));
     text(1, 164, "WHITE LINE ON ALL 4 EDGES?");
     s_ink = 0x07E0;
-    text(1, 190, "MENU: NEXT PAGE");
+    text(1, 190, "HOLD MENU: NEXT PAGE");
 }
 
 static void page_chip(int fresh)
@@ -240,25 +274,38 @@ static void page_chip(int fresh)
     if (!fresh)
         return;
     s_ink = 0x07FF;
-    text(0, 4, "ECHO TEST 3/3  CHIP");
-    s_ink = 0xFFFF;
+    text(0, ROW(0), "ECHO TEST 3/3  CHIP");
     for (unsigned i = 0; i < sizeof k_reg / sizeof k_reg[0]; i++) {
-        number(i & 1u ? 15 : 0, 26 + (int)(i / 2u) * 20, k_reg[i] >> 16 << 8 | (k_reg[i] & 0xFFu), 6, 16);
-        number(i & 1u ? 22 : 7, 26 + (int)(i / 2u) * 20, REG32(k_reg[i]), 8, 16);
+        int x = i & 1u ? 16 : 0, y = ROW(1 + (int)(i / 2u));
+
+        s_ink = 0x07E0;
+        number(x, y, k_reg[i] >> 16 << 8 | (k_reg[i] & 0xFFu), 6, 16);
+        s_ink = 0xFFFF;
+        number(x + 6, y, REG32(k_reg[i]), 8, 16);
     }
     s_ink = 0x07E0;
-    text(0, 198, "MENU: FIRST PAGE");
+    text(0, ROW(10), "HOLD MENU: FIRST PAGE");
+}
+
+/* The card and socket pins as our firmware reads them: inputs, the first two pulled up (emmc_rknanoc.c's
+ * sd_present(), board_jack()). */
+static void sense_pins(void)
+{
+    REG32(0x50010004u) = 0x0CC00000u;            /* GPIO0.11 and 0.13 are GPIOs */
+    REG32(0x40160004u) &= ~(1u << 11 | 1u << 13);
+    REG32(0x50010014u) = 0x00280028u;
 }
 
 uint32_t Main(void)
 {
-    int page = 0, fresh = 1, last = KEY_NONE;
+    int page = 0, fresh = 1, key = KEY_NONE, was = -1;
     unsigned held = 0, idle = 0;
 
     rescue_flag();
     watchdog_start();
     board_early_init();
     adc_init();
+    sense_pins();
     panel_io_init();
     watchdog_feed();
     panel_init_sequence();
@@ -267,9 +314,16 @@ uint32_t Main(void)
 
     for (;;) {
         unsigned raw = adc(1);
-        int key = input_map_adc((int)raw);
+        int now = keys_power() ? KEY_POWER : input_map_adc((int)raw);
 
         watchdog_feed();
+        if (now == was && now != key) {          /* twice the same: a voltage on its way is no button */
+            key = now;
+            held = 0;
+            if (key != KEY_NONE)
+                pressed(key, raw);
+        }
+        was = now;
         if (fresh)
             fill(0, 0, DISPLAY_W, DISPLAY_H, 0x0000);
         if (page == 0)
@@ -279,14 +333,13 @@ uint32_t Main(void)
         else
             page_chip(fresh);
         fresh = 0;
-        if (key == KEY_MENU && last != KEY_MENU) {
+        held++;
+        idle = key != KEY_NONE ? 0u : idle + 1u;
+        if (key == KEY_MENU && held == HOLD_MS / PASS_MS) {
             page = (page + 1) % 3;
             fresh = 1;
         }
-        held = key == KEY_BACK ? held + 1u : 0u;
-        idle = key != KEY_NONE || keys_power() ? 0u : idle + 1u;
-        last = key;
-        if (held * PASS_MS >= 3000u || idle * PASS_MS >= 600000u)
+        if ((key == KEY_BACK && held >= HOLD_MS / PASS_MS) || idle >= IDLE_MS / PASS_MS)
             rescue();
         delay_ms(PASS_MS);
     }

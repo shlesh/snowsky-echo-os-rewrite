@@ -38,6 +38,20 @@ jobs:
         run: |
           make -j"$(nproc)" cfw-ap BOARD=8g REVERSE_LISTS=1 AP_MIN_FREE=512
           grep '^core A' build/cfw/ap_size.txt | head -8 >> "$GITHUB_STEP_SUMMARY"
+      - name: The ECHO's test program, run on an ECHO in software
+        run: |
+          python3 -m pip install --user --break-system-packages unicorn==2.1.4
+          make probe BOARD=echo
+          mkdir pictures
+          python3 tools/probe_test.py build/probe pictures
+          sha256sum build/probe/ECHO_TEST.IMG >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: test-program
+          path: |
+            build/probe/ECHO_TEST.IMG
+            pictures/
+          retention-days: 7
 
   package:
     name: Packages

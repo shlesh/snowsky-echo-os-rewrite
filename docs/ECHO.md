@@ -22,12 +22,53 @@ What differs from the Echo Mini, which GILB was written for. The full notes on t
 
 1. Done: read the ECHO's internal storage layout and compare it with `firmware/drivers/emmc_layout.h`.
 2. Done: write through the rescue mode ([below](#writing-through-the-rescue-mode)), so that a bad image can be undone.
-3. Write the ECHO's panel setup (`firmware/drivers/panel_init_rknanoc.c`) and put the pins below into
-   `board_rknanoc.c`, `dac_cs43131.c` and `bt_jieli.c`.
-4. Make the first test image only draw on the screen and read the buttons. It must not write to storage. It should also show the levels of GPIO0.11, GPIO0.13, GPIO2.3 and
-   GPIO2.8, to settle the socket question below.
+3. Done: the panel's start commands and the pins below are in the drivers for `BOARD=echo`. Read from the stock firmware,
+   not yet tried on a player.
+4. [The test program](#the-test-program) on a real ECHO. It runs in software; a person still has to try it on a player.
+5. The full firmware for the chip with the bigger screen, then its file for the player.
 
-Until then `make BOARD=echo` builds the simulator and nothing else.
+Until then `make BOARD=echo` builds the simulator and the test program and nothing else.
+
+## The test program
+
+`make probe BOARD=echo` makes `build/probe/ECHO_TEST.IMG` from `firmware/probe`. It draws and it reads buttons and pins.
+No storage, sound, USB or Bluetooth driver is in it. It answers what the stock firmware's code could not:
+
+| Page | Shows |
+|---|---|
+| 1 | the last six button presses with their readings, the battery, the pins of the card slot, the sockets and the charger. A `*` marks a pin that has changed since the start |
+| 2 | red, green, blue, white, a grey ramp, and a white line that must be visible on all four edges |
+| 3 | registers of the chip as its boot ROM leaves them |
+
+Hold Menu for the next page, hold Return to go back to the rescue mode.
+
+**The way back** does not need any of that to work. Before it touches a pin, the program sets the marks that make the
+next reset end in the rescue mode, and starts the watchdog: if it hangs, it restarts there by itself. Without a button
+for some minutes it goes there too. Holding the five buttons while plugging in USB should work whatever is installed,
+because the boot ROM looks at them before any firmware runs.
+
+**Checked in software:** `tools/probe_test.py` runs the finished file in `tools/echo_emu.py`, an ECHO as far as this program
+needs one. It fails when the program drives a pin that is an input on the ECHO, gives any pin a level the stock
+firmware does not, sends the panel other commands, draws outside the picture, or does not find its way back. It runs for
+every release. It needs `pip install unicorn`.
+
+**On a player** (its owner has to say yes first). In the rescue mode, on Windows:
+
+    python tools/rescue_write.py try ECHO_TEST.IMG report.txt     into copy 1; copy 2 keeps the player's firmware
+    python tools/rescue_write.py back report2.txt                 copy 1 as it was, taken from copy 2
+
+`try` refuses when the two copies are not the same, whole firmware. Both commands change 257 sectors of copy 1 and
+write its header last: stopped half way, copy 1 has none and the player should start from copy 2. The tests stop them at
+every single write.
+
+What starting an image needs, for making the full one:
+
+- The table at `0x208`: row 0 {the code's place in the file, `0x03050000`, its size, the data's place}, row 1
+  {`0x03004000`, the data's size, where the zeros start, how many}. The entry is the data's first two words. A place in the
+  file is the address - `0x03050000` + `0x200`.
+- The boot ROM starts the copy with the newer date in its header (known from the Echo Mini). How it compares year, month
+  and day is not known, so the test program has the last day of the year, newer in every way than the stock firmware.
+- The rescue mode refuses "read memory" (command `0x17`), so a program cannot be run from memory over USB.
 
 ## Storage layout
 
@@ -66,14 +107,15 @@ depend on the firmware, so it should.
 
     python tools/rescue_write.py check ECHOV300.IMG report.txt      the test above, with the installed file
     python tools/rescue_write.py restore ECHOV300.IMG report.txt    writes both copies, asks first
+    python tools/rescue_write.py try | back                         the test program: see above
 
-The tool accepts only a stock-type ECHO image whose header, marker and checksum are right, and it cannot write
-outside the firmware area.
+The tool accepts only a stock-type ECHO image whose header, marker and checksum are right, or the test program, and it
+cannot write outside the firmware area.
 
 ## Pins
 
 From the stock 3.0.0 code; module and address of each are in the
-[OS notes](https://github.com/shlesh/snowsky-echo-fw/blob/main/docs/OS-NOTES.md#pins). What must change in our code:
+[OS notes](https://github.com/shlesh/snowsky-echo-fw/blob/main/docs/OS-NOTES.md#pins). How our code differs by board:
 
 | Job | ECHO | Echo Mini in our code |
 |---|---|---|
@@ -123,7 +165,7 @@ Windows and Linux simulators, each started and played with before anything is pu
 
 **The firmware file for the player** is part of the workflow but switched off. It turns on when the file
 `release/PLAYER_IMAGE` exists; its text goes into the release notes (how to install, what has been tried on a real
-ECHO). Add it only when the four steps at the top are done, `make cfw-img BOARD=echo` builds an `ECHOVnnn.IMG` without
+ECHO). Add it only when the steps at the top are done, `make cfw-img BOARD=echo` builds an `ECHOVnnn.IMG` without
 any file of FiiO's, and that image has run on a real ECHO.
 
 To build the same packages by hand: `sh tools/make_release.sh 0.1.0 dist DIR` (`DIR`: SDL's mingw folder, see

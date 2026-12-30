@@ -47,7 +47,7 @@ class Echo:
         self.adc = {0: 800, 1: 1023, 2: 1023, 3: 1023}
         self.cmds, self.args, self.frame = [], [], bytearray(W * H * 2)
         self.win, self.at, self.half = [0, W - 1, TOP, TOP + H - 1], None, None
-        self.outside = 0
+        self.outside = self.drawn = 0        # pixels off the picture, pixels in it
         self.uc = uc = Uc(UC_ARCH_ARM, UC_MODE_THUMB | UC_MODE_MCLASS)
         uc.mem_map(RAM, RAM_SIZE)
         uc.mem_write(RAM, b"\xA5" * RAM_SIZE)   # (leftovers, never zeros: a forgotten start value shows)
@@ -177,7 +177,9 @@ class Echo:
         for n, was in old:
             now = self.level(port, n)
             if now != was and not (port == 0 and 16 <= n <= 25):
-                self.log.append((self.us, port, n, now))
+                if now is not None and (self.fed is None or self.regs[PMU].get(0x4C) != 0x18AF):
+                    raise Harm("GPIO%d.%d is driven before the way back is set" % (port, n))
+                self.log.append((self.us, port, n, now, self.drawn))
                 if (port, n) == (2, 15) and was == 1 and now == 0:
                     self.cmds.clear()        # the panel forgets everything at its reset
         if self.regs[PMU].get(0x4C) != 0x18AF and self.level(2, 6) == 0:
@@ -200,6 +202,7 @@ class Echo:
             x, y = self.at[0], self.at[1] - TOP
             if 0 <= x < W and 0 <= y < H:
                 self.frame[(y * W + x) * 2:(y * W + x) * 2 + 2] = bytes((self.half, b))
+                self.drawn += 1
             else:
                 self.outside += 1
             self.half = None
