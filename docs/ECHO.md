@@ -18,7 +18,8 @@ What differs from the Echo Mini, which GILB was written for. The full notes on t
 
 ## Before the first image
 
-1. Read the ECHO's internal storage layout and compare it with `firmware/drivers/emmc_layout.h`.
+1. Read the ECHO's internal storage layout and compare it with `firmware/drivers/emmc_layout.h`:
+   `tools/rescue_read.py`, which can only read.
 2. Restore the stock firmware through the rescue mode once, so that a bad image can always be undone.
 3. Write the ECHO's panel setup (`firmware/drivers/panel_init_rknanoc.c`) and check every pin in
    `firmware/drivers/board_rknanoc.c`.
