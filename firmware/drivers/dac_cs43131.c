@@ -200,21 +200,22 @@ static void dac_gpio_out(int port, int pin, int level)
  * ACK nothing on I2C — the observed A00 B00 C00. */
 static void dac_power_sequence(void)
 {
-#if BOARD == BOARD_512M
+#if BOARD == BOARD_512M || BOARD == BOARD_ECHO
     /* Stock 512M, both its player and its USB DAC (07_dac_512m.md 2.1, seg11 0x0307B904..0x0307B98A):
      * GPIO2.14 = 1, GPIO2.0 = 1, GPIO1.4 = 0, GPIO2.2 = 1, then 2 + 1 + 8 ms before the first I2C.
      * GPIO1.4 is the external +-3 V VCP_FILT supply's enable (CS43131 DS1155 4.3.4: set EXT_VCPFILT,
      * wait >= 8 ms, only then apply it; Hi-Z while the chip is unpowered): it must be low before the
      * rails rise. It floats at a cold boot, and ReChord never drove it low here; every DAC session
-     * on the device reset inside DAC init (2026-10-16). 11 ms also covers tPUD (1.5 ms after POR). */
+     * on the device reset inside DAC init (2026-10-16). 11 ms also covers tPUD (1.5 ms after POR).
+     * The ECHO does the same with GPIO2.1 for GPIO2.0 (its V3.0.0, 0x0308EE40). */
     dac_gpio_out(2, 14, 1);
-    dac_gpio_out(2, 0, 1);
+    dac_gpio_out(2, PIN2_SOUND, 1);
     dac_gpio_out(1, 4, 0);
     dac_gpio_out(2, 2, 1);
     dac_delay_ms(11);
     return;
 #endif
-    dac_gpio_out(2, 0, 1);
+    dac_gpio_out(2, PIN2_SOUND, 1);
     dac_gpio_out(2, 14, 1);
     dac_gpio_out(2, 2, 1);
     dac_delay_ms(2);
@@ -460,7 +461,7 @@ static void dac_pdn_up(uint8_t mask)
  * noise on top (DFIU 60609d7f). */
 OVL_TEXT(dev) void dac_output_off(void)
 {
-    dac_gpio_out(2, 0, 1);              /* hardware mute ON                */
+    dac_gpio_out(2, PIN2_SOUND, 1);     /* hardware mute ON                */
     dac_gpio_out(2, 14, 1);
     dac_map_write(0x00010009, 0xFF);    /* DAC mute                        */
     dac_map_write(0x00020000, 0x10);    /* PDN_HP down (stock stop value)  */
@@ -887,11 +888,11 @@ phase2:
     if (bt_routed()) {
         /* Bluetooth connected: stock's play start keeps the path to the module (MINIV390
          * seg33 0x03087688: 0x0301D114 set -> GPIO2.0 = 1, GPIO2.14 = 0; drivers/bt_jieli.h) */
-        dac_gpio_out(2, 0, 1);
+        dac_gpio_out(2, PIN2_SOUND, 1);
         dac_gpio_out(2, 14, 0);
     } else {
         dac_gpio_out(2, 14, 1);
-        dac_gpio_out(2, 0, 0);
+        dac_gpio_out(2, PIN2_SOUND, 0);
     }
     dac_gpio_out(1, 4, 1);            /* amp enable again (ref)           */
     dac_map_write(0x00010009, 0x00);   /* unmute                          */

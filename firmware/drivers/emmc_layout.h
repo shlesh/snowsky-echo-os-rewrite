@@ -30,7 +30,7 @@ static int is_volume_start(uint32_t lba)
            (b[0x1C6] | b[0x1C7] | b[0x1C8] | b[0x1C9]) != 0;
 }
 
-#if BOARD == BOARD_8G
+#if BOARD != BOARD_512M
 /* The firmware area from its two slots, when no IDB is recognised: a factory 8 GB unit on stock
  * 4.0.0 (2026-11-22) has none in the form below at 0x40, though its area is the same 0x22000
  * sectors as on the unit the IDB was read from (docs/BOARD_DIFF_512M.md). Slot 1 starts at
@@ -70,7 +70,7 @@ int emmc_layout(uint32_t *user_start)
     for (uint32_t n = 0; n < 5u && !fw; n++) {
         if (emmc_read(0x40u + n * 0x400u, 2, s_buf))
             continue;
-#if BOARD == BOARD_8G
+#if BOARD != BOARD_512M
         if (!n)
             g_emmc_diag[1] = s_buf[0];     /* (the word at 0x40: shown when no layout is found) */
 #endif
@@ -80,7 +80,7 @@ int emmc_layout(uint32_t *user_start)
         if (fw > s_sectors - 0x2000u)
             fw = 0;
     }
-#if BOARD == BOARD_8G
+#if BOARD != BOARD_512M
     if (!fw)
         fw = fw_from_slots();              /* (no room for a log line: the screen shows g_emmc_diag) */
 #endif

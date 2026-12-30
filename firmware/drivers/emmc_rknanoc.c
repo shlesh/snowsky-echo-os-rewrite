@@ -48,7 +48,7 @@ enum {                       /* DW-MMC word offsets */
 static uint32_t s_sectors, s_fifo_words = 16u;
 static uint32_t s_rca = RCA_ARG;     /* the internal part's RCA (an SD NAND publishes its own) */
 static uint32_t s_shift;             /* card address = LBA << s_shift: 9 = byte addressed */
-#if BOARD == BOARD_8G
+#if BOARD != BOARD_512M
 uint32_t g_emmc_diag[3] = { 0xFFFFu, 0xEEEEEEEEu, 0xEEEEEEEEu };   /* (drivers/emmc.h) */
 static uint8_t s_narrow;             /* init redone on a 1-bit bus (a wide one failed: emmc_init) */
 static uint8_t s_slow;               /* init redone with the wide bus tried at 12 MHz */
@@ -305,7 +305,7 @@ static int set_width(int width)
         return WB(0), WD(2, r), -1;
     r = send_cmd(6, width == 8 ? 0x03B70200u : 0x03B70100u, F_RESP | F_CRC, 1);
     WB(MMC[RESP0] & 0xFFFFu);
-#if BOARD == BOARD_8G
+#if BOARD != BOARD_512M
     if (!r && (MMC[RESP0] & 0x80u))         /* SWITCH_ERROR (stock checks it too) */
         r = -20;
 #endif
@@ -473,7 +473,7 @@ int emmc_init(void)
     if (s_sectors < 0x20000u)               /* under 64 MiB: not this player's storage */
         return -12;
     s_kind = s_shift ? "eMMC, byte addressed" : "eMMC";
-#if BOARD == BOARD_8G
+#if BOARD != BOARD_512M
     /* A width switch that fails half way can leave the card on the wide bus and the host on 1 bit
      * (set_width's way back is not checked): then every read fails, and init still "worked" (a
      * factory 8 GB unit, 2026-11-23: no read at 0x40 or 0x2000). So a read of sector 0x40 now; if

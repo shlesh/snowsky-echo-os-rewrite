@@ -65,7 +65,7 @@ typedef struct {
 
 /* The image carries only the variant it sends (420 bytes of table less: core A's code space is
  * full); the host tests keep both. */
-#if PANEL_INIT_VARIANT == 0 || !defined(RECHORD_AP_BUILD)
+#if (PANEL_INIT_VARIANT == 0 || !defined(RECHORD_AP_BUILD)) && !PANEL_ECHO
 #define PANEL_INIT_HAS_A 1
 #else
 #define PANEL_INIT_HAS_A 0
@@ -129,6 +129,7 @@ static const panel_init_step_t panel_init_variant_a[] = {
  * 0..0x013F); every flush re-programs the window, so the discrepancy is
  * documented but kept verbatim (extracted fact).
  */
+#if !PANEL_ECHO
 static const panel_init_step_t panel_init_variant_b[] = {
     /* cmd   n  data (hex)                                 delay  meaning   */
     { 0x11, 0, { 0 },                                     120 }, /* sleep out */
@@ -171,6 +172,36 @@ static const panel_init_step_t panel_init_variant_b[] = {
     { 0x2C, 0, { 0 },                                        0 }, /* RAMWR (empty) */
     { PANEL_INIT_END, 0, { 0 }, 0 }
 };
+#endif
+
+#if PANEL_ECHO
+/*
+ * The SNOWSKY ECHO's panel, very likely an ST7796 family part (F0 C3, F0 96 is its unlock): the list its
+ * stock V3.0.0 sends (0x03004140, 24 commands; it asks the panel for no ID), then 36 68, which turns the
+ * picture to landscape. Read from the firmware, not yet tried on a player.
+ */
+static const panel_init_step_t panel_init_echo[] = {
+    { 0x11, 0, { 0 }, 120 },                                     /* sleep out */
+    { 0xF0, 1, { 0xC3 }, 0 }, { 0xF0, 1, { 0x96 }, 0 },          /* unlock */
+    { 0x36, 1, { 0x28 }, 0 }, { 0x3A, 1, { 0x55 }, 0 },          /* MADCTL; 16 bits a pixel */
+    { 0xB4, 1, { 0x01 }, 0 }, { 0xB6, 3, { 0x20, 0x02, 0x3B }, 0 },
+    { 0xB7, 1, { 0xC6 }, 0 }, { 0xB9, 2, { 0x02, 0xE0 }, 0 },
+    { 0xC0, 2, { 0xC0, 0x64 }, 0 }, { 0xC1, 1, { 0x1D }, 0 },    /* power */
+    { 0xC2, 1, { 0xA7 }, 0 }, { 0xC5, 1, { 0x28 }, 0 },
+    { 0xE8, 8, { 0x40, 0x8A, 0x00, 0x00, 0x29, 0x19, 0xA5, 0x33 }, 0 },
+    { 0xE0, 14, { 0xF0, 0x0B, 0x12, 0x09, 0x0A, 0x26, 0x39, 0x54,
+                  0x4E, 0x38, 0x13, 0x13, 0x2E, 0x34 }, 0 },     /* gamma + */
+    { 0xE1, 14, { 0xF0, 0x10, 0x15, 0x0D, 0x0C, 0x07, 0x38, 0x43,
+                  0x4D, 0x3A, 0x16, 0x15, 0x30, 0x35 }, 0 },     /* gamma - */
+    { 0xF0, 1, { 0x3C }, 0 }, { 0xF0, 1, { 0x69 }, 0 },          /* lock */
+    { 0x35, 1, { 0x00 }, 0 },                                    /* tearing line on */
+    { 0x29, 0, { 0 }, 0 }, { 0x21, 0, { 0 }, 0 },                /* display on, inversion on */
+    { 0x2A, 4, { 0x00, 0x31, 0x01, 0x0E }, 0 },
+    { 0x2B, 4, { 0x00, 0x00, 0x01, 0xDF }, 0 }, { 0x2C, 0, { 0 }, 0 },
+    { 0x36, 1, { 0x68 }, 0 },                                    /* landscape */
+    { PANEL_INIT_END, 0, { 0 }, 0 }
+};
+#endif
 
 static void panel_init_run_table(const panel_init_step_t *table)
 {
@@ -189,6 +220,7 @@ static void panel_init_run_table(const panel_init_step_t *table)
     }
 }
 
+#if !PANEL_ECHO
 int panel_init_run_variant(int variant)
 {
 #if PANEL_INIT_HAS_A
@@ -203,8 +235,13 @@ int panel_init_run_variant(int variant)
     }
     return -1;
 }
+#endif
 
 void panel_init_sequence(void)
 {
+#if PANEL_ECHO
+    panel_init_run_table(panel_init_echo);
+#else
     (void)panel_init_run_variant(PANEL_INIT_VARIANT);
+#endif
 }

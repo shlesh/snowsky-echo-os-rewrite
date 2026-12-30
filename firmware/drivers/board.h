@@ -1,5 +1,5 @@
 /*
- * board.h -- board variant support (Echo Mini 8 GB vs 512 MB).
+ * board.h -- board variant support (Echo Mini 8 GB vs 512 MB, and the SNOWSKY ECHO).
  *
  * The variant is chosen at build time (make BOARD=512m | 8g; echo512 builds
  * 512m by default). The two boards differ in a few pins and in the stock
@@ -14,9 +14,21 @@
 
 #define BOARD_8G   1
 #define BOARD_512M 2
+#define BOARD_ECHO 3
 
 #ifndef BOARD
 #define BOARD BOARD_512M
+#endif
+
+/* GPIO2.0 and GPIO2.1 have each other's job on the ECHO (docs/ECHO.md, Pins): the sound path's switch
+ * (1 = to the Bluetooth module or, with GPIO2.14 = 1, muted) and the USB supply path. Drivers name them by
+ * their job, never by number. */
+#if BOARD == BOARD_ECHO
+#define PIN2_SOUND  1u
+#define PIN2_SUPPLY 0u
+#else
+#define PIN2_SOUND  0u
+#define PIN2_SUPPLY 1u
 #endif
 
 /* Pin setup the stock firmware of this board does first thing at reset.
@@ -26,7 +38,7 @@ void board_early_init(void);
 /* 1 if the eMMC size matches the built variant (512 MB board: < 4 GiB). */
 int board_check(uint32_t emmc_sectors);
 
-/* "512M" / "8G" */
+/* "512M" / "8G" / "ECHO" */
 const char *board_name(void);
 
 /* 512 MB board: SAR-ADC channel 2 (second key ladder, purpose unconfirmed --
@@ -42,6 +54,7 @@ int board_adc_ch2(void);
  *            power supply" for its USB DAC);
  *   VBUS:    GPIO0.14 = 0, GPIO2.1 = 1: the player runs from VBUS, not charging (stock's
  *            "Power only, no charging", which it uses below 4000 mV of battery).
+ * The ECHO has the same three with GPIO2.0 for GPIO2.1, and NORMAL with it at 1.
  * 0, or -1 where the board cannot (the 0x66666666 board, GPIO2.9 strap low: stock
  * keeps both pins high there; the 8 GB board). */
 enum { BOARD_SUPPLY_NORMAL = 0, BOARD_SUPPLY_BATTERY = 1, BOARD_SUPPLY_VBUS = 2 };
