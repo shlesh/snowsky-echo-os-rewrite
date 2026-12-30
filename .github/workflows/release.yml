@@ -1,0 +1,137 @@
+# Every commit on main: test, build, publish as version 0.1.<number of commits>.
+# The release appears only when every test passed. docs/ECHO.md, "Releases".
+name: Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  SDL_VERSION: 2.30.11
+  SDL_SHA256: 0590db0a47b564aab92499ed03eaa75db9aee17c371080caa3b05df9d49d9ff9
+
+jobs:
+  test:
+    name: Tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy libsdl2-dev ffmpeg mtools dosfstools lame flac vorbis-tools opus-tools
+      - run: sh tools/check.sh
+
+  chip:
+    name: Build for the player's chip
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy gcc-arm-none-eabi libnewlib-arm-none-eabi
+      - name: Compile, link, measure
+        # The Echo Mini's board until the ECHO's own drivers are in: the same chip and the same memory.
+        run: |
+          make -j"$(nproc)" cfw-ap BOARD=8g REVERSE_LISTS=1 AP_MIN_FREE=512
+          grep '^core A' build/cfw/ap_size.txt | head -8 >> "$GITHUB_STEP_SUMMARY"
+
+  package:
+    name: Packages
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: version
+        run: echo "version=0.1.$(git rev-list --count HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Install tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy libsdl2-dev ffmpeg mtools dosfstools gcc-mingw-w64-x86-64 zip
+          curl -fsSL --retry 5 -o "$RUNNER_TEMP/sdl.tgz" \
+            "https://github.com/libsdl-org/SDL/releases/download/release-$SDL_VERSION/SDL2-devel-$SDL_VERSION-mingw.tar.gz"
+          echo "$SDL_SHA256  $RUNNER_TEMP/sdl.tgz" | sha256sum -c
+          tar -C "$RUNNER_TEMP" -xzf "$RUNNER_TEMP/sdl.tgz"
+      - name: Build
+        run: >-
+          sh tools/make_release.sh ${{ steps.version.outputs.version }} dist
+          "$RUNNER_TEMP/SDL2-$SDL_VERSION/x86_64-w64-mingw32"
+      - name: The firmware file for the player
+        # Off until release/PLAYER_IMAGE exists: docs/ECHO.md, "Before the first image".
+        if: hashFiles('release/PLAYER_IMAGE') != ''
+        run: |
+          sudo apt-get install -qy gcc-arm-none-eabi libnewlib-arm-none-eabi
+          make -j"$(nproc)" cfw-img BOARD=echo
+          cp build/ECHOV*.IMG dist/
+      - name: Try the Linux package
+        run: |
+          mkdir try
+          tar -C try -xzf dist/*linux*.tar.gz
+          python3 sim/tests/smoke.py try/*/echo-sim try/*/demo.img ${{ steps.version.outputs.version }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  windows:
+    name: Try the Windows package
+    needs: package
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist
+      - name: Install ffmpeg
+        run: for i in 1 2 3; do choco install ffmpeg -y --no-progress && break; sleep 20; done; ffmpeg -version | head -1
+      - name: Start it, play, press buttons, read its log
+        run: |
+          mkdir try
+          unzip -q dist/*windows*.zip -d try
+          python sim/tests/smoke.py try/*/echo-sim.exe try/*/demo.img ${{ needs.package.outputs.version }}
+
+  release:
+    name: Publish
+    needs: [test, chip, package, windows]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: v${{ needs.package.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist
+      - name: Publish
+        run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            echo "$TAG is out already"
+            exit 0
+          fi
+          (cd dist && sha256sum ./* | sed 's|\./||' > SHA256SUMS.txt)
+          sh release/notes.sh "$TAG" dist > notes.md
+          gh release create "$TAG" --target "$GITHUB_SHA" --prerelease --title "$TAG" --notes-file notes.md dist/*

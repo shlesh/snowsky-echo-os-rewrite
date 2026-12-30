@@ -34,15 +34,30 @@ Until then `make BOARD=echo` builds the simulator and nothing else.
 
 Check after a change to shared code: the Echo Mini simulator (`make sim BOARD=8g`) must still draw the same screens.
 
-## Button settings and the chip's memory
+## Releases
 
-Settings > Buttons ([KEYS.md](KEYS.md)) adds about 3.5 KB of code (compiled for the player's processor, before linking).
-GILB's notes say memory for code that stays loaded is short, so whether it fits is still to be checked when the
-first image is linked.
+`.github/workflows/release.yml` runs on every push to `main`: the tests, a build for the player's chip, and the
+Windows and Linux simulators, each started and played with before anything is published. The version is
+`0.1.<number of commits>`, also shown in Settings > System > About. If a test fails, no release appears.
+
+**The firmware file for the player** is part of the workflow but switched off. It turns on when the file
+`release/PLAYER_IMAGE` exists; its text goes into the release notes (how to install, what has been tried on a real
+ECHO). Add it only when the four steps above are done, `make cfw-img BOARD=echo` builds an `ECHOVnnn.IMG` without
+any file of FiiO's, and that image has run on a real ECHO.
+
+To build the same packages by hand: `sh tools/make_release.sh 0.1.0 dist DIR` (`DIR`: SDL's mingw folder, see
+`sim/Makefile`).
+
+## The chip's memory
+
+Code that stays loaded has 162,048 bytes. With Settings > Buttons in, 1,144 of them are free (Echo Mini build,
+arm-none-eabi-gcc 13.2.1). The release build stops below 512, so new features belong in overlays, loaded only
+while they are used ([MEMORY_MAP.md](MEMORY_MAP.md)). The ECHO's bigger screen has not been linked for the chip yet.
 
 ## Host tests
 
-`make host-tests` needs `lame`, `flac`, `ffmpeg`, `vorbis-tools` and `opus-tools`. It stops at the display tests:
-seven of their checks no longer match the drawing code (two in `test_display_list`, four in `test_font_ppm`, one in
-`test_text`), and later one in `tools/test_fs_write.py` (the text in a screenshot). All eight fail the same way in GILB
-at the imported commit. The other tests pass when run one by one.
+`sh tools/check.sh` runs them all side by side in about a minute. It needs `lame`, `flac`, `ffmpeg`, `vorbis-tools`,
+`opus-tools`, `mtools`, `dosfstools` and `libsdl2-dev`. Eight checks no longer match GILB's own drawing code and fail
+the same way in GILB at the imported commit: two in `test_display_list`, four in `test_font_ppm`, one in `test_text`
+and one in `tools/test_fs_write.py` (the text in a screenshot). `check.sh` allows these eight and no others;
+`make host-tests` stops at the first.

@@ -18,7 +18,10 @@ For fixes to the official firmware that already work today, such as the skipping
 The planned interface, in a browser: download [`design/ui-preview.html`](design/ui-preview.html) and open it. Click or
 hold its buttons. Every button and most of the look can be changed in its Settings.
 
-The real code, in the simulator (Linux, or WSL on Windows):
+**The real code, in the simulator:** take the newest version from the
+[releases](https://github.com/shlesh/snowsky-echo-os-rewrite/releases), for Windows or Linux. Every commit makes one.
+
+Or build it with your own music (Linux, or WSL on Windows):
 
 ```sh
 sudo apt install build-essential libsdl2-dev ffmpeg mtools dosfstools
@@ -27,7 +30,7 @@ sim/mkimage.sh ~/Music build/sim/internal.img
 build/sim/rechord_sim_echo build/sim/internal.img
 ```
 
-[`sim/README.md`](sim/README.md) lists the keys and options. `python3 sim/tests/test_buttons.py` checks the button settings.
+[`sim/README.md`](sim/README.md) lists the keys and options. `sh tools/check.sh` runs every test.
 
 ## Status
 
@@ -36,11 +39,10 @@ build/sim/rechord_sim_echo build/sim/internal.img
 - [x] Every button can be given another action, for a press and for a hold (Settings, Buttons; [docs/KEYS.md](docs/KEYS.md))
 - [x] Hold time and scroll speed settings
 - [x] A Cyberpunk theme, the default on the ECHO
-- [ ] The rest of the preview: its Now Playing screen, quick panel, button labels, screen animations
-- [ ] The ECHO's screen, storage, battery, headphone sockets and Bluetooth
-- [ ] Restoring a player through its USB rescue mode, proven before anyone installs this
-- [ ] First image for the player
-- [ ] Games
+- [x] A tested release for every commit, for Windows and Linux ([docs/ECHO.md](docs/ECHO.md#releases))
+- [ ] A firmware file for the player: its screen, storage, battery, sockets and Bluetooth, and a proven way back
+
+What comes next: [docs/ROADMAP.md](docs/ROADMAP.md).
 
 [`docs/ECHO.md`](docs/ECHO.md) has the hardware facts and what is still open.
 

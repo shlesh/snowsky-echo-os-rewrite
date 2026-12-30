@@ -14,7 +14,7 @@ every file either in its old or its new state, with at worst lost clusters
 (or, mid-append, a chain longer than the size).
 
 No mkfs / mtools / fsck.fat needed.   Usage: python3 tools/test_fs_write.py"""
-import os, re, shutil, struct, subprocess, sys, tempfile
+import multiprocessing, os, re, shutil, struct, subprocess, sys, tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 T = tempfile.mkdtemp(prefix='fsw_')
@@ -245,7 +245,8 @@ def check(path, strict=True):
             c = fat[c]
 
     def read(cs):
-        return b''.join(img[(part + data0 + (c - 2) * spc) * SEC:][:cl] for c in cs)
+        at = [(part + data0 + (c - 2) * spc) * SEC for c in cs]
+        return b''.join(img[a:a + cl] for a in at)
 
     files = {}
 
@@ -471,6 +472,40 @@ def scenario(spc, mbr, fsinfo_known):
           f'SHOT1.BMP {calls} write calls')
 
 
+CRASH = None
+
+
+def cut_point(cut):
+    """The power gone after write number cut: (what is wrong or None, [(file, state seen)])."""
+    spc, base, cmds, total, old, allowed, aliases = CRASH
+    img = os.path.join(T, f'crash_{spc}_{cut}.img')
+    shutil.copyfile(base, img)
+    seen = []
+    try:
+        try:
+            run(img, cmds, cut)
+            files, info = check(img, strict=False)
+        except (Bad, SystemExit) as e:
+            return f'power cut after write {cut}/{total} (spc={spc}): {e}', seen
+        for a, real in aliases.items():                      # long name gone first
+            if a in files:
+                files[real] = files.pop(a)
+        for p in set(old) | set(allowed):
+            got = files.get(p)
+            ok = allowed.get(p, [old.get(p)])
+            if got not in ok:
+                return (f'power cut after write {cut}/{total} (spc={spc}): {p} is '
+                        f'{None if got is None else len(got)} bytes, not old/new'), seen
+            if p in allowed:
+                seen.append((p, ok.index(got)))
+        extra = set(files) - set(old) - set(allowed)
+        if extra:
+            return f'power cut after write {cut}/{total}: unexpected {sorted(extra)}', seen
+        return None, seen
+    finally:
+        os.remove(img)
+
+
 def crash(spc):
     base = os.path.join(T, f'crash_base_{spc}.img')
     build(base, fixture(spc), spc=spc)
@@ -491,27 +526,14 @@ def crash(spc):
     }
     aliases = {'/SPANLO~1.DAT': '/Span long name crossing sector.dat', '/KEEPME~1.TXT': '/Keep Me Long Name.txt'}
     seen = {k: set() for k in allowed}
-    for cut in range(total + 1):
-        shutil.copyfile(base, img)
-        run(img, cmds, cut)
-        try:
-            files, info = check(img, strict=False)
-        except Bad as e:
-            fail(f'power cut after write {cut}/{total} (spc={spc}): {e}')
-        for a, real in aliases.items():                      # long name gone first
-            if a in files:
-                files[real] = files.pop(a)
-        for p in set(old) | set(allowed):
-            got = files.get(p)
-            ok = allowed.get(p, [old.get(p)])
-            if got not in ok:
-                fail(f'power cut after write {cut}/{total} (spc={spc}): {p} is '
-                      f'{None if got is None else len(got)} bytes, not old/new')
-            if p in seen:
-                seen[p].add(ok.index(got))
-        extra = set(files) - set(old) - set(allowed)
-        if extra:
-            fail(f'power cut after write {cut}/{total}: unexpected {sorted(extra)}')
+    global CRASH                                             # (what each cut point needs, for the workers)
+    CRASH = (spc, base, cmds, total, old, allowed, aliases)
+    with multiprocessing.get_context('fork').Pool(os.cpu_count(), maxtasksperchild=20) as pool:
+        for bad, got in pool.imap_unordered(cut_point, range(total + 1)):
+            if bad:
+                fail(bad)
+            for k, n in got:
+                seen[k].add(n)
     # the full run ends in the new state everywhere
     files, info = check(img)
     print(f'power cut spc={spc}: {total + 1} cut points, every file old or new, '
@@ -573,9 +595,9 @@ def main():
     scenario(1, False, True)
     scenario(1, True, False)
     scenario(4, True, True)
-    screenshot()
     crash(1)
     crash(4)
+    screenshot()                         # (last: a known failure, docs/ECHO.md)
     shutil.rmtree(T)
     print('fs_target write: OK')
 
