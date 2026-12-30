@@ -29,7 +29,6 @@
 #include "theme/theme.h"
 
 #define BAND_Y NP_BAND_Y                       /* (ui/screens.c's: the volume and seek bands' rows) */
-#define MINUS "\xE2\x88\x92"
 
 unsigned retro_year(void);               /* ui/retro_tags.c (this overlay) */
 
@@ -132,7 +131,7 @@ static void parse_line(const char *p, int list)   /* list: 0 [np], 1 [list], 2 [
     e.kind = (uint8_t)k;
     e.font = LFN_B13;
     e.color = e.color2 = DEF;
-    if (list == 3 && k == LK_BAR)
+    if (k == LK_BAR)
         e.a = e.b = DEF;
     need = k_need[k];
     p = q;
@@ -215,7 +214,7 @@ static void parse_line(const char *p, int list)   /* list: 0 [np], 1 [list], 2 [
                 e.h = (int16_t)(KEY("grow") ? (e.h & 0xFF) | atoi(v) << 8 : (e.h & ~0xFF) | (atoi(v) & 0xFF));
             else if (list == 3 && k == LK_BAR && KEY("labels"))
                 e.a = (uint8_t)atoi(v);  /* (the EQ's band labels' baseline) */
-            else if (list == 3 && k == LK_BAR && (KEY("off") || KEY("back")) && (i = pick_role(v, vn)) >= 0)
+            else if ((k == LK_BAR && (KEY("off") || KEY("back"))) && (i = pick_role(v, vn)) >= 0)
                 *(KEY("off") ? &e.a : &e.b) = (uint8_t)i;   /* (the Spectrum's unlit segments, its background) */
             else if (list == 3 && KEY("at"))
                 e.a = (uint8_t)(atoi(v) + 8);  /* (a lyric's line from the one now, a song to come: 0 the next) */
@@ -542,13 +541,10 @@ static void cover_band(const display_band_t *b)
         fs_close(f);
 }
 
-static void fmt_t(char *o, int cap, uint32_t s)
-{
-    if (s >= 3600u)
-        snprintf(o, (unsigned)cap, "%u:%02u:%02u", (unsigned)(s / 3600u), (unsigned)(s / 60u % 60u), (unsigned)(s % 60u));
-    else
-        snprintf(o, (unsigned)cap, "%u:%02u", (unsigned)(s / 60u), (unsigned)(s % 60u));
-}
+#if !PANEL_ECHO
+#define LAY_MOVES static
+#include "lay_moves.inc"
+#endif
 
 #define N_TRACK() (g_np.seq && g_np.seq != 0xFFFFFFFFu)
 
@@ -575,20 +571,13 @@ static const char *words(const lay_el_t *e, char *b, int cap)
         if (queue_count() > 0 && N_TRACK())
             snprintf(b, (unsigned)cap, "%d of %d", queue_pos() + 1, queue_count());
         return b;
-    case LF_ELAPSED:
-        fmt_t(b, cap, g_np.pos);
-        return b;
     case LF_TOTAL:
         if (g_np.dur)
-            fmt_t(b, cap, g_np.dur);
+            lay_fmt_t(b, cap, g_np.dur);
         return b;
+    case LF_ELAPSED:
     case LF_REMAIN:
-        if (g_np.dur) {                  /* (the pixel font has no U+2212: its "-") */
-            int m = e->font == 5 ? 1 : 3;
-
-            memcpy(b, e->font == 5 ? "-" : MINUS, (size_t)m);
-            fmt_t(b + m, cap - m, g_np.dur > g_np.pos ? g_np.dur - g_np.pos : 0);
-        }
+        lay_time(e, b, cap);
         return b;
     case LF_KBPS: {
         unsigned kb = (unsigned)atoi(g_np.facts);   /* ("1411 KBPS · 41.6 MB": np_load) */
@@ -687,44 +676,12 @@ static void draw_cover(const lay_el_t *e)
     }
 }
 
-int player_get_volume(void);              /* (player/player_audio.c: the volume in dB) */
-
-static void draw_bar(const lay_el_t *e)
-{
-    const theme_t *t = T;
-    int w = e->w, fill;
-
-    if (e->field == LF_VOLUME) {
-        int db = player_get_volume();
-
-        fill = (db + 60) * w / 60;
-    } else {
-        fill = g_np.dur ? (int)((uint32_t)w * (g_np.pos < g_np.dur ? g_np.pos : g_np.dur) / g_np.dur) : 0;
-    }
-    fill = fill < 0 ? 0 : fill > w ? w : fill;
-    if (e->flags & LG_STEPS) {           /* steps: cells of 6 px, 2 apart, lit up to the fill */
-        for (int x = 0; x + 6 <= w; x += 8)
-            ui_fill(e->x + x, e->y, 6, e->h, x < fill ? role(e->color, t->bar_fill) : role(e->color2, t->surface));
-        return;
-    }
-    if (e->flags & LG_ALT) {             /* outline: a frame, the fill inside it */
-        ui_frame_rect(e->x, e->y, w, e->h, role(e->color2, t->text));
-        if (fill > 2)
-            ui_fill(e->x + 2, e->y + 2, (fill < w - 2 ? fill : w - 2) - 2, e->h - 4, role(e->color, t->bar_fill));
-    } else {                             /* line: the track, its fill, the head */
-        ui_fill(e->x, e->y, w, e->h, role(e->color2, t->bar_track));
-        ui_fill(e->x, e->y, fill, e->h, role(e->color, t->bar_fill));
-        if (e->field == LF_PROGRESS)
-            ui_fill(e->x + fill - 1, e->y - 2, 2, e->h + 4, t->text);
-    }
-}
-
 static void draw_badge(const lay_el_t *e)
 {
     const theme_t *t = T;
     char b[24];
     const char *s = words(e, b, sizeof b);
-    int x = e->x < 0 ? s_badge_x : e->x, y = e->y, w, hi = e->color2 == 0xFE && g_np.hires;
+    int x = e->x < 0 ? s_badge_x : e->x, y = e->y + (e->flags & LG_FLOW ? s_grow : 0), w, hi = e->color2 == 0xFE && g_np.hires;
     uint16_t bg, fg;
 
     if (!s[0])
@@ -769,7 +726,7 @@ int lay_np(int mode)
         case LK_COVER: draw_cover(e); break;
         case LK_BOX: (e->flags & LG_DOTS ? ui_dots : ui_fill)(e->x, e->y, e->w, e->h, role(e->color, T->text)); break;
         case LK_FRAME: ui_frame_rect(e->x, e->y, e->w, e->h, role(e->color, T->text)); break;
-        case LK_BAR: if (!starting) draw_bar(e); break;
+        case LK_BAR: if (!starting) lay_bar(e); break;
         case LK_BADGE: draw_badge(e); break;
         case LK_ICON: if (e->a) ui_icon(e->a - 1, e->x, e->y, role(e->color, T->text_dim)); break;
         }
@@ -787,7 +744,7 @@ static int found(void *u, const char *name, const fs_ref_t *ref)
     int at;
 
     (void)u, (void)ref;
-    if (fs_scan_stat()->is_dir || len < 5 || name[0] == '.' || strcmp(name + len - 4, ".txt") && strcmp(name + len - 4, ".TXT"))
+    if (fs_scan_stat()->is_dir || len < 5 || name[0] == '.' || (strcmp(name + len - 4, ".txt") && strcmp(name + len - 4, ".TXT")))
         return 0;
     if (S.n >= S.max || len - 4 >= LAY_NAME)
         return 0;

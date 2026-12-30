@@ -86,7 +86,7 @@ enum { LFN_S8, LFN_B13, LFN_M13, LFN_T17, LFN_D28, LFN_PX,
 #define LCOL_PANEL 0xFEu                 /* Retro's Now Playing panel: 14 % from the background to the text */
 #define LCOL_DEF   0xFFu
 
-typedef struct {
+typedef struct lay_el {
     uint8_t kind, field, font, flags;
     int16_t x, y, w, h;                  /* text, label, value: y is the baseline; in [list] all from the row's
                                           * top-left */
@@ -111,6 +111,12 @@ extern uint8_t g_lscr_n, g_lscr_id, g_lscr_row;   /* (g_lscr_row: [info]'s line 
 extern int32_t g_lscr_key;               /* the g_lay_key it was parsed for */
 extern char g_lscr_str[LSCR_STR];        /* its own words (a screen's text: e.a their offset) */
 extern int32_t g_lay_key;                /* which one is parsed: (look << 16 | name's hash), -1: none */
+
+#if PANEL_ECHO                           /* (ui/lay_moves.inc: main memory's there, else the overlay's own) */
+void lay_bar(const lay_el_t *e);
+void lay_fmt_t(char *o, int cap, uint32_t s);
+void lay_time(const lay_el_t *e, char *b, int cap);
+#endif
 
 /* A colour of the theme in use: lay_el_t.color's place, or dflt (LCOL_DEF). */
 uint16_t lay_color(unsigned c, uint16_t dflt);

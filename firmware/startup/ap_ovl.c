@@ -486,9 +486,9 @@ void npx_splash(void);
 static const npx_api_t k_npx OVL_API(npx) = { npx_draw, npx_tick, npx_splash, rg_read, npx_queue };
 OVL_HEADER(npx, OVL_NPX, &k_npx);
 
-void viz_draw(void), viz_tick(void), nav_grid_draw(void), idle_draw(void);
+void viz_draw(const lay_el_t *live), viz_tick(const lay_el_t *live), nav_grid_draw(void), idle_draw(void);
 typedef struct {
-    void (*draw)(void); void (*tick)(void); void (*grid)(void);
+    void (*draw)(const lay_el_t *live); void (*tick)(const lay_el_t *live); void (*grid)(void);
     int (*theme_scan)(int retro, char *names, int cap);    /* theme/theme_store.c */
     int (*theme_load)(int retro, int i, const char *name, theme_t *out);
     int (*gilb_move)(int vol);                                    /* services/gilb_move.c */
@@ -655,7 +655,7 @@ int ap_npx_draw(void)
         lay_screen_els(s_npv == NPV_LYRICS ? LS_LYRICS : s_npv == NPV_NEXT ? LS_NEXT : LS_SPECTRUM, &n);
     }
     if (s_npv == NPV_SPECTRUM) {
-        GATE_V(ovl_get, OVL_VIZ, viz_api_t, draw());
+        GATE_V(ovl_get, OVL_VIZ, viz_api_t, draw(NULL));
         return ovl_current() == OVL_VIZ;
     }
     if (!(a = ovl_get(OVL_NPX)))
@@ -713,5 +713,27 @@ void ap_npx_tick(void)
     if (s_npv == NPV_LYRICS)
         GATE_V(ovl_if, OVL_NPX, npx_api_t, tick());
     else if (s_npv == NPV_SPECTRUM)
-        GATE_V(ovl_if, OVL_VIZ, viz_api_t, tick());
+        GATE_V(ovl_if, OVL_VIZ, viz_api_t, tick(NULL));
+#if PANEL_ECHO
+    else if (np_live())
+        GATE_V(ovl_if, OVL_VIZ, viz_api_t, tick(np_live()));
+#endif
 }
+
+#if PANEL_ECHO
+/* The cover view's live spectrum (ui/screens.c np_light): as the Spectrum view, but its box is in [np]. */
+int ap_npx_live(void)
+{
+    if (s_npv || !npx_ok())
+        return 0;
+    GATE_V(ovl_get, OVL_VIZ, viz_api_t, draw(np_live()));
+    return ovl_current() == OVL_VIZ;
+}
+
+int ap_npx_live_in(void)                 /* in the window, or it cannot be had: no use asking for a redraw */
+{
+    const char *why = ovl_why(OVL_VIZ);
+
+    return s_npv || !npx_ok() || ovl_current() == OVL_VIZ || (why && why[0] != 'b');
+}
+#endif

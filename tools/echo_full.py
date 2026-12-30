@@ -148,6 +148,7 @@ class Medium:
 
     def __init__(self, sectors, path=None, start=0, floor=0):
         self.sectors, self.start, self.floor, self.new = sectors, start, floor, {}
+        self.low = 0                          # sectors read below the floor: code and data of the firmware
         self.f = open(path, "rb") if path else None
 
     def put(self, lba, data):
@@ -156,6 +157,7 @@ class Medium:
             self.new[lba + i // 512] = data[i:i + 512]
 
     def read(self, lba):
+        self.low += lba < self.floor
         d = self.new.get(lba)
         if d is None:
             d = b""

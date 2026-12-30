@@ -742,6 +742,137 @@ uint16_t lay_color(unsigned c, uint16_t dflt)
     return c < sizeof(theme_t) / 2u ? ((const uint16_t *)t)[c] : dflt;
 }
 
+#define BAND_Y NP_BAND_Y
+int ap_npx_view(void);                    /* startup/ap_ovl.c: a view (Lyrics, Up Next, Spectrum) is on */
+
+#if PANEL_ECHO
+#define LAY_MOVES
+#include "ui/lay_moves.inc"
+
+/* The rectangle of what changes each second, a time or a progress bar: 1, or 0 (it does not). */
+static int lay_moves(const lay_el_t *e, int r[4])
+{
+    int bar = e->kind == LK_BAR && e->field == LF_PROGRESS;
+
+    if (!bar && !(e->kind == LK_TEXT && (e->field == LF_ELAPSED || e->field == LF_REMAIN)))
+        return 0;
+    r[0] = e->x - bar;
+    r[2] = e->x + e->w - !bar;
+    if (bar || e->font == LFN_SEG) {
+        r[1] = e->y - (bar ? 2 : SEG_H(e));
+        r[3] = e->y + (bar ? e->h + 1 : 1);
+    } else {
+        const font_t *f = lay_font(e->font, 0, "0");
+
+        r[1] = e->y - text_ink_up(f) - 1;
+        r[3] = e->y + text_ink_down(f) + 1;
+    }
+    return 1;
+}
+
+static int meet(const int a[4], const int b[4])
+{
+    return a[0] <= b[2] && b[0] <= a[2] && a[1] <= b[3] && b[1] <= a[3];
+}
+
+/* The cover view's live spectrum: a bar of kind=spectrum in [np] (docs/LAYOUTS.md), Display > Live spectrum.
+ * 25 times a second only it changes, and each second the times and the progress bar: np_light() draws those from main
+ * memory and the viz overlay, so that nothing is read from the storage while a song plays. That needs nothing else of the
+ * layout in their places (boxes and frames may be): checked once a layout, or the bar stays dark. */
+const lay_el_t *np_live(void)
+{
+    static int32_t key = -1;
+    static uint8_t at;                   /* its place + 1, 0: none */
+    int r[4], q[4];
+
+    if (key != g_lay_key) {
+        int grow = 0;
+
+        key = g_lay_key;
+        at = 0;
+        for (int i = 0; i < g_lay_n; i++)
+            if (g_lay[i].kind == LK_BAR && g_lay[i].field == LF_SPECTRUM && g_lay[i].y + g_lay[i].h <= BAND_Y)
+                at = (uint8_t)(i + 1);
+            else if (g_lay[i].kind == LK_TEXT && (g_lay[i].flags & LG_WRAP))
+                grow = g_lay[i].b;
+        for (int i = 0; at && i < g_lay_n; i++) {
+            const lay_el_t *m = &g_lay[i];
+
+            if (i == at - 1)
+                r[0] = m->x, r[1] = m->y, r[2] = m->x + m->w - 1, r[3] = m->y + m->h - 1;
+            else if (!lay_moves(m, r))
+                continue;
+            if (m->kind == LK_TEXT && ((m->flags & LG_FLOW) || m->font == LFN_SEG))
+                at = 0;                  /* (a place or digits only the overlay knows) */
+            for (int j = 0; at && j < g_lay_n; j++) {
+                const lay_el_t *e = &g_lay[j];
+                int up = 0;
+
+                if (j == at - 1 || lay_moves(e, q) || e->kind == LK_BOX || e->kind == LK_FRAME)
+                    continue;
+                if (e->kind == LK_TEXT)
+                    up = e->font == LFN_SEG ? SEG_H(e) : text_ink_up(lay_font(e->font, 0, "0")) + 1;
+                q[0] = e->x < 0 ? 0 : e->x;     /* (a badge after another: anywhere in its rows) */
+                q[1] = e->y - up;
+                q[2] = e->kind == LK_BADGE ? DISPLAY_W : e->x + (e->kind == LK_ICON ? 14 : e->w);
+                q[3] = e->y + (e->kind == LK_TEXT ? 4 : e->kind == LK_BADGE ? 11 : e->kind == LK_COVER ? e->w : 14);
+                q[3] += e->kind != LK_TEXT && e->kind != LK_BADGE ? 0 : e->flags & LG_WRAP ? 20 : e->flags & LG_FLOW ? grow : 0;
+                if (meet(r, q))
+                    at = 0;
+            }
+        }
+    }
+    return at && !g_cfg.show[SH_LIVE] && at <= g_lay_n ? &g_lay[at - 1] : NULL;
+}
+
+/* Now Playing's cover view when nothing changed but the live spectrum, the times and the progress bar (or the band the
+ * volume has): 1 when that was all, 0: draw the layout. */
+static int np_light(void)
+{
+    const lay_el_t *live = s_lay_on && N.seq != 0xFFFFFFFFu ? np_live() : NULL;
+    int d[4], r[4], want = 0;
+    char b[16];
+
+    if (!live || ap_npx_view())
+        return 0;
+    for (int i = 0; ui_dirty_rect(i, &d[0], &d[1], &d[2], &d[3]); i++) {
+        int ok = d[3] < BODY_Y || (N.band && d[1] >= BAND_Y);
+
+        for (int j = 0; j < g_lay_n && !ok; j++) {
+            const lay_el_t *e = &g_lay[j];
+
+            if (e == live)
+                r[0] = e->x, r[1] = e->y, r[2] = e->x + e->w - 1, r[3] = e->y + e->h - 1;
+            else if (!lay_moves(e, r))
+                continue;
+            ok = d[0] >= r[0] && d[1] >= r[1] && d[2] <= r[2] && d[3] <= r[3];
+            want |= ok && e == live;
+        }
+        if (!ok)
+            return 0;
+    }
+    for (int i = 0; i < g_lay_n; i++) {
+        const lay_el_t *e = &g_lay[i];
+
+        if (N.band && e->y >= BAND_Y)
+            continue;                    /* (the volume or the seek has these rows) */
+        if (e->kind == LK_BOX)
+            (e->flags & LG_DOTS ? ui_dots : ui_fill)(e->x, e->y, e->w, e->h, lay_color(e->color, T->text));
+        else if (e->kind == LK_FRAME)
+            ui_frame_rect(e->x, e->y, e->w, e->h, lay_color(e->color, T->text));
+        else if (e->kind == LK_BAR)
+            lay_bar(e);
+        else if (lay_moves(e, r)) {
+            lay_time(e, b, sizeof b);
+            ui_text(lay_font(e->font, 0, b), e->x, e->y, e->w, e->flags & LG_ALIGN, b, lay_color(e->color, T->text), r[1], r[3]);
+        }
+    }
+    if (want)
+        ap_npx_live();
+    return 1;
+}
+#endif
+
 /* What changes on the layout's screen: each second its times and progress bars; a pause, its covers'
  * marks (the rows a text's font may reach, generously). */
 static void lay_inval(int pause)
@@ -752,10 +883,18 @@ static void lay_inval(int pause)
         if (pause) {
             if (e->kind == LK_COVER && (e->flags & LG_PAUSE))
                 ui_invalidate(e->x + e->w - 22, e->y + e->w - 22, e->x + e->w - 5, e->y + e->w - 5);
+#if PANEL_ECHO
+        } else {
+            int r[4];
+
+            if (lay_moves(e, r))
+                ui_invalidate(r[0], r[1], r[2], r[3]);
+#else
         } else if (e->kind == LK_BAR && e->field == LF_PROGRESS) {
             ui_invalidate(e->x - 1, e->y - 2, e->x + e->w, e->y + e->h + 1);
         } else if (e->kind == LK_TEXT && (e->field == LF_ELAPSED || e->field == LF_REMAIN)) {
             ui_invalidate(e->x, e->y - 30, e->x + e->w - 1, e->y + 6);   /* (any font's ink: d28 the tallest) */
+#endif
         }
     }
 }
@@ -900,7 +1039,6 @@ static void np_load(const audio_status_t *st)
 
 /* DESIGN 2.2 N, revision 2 (no key bar): the tile 112 px at (6, 24), the text column x 126..312,
  * badges y 108..118, the facts line at baseline 130, the band y 138..169. */
-#define BAND_Y NP_BAND_Y
 #define ART_X 6
 #define ART_Y 24
 #define ART_S 112
@@ -952,24 +1090,41 @@ static uint32_t seek_target(uint32_t held)
 
 /* DESIGN 2.2 N, Seek: the target marker (3 x 12) and the fill in accent, the target time (M13), the
  * delta centred, the total on the right. */
+#if PANEL_ECHO
+static void band_panel(void)              /* the volume's and the seek's: a panel of its own under the picture */
+{
+    if (!g_cfg.look) {
+        ui_fill(0, BAND_Y, DISPLAY_W, DISPLAY_H - BAND_Y, T->surface);
+        ui_fill(0, BAND_Y, DISPLAY_W, 1, T->divider);
+    }
+}
+#endif
+
 static void seek_band(void)
 {
     const theme_t *t = T;
     char a[12], d[16];
     uint32_t to = K.to / 1000u, from = K.from / 1000u, dd = to > from ? to - from : from - to;
     int x = N.dur ? 8 + (int)((DISPLAY_W - 16u) * (to < N.dur ? to : N.dur) / N.dur) : 8;
+#if PANEL_ECHO
+    enum { DY = 2 };
 
-    ui_fill(8, BAND_Y + 4, DISPLAY_W - 16, 4, t->bar_track);
-    ui_fill(8, BAND_Y + 4, x - 8, 4, t->accent);
-    ui_fill(x - 1, BAND_Y, 3, 12, t->accent);
+    band_panel();
+#else
+    enum { DY = 0 };
+#endif
+
+    ui_fill(8, BAND_Y + 4 + DY, DISPLAY_W - 16, 4, t->bar_track);
+    ui_fill(8, BAND_Y + 4 + DY, x - 8, 4, t->accent);
+    ui_fill(x - 1, BAND_Y + DY, 3, 12, t->accent);
     fmt_time(a, sizeof a, to);
-    ui_text(&font_m13, 8, BAND_Y + 25, 62, 0, a, t->text, BAND_Y + 12, DISPLAY_H - 1);
+    ui_text(&font_m13, 8, BAND_Y + 25 + DY, 62, 0, a, t->text, BAND_Y + 12, DISPLAY_H - 1);
     memcpy(d, to >= from ? "+" : MINUS, to >= from ? 2 : 4);
     fmt_time(d + strlen(d), (int)(sizeof d - strlen(d)), dd);
-    ui_text(&font_b13, 72, BAND_Y + 25, DISPLAY_W - 164, 1, d, t->accent, BAND_Y + 12, DISPLAY_H - 1);
+    ui_text(&font_b13, 72, BAND_Y + 25 + DY, DISPLAY_W - 164, 1, d, t->accent, BAND_Y + 12, DISPLAY_H - 1);
     if (N.dur) {
         fmt_time(a, sizeof a, N.dur);
-        ui_text(&font_b13, DISPLAY_W - 88, BAND_Y + 25, 80, 2, a, t->text_dim, BAND_Y + 12, DISPLAY_H - 1);
+        ui_text(&font_b13, DISPLAY_W - 88, BAND_Y + 25 + DY, 80, 2, a, t->text_dim, BAND_Y + 12, DISPLAY_H - 1);
     }
 }
 
@@ -1035,6 +1190,13 @@ static void np_poll(void)
     }
     pos = s_seek_go >= 0 ? N.pos : (uint32_t)(player_get_position_ms() / 1000);   /* (a seek about to go: its target) */
     ap_npx_tick();                        /* the next lyrics line, when it is due */
+#if PANEL_ECHO
+    if (!paused && s_lay_on && N.seq != 0xFFFFFFFFu && !ap_npx_live_in() && np_live()) {
+        const lay_el_t *e = np_live();       /* (its overlay lost the window: that redraw brings it back) */
+
+        ui_invalidate(e->x, e->y, e->x + e->w - 1, e->y + e->h - 1);
+    }
+#endif
     if (pos != N.pos) {
         int a = head_x();
 
@@ -1133,6 +1295,9 @@ static void vol_band(int db, int bt)
     int w = (db + 60) * vw / 60;
 
     w = w < 0 ? 0 : w > vw ? vw : w;
+#if PANEL_ECHO
+    band_panel();
+#endif
     ui_icon(bt ? ICON_BT : ICON_SPEAKER, 8, BAND_Y + 9, g_cfg.look ? t->text : t->accent);
     if (g_cfg.look) {                      /* Retro: outlined, as its progress bar */
         ui_frame_rect(26, BAND_Y + 10, vw, 10, t->text);
@@ -1164,8 +1329,6 @@ static int band_dirty(void)
     return 0;
 }
 
-int ap_npx_view(void);                    /* startup/ap_ovl.c: a view (Lyrics, Up Next, Spectrum) is on */
-
 /* Now Playing: the Look's layout (ui/layout.c, docs/LAYOUTS.md) draws the cover view and, for the
  * views (the npx and viz overlays), the band's rows first: what the layout queues is the UI's own
  * drawing, so the view's overlay may take the window after it. When the layout overlay cannot be had
@@ -1182,6 +1345,10 @@ static void np_draw(void)
         ui_text(&font_b13, 0, 92, DISPLAY_W, 1, "Nothing playing", t->text_dim, BODY_Y, BAND_Y);
         return;
     }
+#if PANEL_ECHO
+    if (np_light())
+        goto band;
+#endif
     if (N.seq != 0xFFFFFFFFu && ap_npx_view()) {
         if (!N.band && band_dirty())
             s_lay_on = (uint8_t)(ap_lay_np(2) > 0);
@@ -2158,6 +2325,9 @@ static const char *const n_show[] = { "File names", "Tags" };
 static const char *const n_screen[] = { "10 s", "30 s", "1 min", "5 min", "Never" };
 static const char *const n_auto[] = { "5 min", "15 min", "30 min", "Never" };
 static const char *const n_offon[] = { "Off", "On" };
+#if PANEL_ECHO
+static const char *const n_onoff[] = { "On", "Off" };
+#endif
 static const char *const n_cpu[] = { "Auto", "Max" };
 static const char *const n_usb[] = { "Ask", "USB disk", "USB DAC", "Charge only" };
 static const char *const n_vbus[] = { "Port", BOARD == BOARD_ECHO ? "GPIO2.0" : "GPIO2.1" };
@@ -2207,6 +2377,9 @@ static const set_t g_display[] = {
     /* the time in the header; set from Echo Library (services/clock_set.c) */
     { ICON_INFO, S_CYCLE, 3, CFG_CLOCK_12, "Clock", &g_cfg.clock, n_clock },
     { ICON_CLOCK, S_CYCLE, 2, 1, "Idle screen", &g_cfg.idle, n_offon },   /* (ui/idle.c: the clock while nothing plays) */
+#if PANEL_ECHO
+    { ICON_SPECTRUM, S_CYCLE, 2, 0, "Live spectrum", &g_cfg.show[SH_LIVE], n_onoff, look_set },   /* (np_live()) */
+#endif
     { ICON_ALBUM, S_CYCLE, 2, 0, "Album grid", &g_cfg.grid, n_grid },   /* (Library > Albums: ui/nav.c) */
 };
 /* which volume key moves up in lists, which turns the volume up (ui/nav.h nav_kmap) */

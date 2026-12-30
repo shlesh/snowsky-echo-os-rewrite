@@ -1,0 +1,123 @@
+# Spine: the look GILB made for the Echo Mini, at the ECHO's size (480 x 222).
+# Copy to GILB/LAYOUTS/ on the internal storage, then Settings > Display > Layout.
+[np]
+box 0 26 26 196 color=surface
+box 26 26 1 196 color=divider
+box 0 26 26 34 color=accent
+icon 7 37 name=note color=on_accent
+icon 7 71 name=letter color=text_dim
+icon 7 105 name=queue color=text_dim
+cover 322 34 148 noart=hue pause=1
+text 40 56 270 field=title font=t17 wrap=2 up=4
+text 40 90 270 field=artist font=m13 color=accent flow=1
+text 40 108 270 field=album font=b13 color=text_dim flow=1
+badge 40 138 field=codec
+badge -1 138 field=format hires=1
+text 40 178 130 field=elapsed font=d28
+text 236 178 74 field=total font=b13 align=r color=text_dim
+bar 40 196 430 4 kind=progress style=line
+text 40 214 330 field=next font=b13 color=text_dim
+text 380 214 90 field=remaining font=b13 align=r
+[list]
+row 32
+box 0 0 26 32 color=surface
+box 26 0 1 32 color=divider
+select 0 0 26 32 color=accent
+select 27 0 449 32 color=surface
+mark 7 10 numx=4 numw=18 numy=20 numfont=s8
+value 40 21 418 font=b13 color=value on=accent gap=10
+label 40 21 418 font=b13 bold=m13 on=text
+chev 461 10 take=10 on=accent
+scroll 477
+[header]
+height 26
+box 0 0 480 25 color=background
+box 0 0 26 26 color=surface
+part battery y=19
+part percent font=s8 y=18 gap=3
+part clock font=s8 y=18 gap=8
+part volume font=b13 y=19 gap=8 color=text
+part output y=19 gap=13
+part lock y=19 gap=15 color=warn
+part play font=b13 y=19 gap=8
+title font=t17 x=34 y=19 ix=7 iy=7 on=accent count=19 toast=26
+[question]
+icon 10 34
+text 29 44 420 field=line1 font=m13 color=tone
+text 29 62 420 field=line2 font=b13 color=text_dim
+box 0 69 480 1 color=divider
+[slider]
+text 16 58 439 field=label font=b13 color=text_dim
+text 0 112 480 field=value font=d28 align=c
+bar 16 134 439 8 kind=level ticks=1
+text 16 166 56 field=min font=s8 color=text_dim
+text 295 166 160 field=max font=s8 align=r color=text_dim
+text 16 201 439 field=note font=b13 color=text_dim
+[info]
+row 24
+text 10 48 174 field=label font=b13 color=text_dim
+text 187 48 281 field=value font=b13 color=tone
+[lyrics]
+box 0 26 26 161 color=surface
+box 26 26 1 161 color=divider
+box 0 60 26 34 color=accent
+icon 7 37 name=note color=text_dim
+icon 7 71 name=letter color=on_accent
+icon 7 105 name=queue color=text_dim
+text 41 55 427 field=lyric at=-1 font=b13 color=text_off
+text 41 95 427 field=lyric at=0 font=t17 wrap=2 pitch=20 grow=20
+text 41 135 427 field=lyric at=1 font=b13 color=text_dim flow=1
+text 41 164 427 field=lyric at=2 font=b13 color=text_dim flow=1
+text 41 107 427 field=nolyrics font=b13 color=text_dim
+[next]
+box 0 26 26 161 color=surface
+box 26 26 1 161 color=divider
+box 0 94 26 34 color=accent
+icon 7 37 name=note color=text_dim
+icon 7 71 name=letter color=text_dim
+icon 7 105 name=queue color=on_accent
+text 41 55 417 text="Up next" font=t17
+text 48 92 18 field=upnum at=0 font=s8 color=accent
+text 69 92 399 field=upnext at=0 font=m13
+box 28 104 446 1 color=divider
+text 48 133 18 field=upnum at=1 font=s8 color=accent
+text 69 133 399 field=upnext at=1 font=b13
+box 28 144 446 1 color=divider
+text 48 173 18 field=upnum at=2 font=s8 color=accent
+text 69 173 399 field=upnext at=2 font=b13
+text 69 92 399 field=endqueue font=b13 color=text_dim
+[spectrum]
+bar 41 38 430 152 kind=spectrum color=accent
+[eq]
+text 16 58 439 field=band font=b13 align=c
+bar 20 74 445 110 kind=eq font=s8 labels=198
+[rename]
+text 16 58 439 text="Name" font=b13 color=text_dim
+frame 12 69 449 40 color=divider
+text 20 99 429 field=entry font=t17
+box 211 128 44 46 color=sel_bg
+text 18 161 39 field=letter at=-4 font=m13 align=c color=text_dim
+text 63 161 43 field=letter at=-3 font=m13 align=c color=text_dim
+text 112 161 44 field=letter at=-2 font=m13 align=c color=text_dim
+text 162 161 43 field=letter at=-1 font=m13 align=c color=text_dim
+text 211 161 44 field=letter at=0 font=t17 align=c color=sel_text
+text 261 161 43 field=letter at=1 font=m13 align=c color=text_dim
+text 310 161 43 field=letter at=2 font=m13 align=c color=text_dim
+text 360 161 43 field=letter at=3 font=m13 align=c color=text_dim
+text 409 161 43 field=letter at=4 font=m13 align=c color=text_dim
+text 0 201 480 field=hint font=s8 align=c color=text_dim
+[idle]
+box 0 0 26 222 color=surface
+box 26 0 1 222 color=divider
+box 0 47 26 54 color=accent
+icon 7 68 name=clock color=on_accent
+icon 7 119 name=bt color=text_dim
+icon 7 146 name=speaker color=text_dim
+bar 424 6 37 11 kind=level style=outline track=text_dim
+box 461 9 2 5 color=text_dim
+text 316 16 105 field=battery font=s8 align=r color=text_dim
+text 48 90 417 field=clock font=d28
+text 48 125 417 field=date font=m13 color=text_dim
+box 48 165 420 1 color=divider
+icon 48 192
+text 75 206 393 field=song font=b13 color=text_dim

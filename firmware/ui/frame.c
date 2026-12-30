@@ -147,7 +147,7 @@ static void inval_line(void)              /* the header's text line (a toast, th
 {
     const lay_el_t *ti = lay_title();
 
-    ui_invalidate(0, 0, DISPLAY_W - 1, HOLD_Y - 1);
+    ui_invalidate(0, 0, DISPLAY_W - 1, HOLD_Y + (ti && ti->a ? 1 : -1));   /* (toast=W: its cell has the hold line's rows) */
     if (ti && ti->a == TOAST_DLG)
         ui_invalidate(DLG_X + 46, DLG_Y + 46, DLG_X + 273, DLG_Y + 123);
 }

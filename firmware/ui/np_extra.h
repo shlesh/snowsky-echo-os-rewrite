@@ -65,6 +65,10 @@ void rg_read(const fs_ref_t *ref, int kind, int32_t g[2]);
  * ap_npx_tick: the Lyrics view's tick when the overlay is in the window (never loads it). */
 void ap_npx_next(void);
 int ap_npx_draw(void);
+struct lay_el;
+const struct lay_el *np_live(void);   /* ui/screens.c: the cover view's live spectrum ([np]'s bar), NULL */
+int ap_npx_live(void);                /* it drawn (its overlay loaded if need be): 1; 0: it cannot be had */
+int ap_npx_live_in(void);             /* 1: its overlay is in the window, so ap_npx_tick() moves it */
 int ap_idle_draw(void);               /* the idle screen (ui/idle.c): 1 when drawn */
 void ap_npx_tick(void);
 void ap_npx_splash(void);              /* (loads the overlay: at boot, before anything else needs it) */

@@ -105,10 +105,11 @@ static int height(unsigned m, int b)
     return lv <= 0 ? 0 : lv >= 40 ? BAR_H : lv * BAR_H / 40;
 }
 
-static int box(void)                   /* s_e: the layout's bars, or none (nothing drawn) */
+/* s_e: the layout's bars, or none (nothing drawn). live: the cover view's ([np]), NULL: [spectrum]'s */
+static int box(const lay_el_t *live)
 {
-    int n;
-    const lay_el_t *els = lay_screen_els(LS_SPECTRUM, &n);
+    int n = 1;
+    const lay_el_t *els = live ? live : lay_screen_els(LS_SPECTRUM, &n);
 
     s_e = NULL;
     for (int i = 0; i < n; i++)
@@ -117,11 +118,11 @@ static int box(void)                   /* s_e: the layout's bars, or none (nothi
     return s_e != NULL;
 }
 
-void viz_tick(void)
+void viz_tick(const lay_el_t *live)
 {
-    int ok;
+    int ok, was = 0;
 
-    if (!box())
+    if (!box(live))
         return;
     ok = audio_pcm_window(s_re, NFFT) > 0;
 
@@ -136,6 +137,7 @@ void viz_tick(void)
     for (int b = 0; b < NBAR; b++) {
         int h = 0;
 
+        was |= s_bar[b] | s_peak[b];
         for (unsigned k = k_edge[b]; ok && k < k_edge[b + 1]; k++) {
             int re = s_re[k], im = s_im[k], v = height((unsigned)((re < 0 ? -re : re) + (im < 0 ? -im : im)), b);
 
@@ -151,7 +153,8 @@ void viz_tick(void)
             s_peak[b] = s_peak[b] > 2 ? s_peak[b] - 2 : 0;
         }
     }
-    ui_invalidate(X0, Y0, X0 + NBAR * BAR_P - 1, Y1);
+    if (ok || was)                       /* (paused and all down: nothing to draw) */
+        ui_invalidate(X0, Y0, X0 + NBAR * BAR_P - 1, Y1);
 }
 
 static void band(const display_band_t *d)
@@ -185,7 +188,7 @@ static void band(const display_band_t *d)
             int b = (x - x0) / bar_p, in = (x - x0) % bar_p < bar_w;
 
             row[x] = !in || b >= NBAR ? bk[x & 3]
-                   : up < s_bar[b] ? lit
+                   : up < s_bar[b] ? (s_e->flags & LG_TINT) && (b & 1) ? peak : lit
                    : s_peak[b] && up >= s_peak[b] + 1 && up <= s_peak[b] + 2 ? peak
                    : bk[x & 3];
         }
@@ -197,11 +200,12 @@ static const char *viz_words(const lay_el_t *e, char *b, int cap)
     return e->field == LF_TITLE ? g_np.title : e->field == LF_ARTIST ? g_np.artist : e->field == LF_ALBUM ? g_np.album : "";
 }
 
-void viz_draw(void)
+void viz_draw(const lay_el_t *live)
 {
     lay_ctx_t x = { viz_words, 0, 0, 0, NO_ICON, 0, T->text, 137 };
 
-    lay_screen_draw(LS_SPECTRUM, &x, 0);  /* (what else the layout has: words, boxes) */
-    if (box())
+    if (!live)
+        lay_screen_draw(LS_SPECTRUM, &x, 0);   /* (what else the layout has: words, boxes) */
+    if (box(live))
         display_custom(X0, Y0, X0 + NBAR * BAR_P - 1, Y1, band, 0, 1);
 }

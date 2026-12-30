@@ -21,8 +21,9 @@ tested on the player.
 - Each Look (Settings › Display › Look) has a **Layout** setting: `Built-in`, or a file from
   `GILB/LAYOUTS/<name>.txt` on the internal storage. Modern and Retro remember theirs apart
   (`layout=` and `retro_layout=` in `GILB.TXT`).
-- `Built-in` is the Look's own layout, written in this same format (`ui/layout_text.c`): Spine for
-  Modern, Ghost for Retro (since the redesign, 2026-12-02).
+- `Built-in` is the Look's own layout, written in this same format (`ui/layout_text.c`; for the ECHO's screen
+  `ui/layout_text_echo.inc`): Spine for Modern, Ghost for Retro (since the redesign, 2026-12-02). On the ECHO Modern is a new
+  one, Stage; Spine is there as a file, [themes/layouts/Spine.txt](../themes/layouts/Spine.txt).
 - A file names only the screens it changes (`[np]`, `[list]`, `[header]`, `[question]`, `[slider]`,
   `[info]`, `[lyrics]`, `[next]`, `[spectrum]`, `[eq]`, `[rename]`, `[idle]`); the others stay the Look's
   built-in. A file with sections of its own but no `[header]` gets the header from before the redesign
@@ -55,8 +56,8 @@ Each line: the kind, then its place, then `key=value` options.
 | `cover x y size` | a square | `tint=1` (in the theme's two colours, as Retro), `noart=hue\|solid` (no picture: the album's colour block, or a block of `color=`), `pause=1` (the paused mark on its corner) |
 | `box x y w h` | | `color=` (filled), `style=dots` (every other pixel: a dotted rule) |
 | `frame x y w h` | | `color=` (1 px outline) |
-| `bar x y w h` | | `kind=progress\|volume`, `style=line\|outline\|steps` (line: a track and its fill with a head; outline: a frame with the fill inside; steps: cells of 6 px, 2 apart, unlit in `track=`, `surface` by default), `color=` (fill), `track=` |
-| `badge x y` | `x=-1`: after the badge before it | `field=codec\|format`, `style=fill\|outline`, `hires=1` (the hi-res colour when it is) |
+| `bar x y w h` | `kind=spectrum` in `[np]` (the ECHO only): the live spectrum, [below](#the-live-spectrum) | `kind=progress\|volume\|spectrum`, `style=line\|outline\|steps` (line: a track and its fill with a head; outline: a frame with the fill inside; steps: cells of 6 px, 2 apart, unlit in `track=`, `surface` by default), `color=` (fill), `track=` |
+| `badge x y` | `x=-1`: after the badge before it | `field=codec\|format`, `style=fill\|outline`, `flow=1`, `hires=1` (the hi-res colour when it is) |
 
 Text fields: `title`, `artist`, `album`, `year`, `queue` ("3 of 12"), `elapsed`, `remaining` ("-2:31"),
 `total`, `kbps` ("99 kbps vbr"), `facts` ("1411 KBPS · 41.6 MB"), `next` ("NEXT  SONG"), `codec`,
@@ -78,6 +79,17 @@ text).
 - Each second the player redraws only the layout's `elapsed`, `remaining` and `total` texts and its
   progress bars; a pause redraws its covers' pause marks; a new track, all of it.
 - Lyrics, Up Next and Spectrum (BACK) are not layouts yet (phase 3).
+
+### The live spectrum
+
+`bar x y w h kind=spectrum` in `[np]` shows the music's 24 bands next to the cover, 25 times a second (the ECHO only;
+Settings > Display > Live spectrum turns it off). `color=` bars, `track=` peaks, `tint=1` every other bar in the peaks'
+colour, `style=steps`, `off=` and `back=` as in `[spectrum]`.
+
+While a song plays its box, the times and the progress bar are drawn from code that is in memory already, so nothing but the
+song is read from the storage. That works only when no other text, badge, icon or cover reaches into those places (boxes and
+frames may), the box ends above row 190, and the times have no `flow=1` and no `seg=`. A layout that breaks this rule shows
+no bars there; `tools/theme_check.py` says why.
 
 ## List rows (phase 2): `[list]`
 

@@ -45,6 +45,9 @@ enum { CFG_RESUME_OFF = 0, CFG_RESUME_FOLDER, CFG_RESUME_TRACK };
 enum { CFG_DAC_BATTERY = 0, CFG_DAC_CHARGE = 1, CFG_DAC_POWER_ONLY = 2 };
 #define CFG_VOLUME_MUTE (-128)
 
+/* What the ECHO's screens show (config_t.show): LIVE 0 the spectrum on Now Playing, 1 not */
+enum { SH_LIVE, SH_N };
+
 typedef struct {
     uint8_t play;                /* services/queue.h Q_* */
     uint8_t brightness;          /* 1..8 */
@@ -55,6 +58,7 @@ typedef struct {
     uint8_t keys_list, keys_vol;             /* Settings > Buttons: 1 = VOL- moves up in lists / turns the
                                               * volume up (ui/nav.h nav_kmap); the build's defaults */
     uint8_t btn[BTN_N];                      /* BA_* by BTN_* */
+    uint8_t show[SH_N];                      /* Settings > Display, the ECHO's (show=, a letter each; 0: as it came) */
     uint8_t hold, scroll;                    /* hold time: short, normal, long; lists held: slow, normal, fast */
     uint8_t dac_mhz;             /* core A in USB DAC mode: 50, 100 or 200 (MHz) */
     uint8_t usb_out;             /* USB-C earphones: 1 = host mode while no cable (drivers/usb_out.h) */

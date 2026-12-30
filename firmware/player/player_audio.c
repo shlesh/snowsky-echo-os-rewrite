@@ -258,7 +258,9 @@ static uint32_t tag_read_at(void *u, uint32_t off, void *buf, uint32_t n)
  * FLAC Vorbis comments, WAV chunks, MP4 ilst (M4A, ALAC), Ogg Vorbis/Opus. */
 static void load_tags(const audio_track_t *t)
 {
-    int kind = dirlist_kind(t->name);
+    char full[FS_NAME_MAX];
+    /* (t->name is cut at 63 bytes: a longer name's extension is only in its folder) */
+    int kind = dirlist_kind(strlen(t->name) == sizeof t->name - 1 && !fs_ref_name(&t->ref, full, sizeof full) ? full : t->name);
     fs_file_t *f;
 
     memset(&s_tags, 0, sizeof s_tags);

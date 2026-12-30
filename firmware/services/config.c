@@ -65,6 +65,7 @@ void config_defaults(void)
     g_cfg.resume = CFG_RESUME_FOLDER;
     g_cfg.strip = 0;
     g_cfg.idle = 1;
+    memset(g_cfg.show, 0, sizeof g_cfg.show);
     g_cfg.keys_list = RECHORD_LISTS_REVERSED;   /* (make REVERSE_LISTS=, SWAP_VOLUME=) */
     g_cfg.keys_vol = RECHORD_VOLUME_SWAPPED;
     memcpy(g_cfg.btn, g_btn_def, sizeof g_cfg.btn);
@@ -145,6 +146,9 @@ OVL_TEXT(lay) static void set(const char *k, const char *v)
         g_cfg.strip = (uint8_t)i;
     else if (!strcmp(k, "idle") && (i = pick(v, k_off_on, 2)) >= 0)
         g_cfg.idle = (uint8_t)i;
+    else if (!strcmp(k, "show"))
+        for (i = 0; i < SH_N && v[i] >= 'a' && v[i] <= 'z'; i++)
+            g_cfg.show[i] = (uint8_t)(v[i] - 'a');
     else if (!strcmp(k, "list_up") && (i = pick(v, k_vkey, 2)) >= 0)
         g_cfg.keys_list = (uint8_t)i;
     else if (!strcmp(k, "volume_up") && (i = pick(v, k_vkey, 2)) >= 0)
@@ -412,6 +416,18 @@ static int text_of(char *t, unsigned long cap)
             return n + d;
         n += d;
     }
+    for (int i = 0, d; i < SH_N; i++)               /* (all of them once one is not as it came) */
+        if (g_cfg.show[i]) {
+            char b[SH_N + 1];
+
+            for (i = 0; i < SH_N; i++)
+                b[i] = (char)('a' + g_cfg.show[i] % 26u);
+            b[SH_N] = 0;
+            d = snprintf(t + n, cap - (unsigned long)n, "show=%s\n", b);
+            if (d < 0 || (unsigned long)(n + d) >= cap)
+                return n + d;
+            n += d;
+        }
     if (g_cfg.hifi && g_cfg.hifi < 3u) {            /* (written only when not auto) */
         int d = snprintf(t + n, cap - (unsigned long)n, "hifi=%s\n", k_hifi[g_cfg.hifi]);
 

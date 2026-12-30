@@ -15,7 +15,7 @@ from concurrent.futures import ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 KEYS = {"up": 0, "dn": 121, "play": 242, "menu": 365, "back": 488}      # as read from a real ECHO
-PART, SONGS = 64, (("01 one.flac", 44100, "s16", 5), ("02 two.flac", 96000, "s32", 3), ("03 three.wav", 48000, "s16", 2))
+PART, SONGS = 64, (("01 one.flac", 44100, "s16", 5), ("02 two.flac", 96000, "s32", 2), ("03 three.wav", 48000, "s16", 2))
 
 
 def check(ok, what):
@@ -149,7 +149,11 @@ class Test:
         check(self.lit() > 2000, "the first screen is empty")
         self.press("dn play play play play")
         self.said("ui: open player")
-        self.wait(16000, lambda: len(self.p.sound) == 3 and self.p.block is None)
+        self.wait(1500)
+        low = self.p.emmc.m.low
+        self.wait(1500)                      # (the live spectrum and the times are drawn meanwhile)
+        check(self.p.emmc.m.low == low, "%d sectors of code loaded while a song plays" % (self.p.emmc.m.low - low))
+        self.wait(13000, lambda: len(self.p.sound) == 3 and self.p.block is None)
         check([r for r, _ in self.p.sound] == [s[1] for s in SONGS], "played: %s" % [r for r, _ in self.p.sound])
         for i in range(3):
             got, want = self.same(i, self.p.sound[i])
