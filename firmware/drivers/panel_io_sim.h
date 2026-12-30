@@ -24,8 +24,13 @@
 #include <stdint.h>
 
 /* Simulated panel geometry (must equal DISPLAY_W / DISPLAY_H). */
+#if PANEL_ECHO
+#define PANEL_SIM_W 480
+#define PANEL_SIM_H 222
+#else
 #define PANEL_SIM_W 320
 #define PANEL_SIM_H 170
+#endif
 
 /* Reset all state: framebuffer to 0, windows/cursor cleared, logs empty. */
 void panel_io_sim_reset(void);

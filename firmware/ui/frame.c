@@ -12,6 +12,8 @@
 #include "services/config.h"
 #include "ui/layout.h"
 #include <stddef.h>
+#define DLG_X ((DISPLAY_W - 320) / 2)      /* the message box, centred */
+#define DLG_Y ((DISPLAY_H - 170) / 2)
 
 uint8_t g_hdr_h = 20;                     /* (frame.h: the header's height, its layout's) */
 
@@ -158,7 +160,7 @@ static void inval_line(void)              /* the header's text line (a toast, th
 
     ui_invalidate(0, 0, DISPLAY_W - 1, HOLD_Y - 1);
     if (ti && ti->a == TOAST_DLG)
-        ui_invalidate(46, 46, 273, 123);
+        ui_invalidate(DLG_X + 46, DLG_Y + 46, DLG_X + 273, DLG_Y + 123);
 }
 
 static void inval_hold(void)
@@ -249,16 +251,16 @@ static void toast_dialog(void)
     char s_head[64];
     const char *r = toast_split(s_head);
 
-    ui_fill(46, 46, 228, 78, t->background);
-    ui_frame_rect(46, 46, 228, 78, t->text);
-    ui_frame_rect(49, 49, 222, 72, t->text);
-    ui_fill(52, 52, 216, 16, t->sel_bg);
-    ui_text(&font_s8, 52, 63, 216, 1, s_toast.tone == TOAST_WARN ? "WARNING" : s_toast.tone == TOAST_DANGER ? "ERROR" :
+    ui_fill(DLG_X + 46, DLG_Y + 46, 228, 78, t->background);
+    ui_frame_rect(DLG_X + 46, DLG_Y + 46, 228, 78, t->text);
+    ui_frame_rect(DLG_X + 49, DLG_Y + 49, 222, 72, t->text);
+    ui_fill(DLG_X + 52, DLG_Y + 52, 216, 16, t->sel_bg);
+    ui_text(&font_s8, DLG_X + 52, DLG_Y + 63, 216, 1, s_toast.tone == TOAST_WARN ? "WARNING" : s_toast.tone == TOAST_DANGER ? "ERROR" :
             "DONE", t->sel_text, 52, 67);
-    ui_icon(s_toast.icon != NO_ICON ? s_toast.icon : ICON_CHECK, 64, 84, t->text);
-    ui_text(look_font(s_head, &font_b13), 84, 88, 180, 0, s_head, t->text, 70, 120);
+    ui_icon(s_toast.icon != NO_ICON ? s_toast.icon : ICON_CHECK, DLG_X + 64, DLG_Y + 84, t->text);
+    ui_text(look_font(s_head, &font_b13), DLG_X + 84, DLG_Y + 88, 180, 0, s_head, t->text, DLG_Y + 70, DLG_Y + 120);
     if (r)
-        ui_text(look_font(r, &font_b13), 84, 108, 180, 0, r, t->text_dim, 70, 120);
+        ui_text(look_font(r, &font_b13), DLG_X + 84, DLG_Y + 108, 180, 0, r, t->text_dim, DLG_Y + 70, DLG_Y + 120);
 }
 
 /* The header line taken over (a toast, the layer): 1 when drawn. */
@@ -373,7 +375,7 @@ static void hdr_pass(const hdr_t *h, fld_t *f, int draw)
 {
     const theme_t *t = T;
     const lay_el_t *els = g_lhdr_n ? g_lhdr : k_hdr, *ti = &k_hdr[7];
-    int n = g_lhdr_n ? g_lhdr_n : (int)(sizeof k_hdr / sizeof k_hdr[0]), x = 312, w, tx, rnp;
+    int n = g_lhdr_n ? g_lhdr_n : (int)(sizeof k_hdr / sizeof k_hdr[0]), x = DISPLAY_W - 8, w, tx, rnp;
     char pct[8];
 
     memset(f, 0, NFD * sizeof *f);
@@ -401,7 +403,7 @@ static void hdr_pass(const hdr_t *h, fld_t *f, int draw)
             x -= 19;
             d = &f[FD_BATT];
             d->x0 = (int16_t)x;
-            d->x1 = 312;
+            d->x1 = DISPLAY_W - 8;
             d->sig = h->batt | (uint32_t)h->charging << 8 | 1u << 16;
             if (draw)
                 battery(x, e->y - 9, h->batt, h->charging);

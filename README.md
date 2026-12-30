@@ -1,1 +1,56 @@
-# snowsky-echo-os-rewrite
+# SNOWSKY ECHO OS
+
+Open-source firmware for the **FiiO SNOWSKY ECHO** music player (the 480 x 222 one, not the Echo Mini):
+clearer controls, themes, smoother screens, and later small games.
+
+> **Not ready to install.** It runs in a simulator on a computer. There is no image for the player yet, and
+> the build refuses to make one.
+
+For fixes to the official firmware that already work today, such as the skipping FLAC songs, see
+[snowsky-echo-fw](https://github.com/shlesh/snowsky-echo-fw).
+
+![Home, library, song list, Now Playing, lyrics, up next and spectrum in the simulator](docs/images/simulator-screens.png)
+
+## Try it
+
+The planned interface, in a browser: download [`design/ui-preview.html`](design/ui-preview.html) and open it. Click or
+hold its buttons. Every button and most of the look can be changed in its Settings.
+
+The real code, in the simulator (Linux, or WSL on Windows):
+
+```sh
+sudo apt install build-essential libsdl2-dev ffmpeg mtools dosfstools
+make sim BOARD=echo
+sim/mkimage.sh ~/Music build/sim/internal.img
+build/sim/rechord_sim_echo build/sim/internal.img
+```
+
+[`sim/README.md`](sim/README.md) lists the keys and options.
+
+## Status
+
+- [x] Screens at the ECHO's size, in the simulator
+- [x] Volume - moves up in lists by default (Settings, Buttons)
+- [ ] The preview's look and button settings in the firmware
+- [ ] The ECHO's screen, storage, battery, headphone sockets and Bluetooth
+- [ ] Restoring a player through its USB rescue mode, proven before anyone installs this
+- [ ] First image for the player
+- [ ] Games
+
+[`docs/ECHO.md`](docs/ECHO.md) has the hardware facts and what is still open.
+
+## Credits
+
+This is a modified version of [**GILB**](https://github.com/AlanRSV/GILB) by AlanRSV, custom firmware for the
+Echo Mini, taken at commit `15d3fe5`. GILB is a fork of ReChord, started by Bruno Moraga
+([brnomt](https://github.com/brnomt/ReChord)), with the firmware GILB builds on written by
+[dragarok](https://github.com/dragarok/ReChord). The first custom firmware for the Echo Mini was
+[RECHO](https://recho.atzkey.workers.dev) by Atzkey. Nearly everything here is their work; the git history shows
+what was changed for the ECHO. Decoders and fonts have their own authors and licences:
+[`THIRD_PARTY.md`](THIRD_PARTY.md).
+
+Not made or supported by FiiO. No FiiO firmware is in this repository.
+
+## Licence
+
+[GPL-3.0](LICENSE), as GILB.

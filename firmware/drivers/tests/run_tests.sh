@@ -13,20 +13,20 @@ CFLAGS="-std=c99 -Wall -Werror"
 OUT="${RECHORD_TEST_OUT:-$(mktemp -d)}"
 mkdir -p "$OUT"
 
-$CC $CFLAGS -I.. -o "$OUT/test_display" \
+$CC $CFLAGS -I.. -I../.. -o "$OUT/test_display" \
     test_display.c ../display.c ../text_stub.c ../panel_init_rknanoc.c ../font.c ../font8x8.c \
     ../panel_io_sim.c
-$CC $CFLAGS -I.. -o "$OUT/test_display_list" \
-    test_display_list.c ../display.c ../panel_init_rknanoc.c ../font.c ../font8x8.c \
+$CC $CFLAGS -I.. -I../.. -o "$OUT/test_display_list" \
+    test_display_list.c ../display.c ../text_stub.c ../panel_init_rknanoc.c ../font.c ../font8x8.c \
     ../panel_io_sim.c
-$CC $CFLAGS -I.. -o "$OUT/test_panel_init" \
+$CC $CFLAGS -I.. -I../.. -o "$OUT/test_panel_init" \
     test_panel_init.c ../display.c ../text_stub.c ../panel_init_rknanoc.c ../font.c \
     ../font8x8.c ../panel_io_sim.c
-$CC $CFLAGS -I.. -o "$OUT/test_font_ppm" \
+$CC $CFLAGS -I.. -I../.. -o "$OUT/test_font_ppm" \
     test_font_ppm.c ../display.c ../text_stub.c ../panel_init_rknanoc.c ../font.c ../font8x8.c \
     ../panel_io_sim.c
 
-$CC $CFLAGS -O2 -I.. -o "$OUT/test_text" \
+$CC $CFLAGS -O2 -I.. -I../.. -o "$OUT/test_text" \
     test_text.c ../text.c ../icons.c ../fonts/icons_data.c ../fonts/fonts_blob.c ../fonts/fonts_s8.c
 
 "$OUT/test_display"

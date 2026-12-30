@@ -24,8 +24,18 @@
 
 #include <stdint.h>
 
+/* PANEL_ECHO=1 (make BOARD=echo): the SNOWSKY ECHO's screen, 480 x 222 at panel rows 49..270 (read from
+ * its stock firmware, not yet tried on a player). Otherwise the Echo Mini's. */
+#ifndef PANEL_ECHO
+#define PANEL_ECHO 0
+#endif
+
 /* Screen width in pixels (hardware contract: 320 px, x range 0..0x13F). */
+#if PANEL_ECHO
+#define DISPLAY_W 480
+#else
 #define DISPLAY_W 320
+#endif
 
 /*
  * Screen height in pixels.
@@ -37,7 +47,11 @@
  * Raising this define grows the framebuffer and everything follows
  * automatically -- but check PANEL_ROW_OFFSET first.
  */
+#if PANEL_ECHO
+#define DISPLAY_H 222
+#else
 #define DISPLAY_H 170
+#endif
 
 /*
  * Physical panel row index of logical row 0 (hardware contract,
@@ -47,7 +61,11 @@
  * 0x2B = 00 23 00 CC corroborates exactly this band. Do not change
  * without hardware evidence.
  */
+#if PANEL_ECHO
+#define PANEL_ROW_OFFSET 49
+#else
 #define PANEL_ROW_OFFSET 35
+#endif
 
 /* Framebuffer row pitch in BYTES -- fixed by the hardware contract
  * ("640 bytes/row framebuffer layout"). Changing DISPLAY_W changes this;
@@ -57,6 +75,9 @@
 /* Rows rendered at a time (one band buffer, 16 x 320 x 2 = 10 KiB; RECHO 0.10 pushes 16-row bands too).
  * Two band buffers: while one is on its way to the panel (DMA), the next band renders into the other. */
 #define DISPLAY_BAND_ROWS 16
+
+/* Now Playing's bottom band (volume, seek, progress): the last 32 rows (138 on the Echo Mini) */
+#define NP_BAND_Y (DISPLAY_H - 32)
 
 /*
  * Bring up the panel transport and the panel itself (panel power-on init),

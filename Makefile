@@ -10,7 +10,7 @@
 #   make host-tests, make test-tags
 #
 # The SDK-era pipelines (the stock UI with an SDK core B, the boot-experiment images) were archived on
-# 2026-11-25: archive/Makefile.legacy, archive/firmware/.
+# 2026-11-25 (in GILB's repository, not here).
 
 ifeq ($(OS),Windows_NT)
     PYTHON ?= py -3
@@ -32,6 +32,14 @@ BUILD_DIR := build
 
 # Header-change tracking: core A's objects' .d files.
 -include $(shell find build/cfw -name "*.d" 2>/dev/null)
+
+# BOARD=echo has only its screen so far: the simulator, not firmware. An image built from here would carry
+# the Echo Mini's storage layout and pins, so it is refused (docs/ECHO.md).
+ifeq ($(BOARD),echo)
+ifneq ($(filter-out sim clean host-tests test-tags,$(or $(MAKECMDGOALS),cfw-ap)),)
+$(error BOARD=echo builds only the simulator so far (make sim BOARD=echo). See docs/ECHO.md)
+endif
+endif
 
 include firmware/ap.mk
 

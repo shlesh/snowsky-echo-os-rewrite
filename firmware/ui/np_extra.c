@@ -30,7 +30,7 @@
 #include "ui/layout.h"
 #include "player.h"
 
-#define BAND_Y 138                     /* ui/screens.c: the band starts here */
+#define BAND_Y NP_BAND_Y                     /* ui/screens.c: the band starts here */
 #define NEXT_ROWS 6
 
 static lyrics_t s_ly;

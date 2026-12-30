@@ -14,6 +14,14 @@
 #include "theme/theme.h"
 #include "services/ovl.h"              /* OVL_TEXT: config_load is the lay overlay's */
 
+/* The build's button defaults (firmware/ap.mk, sim/Makefile); the host tests build without them. */
+#ifndef RECHORD_LISTS_REVERSED
+#define RECHORD_LISTS_REVERSED 0
+#endif
+#ifndef RECHORD_VOLUME_SWAPPED
+#define RECHORD_VOLUME_SWAPPED 0
+#endif
+
 config_t g_cfg;
 
 static const char *const k_play[] = { "normal", "shuffle", "repeat_track", "repeat_all" };

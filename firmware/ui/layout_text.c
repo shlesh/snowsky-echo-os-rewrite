@@ -9,7 +9,11 @@
  * redesign, for layout files that have sections of their own but no [header].
  */
 #include "services/ovl.h"
+#include "drivers/display.h"
 
+#if PANEL_ECHO
+#include "layout_text_echo.inc"
+#else
 OVL_RODATA(layb) const char k_lay_modern[] =
     "[np]\n"
     "box 0 26 26 144 color=surface\n"
@@ -252,3 +256,4 @@ OVL_RODATA(layb) const char k_lay_retro[] =
     "box 2 140 316 1 color=text style=dots\n"
     "icon 10 148\n"
     "text 28 160 284 field=song font=px alt=b13\n";
+#endif

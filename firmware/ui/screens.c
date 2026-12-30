@@ -899,12 +899,12 @@ static void np_load(const audio_status_t *st)
 
 /* DESIGN 2.2 N, revision 2 (no key bar): the tile 112 px at (6, 24), the text column x 126..312,
  * badges y 108..118, the facts line at baseline 130, the band y 138..169. */
-#define BAND_Y 138
+#define BAND_Y NP_BAND_Y
 #define ART_X 6
 #define ART_Y 24
 #define ART_S 112
 #define TX 126
-#define TW 186
+#define TW (DISPLAY_W - 134)
 #define BADGE_Y 108
 #define PAUSE_X (ART_X + ART_S - 22)
 #define PAUSE_Y (ART_Y + ART_S - 22)
@@ -921,7 +921,7 @@ void np_band_off(void)                    /* (the chord took back the VOL press 
 
 static int head_x(void)
 {
-    return N.dur ? 8 + (int)(304u * (N.pos < N.dur ? N.pos : N.dur) / N.dur) : 8;
+    return N.dur ? 8 + (int)((DISPLAY_W - 16u) * (N.pos < N.dur ? N.pos : N.dur) / N.dur) : 8;
 }
 
 static void np_pending(const char *name)
@@ -956,19 +956,19 @@ static void seek_band(void)
     const theme_t *t = T;
     char a[12], d[16];
     uint32_t to = K.to / 1000u, from = K.from / 1000u, dd = to > from ? to - from : from - to;
-    int x = N.dur ? 8 + (int)(304u * (to < N.dur ? to : N.dur) / N.dur) : 8;
+    int x = N.dur ? 8 + (int)((DISPLAY_W - 16u) * (to < N.dur ? to : N.dur) / N.dur) : 8;
 
-    ui_fill(8, BAND_Y + 4, 304, 4, t->bar_track);
+    ui_fill(8, BAND_Y + 4, DISPLAY_W - 16, 4, t->bar_track);
     ui_fill(8, BAND_Y + 4, x - 8, 4, t->accent);
     ui_fill(x - 1, BAND_Y, 3, 12, t->accent);
     fmt_time(a, sizeof a, to);
     ui_text(&font_m13, 8, BAND_Y + 25, 62, 0, a, t->text, BAND_Y + 12, DISPLAY_H - 1);
     memcpy(d, to >= from ? "+" : MINUS, to >= from ? 2 : 4);
     fmt_time(d + strlen(d), (int)(sizeof d - strlen(d)), dd);
-    ui_text(&font_b13, 72, BAND_Y + 25, 156, 1, d, t->accent, BAND_Y + 12, DISPLAY_H - 1);
+    ui_text(&font_b13, 72, BAND_Y + 25, DISPLAY_W - 164, 1, d, t->accent, BAND_Y + 12, DISPLAY_H - 1);
     if (N.dur) {
         fmt_time(a, sizeof a, N.dur);
-        ui_text(&font_b13, 232, BAND_Y + 25, 80, 2, a, t->text_dim, BAND_Y + 12, DISPLAY_H - 1);
+        ui_text(&font_b13, DISPLAY_W - 88, BAND_Y + 25, 80, 2, a, t->text_dim, BAND_Y + 12, DISPLAY_H - 1);
     }
 }
 
@@ -1046,7 +1046,7 @@ static void np_poll(void)
             } else {
                 ui_invalidate((a < b ? a : b) - 1, BAND_Y + 2, (a > b ? a : b) + 1, BAND_Y + 9);
                 ui_invalidate(8, BAND_Y + 11, 70, DISPLAY_H - 1);
-                ui_invalidate(232, BAND_Y + 11, 312, DISPLAY_H - 1);
+                ui_invalidate(DISPLAY_W - 88, BAND_Y + 11, DISPLAY_W - 8, DISPLAY_H - 1);
             }
         }
     }
@@ -1128,16 +1128,17 @@ static void vol_band(int db, int bt)
 {
     const theme_t *t = T;
     char v[16];
-    int w = (db + 60) * 220 / 60;
+    const int vw = DISPLAY_W - 100;
+    int w = (db + 60) * vw / 60;
 
-    w = w < 0 ? 0 : w > 220 ? 220 : w;
+    w = w < 0 ? 0 : w > vw ? vw : w;
     ui_icon(bt ? ICON_BT : ICON_SPEAKER, 8, BAND_Y + 9, g_cfg.look ? t->text : t->accent);
     if (g_cfg.look) {                      /* Retro: outlined, as its progress bar */
-        ui_frame_rect(26, BAND_Y + 10, 220, 10, t->text);
+        ui_frame_rect(26, BAND_Y + 10, vw, 10, t->text);
         if (w > 4)
             ui_fill(28, BAND_Y + 12, w - 4, 6, t->bar_fill);
     } else {
-        ui_fill(26, BAND_Y + 12, 220, 6, t->bar_track);
+        ui_fill(26, BAND_Y + 12, vw, 6, t->bar_track);
         ui_fill(26, BAND_Y + 12, w, 6, t->bar_fill);
     }
     if (bt) {
@@ -1147,7 +1148,7 @@ static void vol_band(int db, int bt)
         fmt_db(v, sizeof v - 3, db);
         memcpy(v + strlen(v), " dB", 4);
     }
-    ui_text(look_font(v, &font_m13), 250, BAND_Y + 22, 62, 2, v, t->text, BAND_Y, DISPLAY_H - 1);
+    ui_text(look_font(v, &font_m13), DISPLAY_W - 70, BAND_Y + 22, 62, 2, v, t->text, BAND_Y, DISPLAY_H - 1);
 }
 
 /* Does a pending redraw reach the band's rows? (A view's band from the layout costs an overlay swap:
@@ -1387,9 +1388,9 @@ OVL_TEXT(usbdac) static void dac_tick(void)
         dac_lines(c, d, sizeof c);
         g_uac = now;
         if (strcmp(a, c) || strcmp(b, d))
-            ui_invalidate(TX, BODY_Y, 312, BADGE_Y - 1);
+            ui_invalidate(TX, BODY_Y, DISPLAY_W - 8, BADGE_Y - 1);
         if (g_uac.bits != s_uac_shown.bits || g_uac.rate != s_uac_shown.rate || g_uac.high_speed != s_uac_shown.high_speed)
-            ui_invalidate(TX, BADGE_Y, 312, BADGE_Y + 10);
+            ui_invalidate(TX, BADGE_Y, DISPLAY_W - 8, BADGE_Y + 10);
         s_uac_shown = g_uac;
     }
 }

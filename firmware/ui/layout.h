@@ -13,6 +13,7 @@
 #define RECHORD_LAYOUT_H
 
 #include <stdint.h>
+#include "drivers/display.h"
 
 #define LAY_MAX 32                       /* Now Playing's elements */
 #define LROW_MAX 12                      /* a list row's */
@@ -24,7 +25,11 @@
 #define LAY_NAME 24
 extern uint8_t g_lay_own;              /* the layout in use is the theme's own (a bundle: ui/layout.c) */
 #define LAY_DIR "/Internal/GILB/LAYOUTS"
+#if PANEL_ECHO
+#define LROW_MIN 25                      /* (never more than NROWS_MAX rows on 222 px) */
+#else
 #define LROW_MIN 18                      /* a list row's height: 18..42 px (ui/frame.h NROWS_MAX rows) */
+#endif
 #define LROW_MAXH 42
 
 enum { LK_NONE, LK_TEXT, LK_COVER, LK_BOX, LK_FRAME, LK_BAR, LK_BADGE,

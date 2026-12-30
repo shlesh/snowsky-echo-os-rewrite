@@ -2,6 +2,7 @@
  * icons.c -- the 1-bit icon blitter (icons.h).
  */
 #include "icons.h"
+#include "display.h"
 
 _Static_assert(sizeof(icon_t) == 26, "tools/icons_bin.py writes icon_t as 26 bytes");
 
@@ -31,7 +32,7 @@ int icon_draw_band(int id, uint16_t *band, int band_y, int band_h, int x, int y,
     r0 = y > band_y ? 0 : band_y - y;
     r1 = y + ICON_H < band_y + band_h ? ICON_H : band_y + band_h - y;
     for (int r = r0; r < r1; r++) {
-        uint16_t *row = band + (y + r - band_y) * 320;
+        uint16_t *row = band + (y + r - band_y) * DISPLAY_W;
         unsigned bits = ic->rows[r];
 #if ICON_HAS_HALF
         unsigned half = ic->half[r];
@@ -40,7 +41,7 @@ int icon_draw_band(int id, uint16_t *band, int band_y, int band_h, int x, int y,
         for (int c = 0; c < ic->w; c++) {
             int px = x + c;
 
-            if (px < 0 || px >= 320)
+            if (px < 0 || px >= DISPLAY_W)
                 continue;
             if (bits & (0x8000u >> c)) {
                 row[px] = color;

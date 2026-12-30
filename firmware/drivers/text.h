@@ -44,7 +44,11 @@ struct font { uint8_t id; };          /* a handle: the data lives in the loaded 
 extern const font_t font_s8, font_b13, font_m13, font_t17, font_d28;
 extern const font_t font_px;           /* GILB's pixel font (tools/gilb_pixfont.py): ASCII and some punctuation, Look: Retro */
 
+#if PANEL_ECHO
+#define TEXT_BAND_W 480
+#else
 #define TEXT_BAND_W 320                /* a band row is 320 RGB565 pixels */
+#endif
 
 /*
  * Draw UTF-8 text (nbytes < 0: up to the NUL) with its pen starting at x and its

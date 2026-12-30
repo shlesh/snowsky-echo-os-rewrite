@@ -171,15 +171,15 @@ static int fill(int s, int i)
 static void inval_slot(int s)
 {
     if (s >= 0 && s < L.nr && nav_top() && nav_top()->kind == PK_GRID)
-        ui_invalidate((s & 1) * 160, LIST_Y + (s >> 1) * GRID_H / 2, (s & 1) * 160 + 159,
+        ui_invalidate((s & 1) * (DISPLAY_W / 2), LIST_Y + (s >> 1) * GRID_H / 2, (s & 1) * (DISPLAY_W / 2) + DISPLAY_W / 2 - 1,
                       LIST_Y + (s >> 1) * GRID_H / 2 + GRID_H / 2 - 1);
     else if (s >= 0 && s < L.nr)
-        ui_invalidate(0, L.y0 + s * RH, 315, L.y0 + s * RH + RH - 1);
+        ui_invalidate(0, L.y0 + s * RH, DISPLAY_W - 5, L.y0 + s * RH + RH - 1);
 }
 
 static void inval_list(void)
 {
-    ui_invalidate(0, L.y0, DISPLAY_W - 1, L.y0 + (nav_top() && nav_top()->kind == PK_GRID ? 2 * 73 : L.nr * RH) - 1);
+    ui_invalidate(0, L.y0, DISPLAY_W - 1, L.y0 + (nav_top() && nav_top()->kind == PK_GRID ? (PANEL_ECHO ? GRID_H : 2 * 73) : L.nr * RH) - 1);
 }
 
 static void clamp_view(ent_t *e)
@@ -310,25 +310,25 @@ const struct font *lay_font(unsigned f, unsigned alt, const char *s)
 #define TO(f) (uint8_t)(offsetof(theme_t, f) / 2u)
 static const lay_el_t k_lq[] = {
     { LK_ICON, 0, LFN_B13, 0, 10, 28, 0, 0, LCOL_DEF, LCOL_DEF, 0, 0 },
-    { LK_TEXT, LF_LINE1, LFN_M13, 0, 28, 38, 272, 0, LCOL_TONE, LCOL_DEF, 0, 0 },
-    { LK_TEXT, LF_LINE2, LFN_B13, 0, 28, 56, 272, 0, TO(text_dim), LCOL_DEF, 0, 0 },
-    { LK_BOX, 0, LFN_B13, 0, 0, 63, 320, 1, TO(divider), LCOL_DEF, 0, 0 },
+    { LK_TEXT, LF_LINE1, LFN_M13, 0, 28, 38, DISPLAY_W - 48, 0, LCOL_TONE, LCOL_DEF, 0, 0 },
+    { LK_TEXT, LF_LINE2, LFN_B13, 0, 28, 56, DISPLAY_W - 48, 0, TO(text_dim), LCOL_DEF, 0, 0 },
+    { LK_BOX, 0, LFN_B13, 0, 0, 63, DISPLAY_W, 1, TO(divider), LCOL_DEF, 0, 0 },
 };
 static const lay_el_t k_lsl[] = {
-    { LK_TEXT, LF_LABEL, LFN_B13, 0, 16, 44, 288, 0, TO(text_dim), LCOL_DEF, 0, 0 },
-    { LK_TEXT, LF_VALUE, LFN_D28, 1, 0, 84, 320, 0, LCOL_DEF, LCOL_DEF, 0, 0 },
-    { LK_BAR, LF_LEVEL, LFN_B13, LG_TICKS, 16, 100, 288, 8, LCOL_DEF, LCOL_DEF, 0, 0 },
+    { LK_TEXT, LF_LABEL, LFN_B13, 0, 16, 44, DISPLAY_W - 32, 0, TO(text_dim), LCOL_DEF, 0, 0 },
+    { LK_TEXT, LF_VALUE, LFN_D28, 1, 0, 84, DISPLAY_W, 0, LCOL_DEF, LCOL_DEF, 0, 0 },
+    { LK_BAR, LF_LEVEL, LFN_B13, LG_TICKS, 16, 100, DISPLAY_W - 32, 8, LCOL_DEF, LCOL_DEF, 0, 0 },
     { LK_TEXT, LF_MIN, LFN_S8, 0, 16, 124, 40, 0, TO(text_dim), LCOL_DEF, 0, 0 },
-    { LK_TEXT, LF_MAX, LFN_S8, 2, 200, 124, 104, 0, TO(text_dim), LCOL_DEF, 0, 0 },
-    { LK_TEXT, LF_NOTE, LFN_B13, 0, 16, 150, 288, 0, TO(text_dim), LCOL_DEF, 0, 0 },
+    { LK_TEXT, LF_MAX, LFN_S8, 2, DISPLAY_W - 120, 124, 104, 0, TO(text_dim), LCOL_DEF, 0, 0 },
+    { LK_TEXT, LF_NOTE, LFN_B13, 0, 16, 150, DISPLAY_W - 32, 0, TO(text_dim), LCOL_DEF, 0, 0 },
 };
 static const lay_el_t k_leq[] = {      /* (the EQ editor: in the usbout overlay, which USB-C earphones hold) */
-    { LK_TEXT, LF_BAND, LFN_B13, 1, 16, 44, 288, 0, LCOL_DEF, LCOL_DEF, 0, 0 },
-    { LK_BAR, LF_EQ, LFN_S8, 0, 20, 56, 290, 81, LCOL_DEF, LCOL_DEF, 152, LCOL_DEF },
+    { LK_TEXT, LF_BAND, LFN_B13, 1, 16, 44, DISPLAY_W - 32, 0, LCOL_DEF, LCOL_DEF, 0, 0 },
+    { LK_BAR, LF_EQ, LFN_S8, 0, 20, 56, DISPLAY_W - 30, 81, LCOL_DEF, LCOL_DEF, 152, LCOL_DEF },
 };
 static const lay_el_t k_linfo[] = {
     { LK_TEXT, LF_LABEL, LFN_B13, 0, 10, 36, 118, 0, TO(text_dim), LCOL_DEF, 0, 0 },
-    { LK_TEXT, LF_VALUE, LFN_B13, 0, 130, 36, 182, 0, LCOL_TONE, LCOL_DEF, 0, 0 },
+    { LK_TEXT, LF_VALUE, LFN_B13, 0, 130, 36, DISPLAY_W - 138, 0, LCOL_TONE, LCOL_DEF, 0, 0 },
 };
 
 const lay_el_t *lay_screen_els(int id, int *n)
@@ -616,7 +616,8 @@ static void list_draw(void)
  * nav_grid_draw() in the viz overlay (firmware_ap.ld, by section) through ap_grid_draw(). Each album's
  * cover56.rgb (56 x 56 RGB565) is streamed from its file band by band while the screen is flushed:
  * no picture in RAM. g_grid_cover (ui/lib_ui.c, as it gives the rows): the visible albums' covers. */
-#define GRID_CW 160
+#define GRID_CW (DISPLAY_W / 2)
+#define GRID_TW (GRID_CW - 76)            /* the words beside a cover */
 #define GRID_CH (GRID_H / 2)                /* (73 with the 20 px header) */
 #define GRID_Y0 LIST_Y
 
@@ -670,7 +671,7 @@ OVL_TEXT(viz) void nav_grid_draw(void)
         int cy0 = y, cy1 = y + GRID_CH - 1, ty;
         text_line_t ln[2];
         const font_t *fn = r && text_has_all(&font_px, c->t) ? &font_px : &font_b13, *fv = r ? &font_px : &font_b13;
-        int nl = text_wrap(fn, c->t, -1, 84, 2, ln);
+        int nl = text_wrap(fn, c->t, -1, GRID_TW, 2, ln);
         char b[100];
         const fs_ref_t *cv = &g_grid_cover[(e->top + s) & 3];
 
@@ -696,9 +697,9 @@ OVL_TEXT(viz) void nav_grid_draw(void)
 
             memcpy(b, c->t + ln[i].off, (size_t)len);
             b[len] = 0;
-            ui_text(fn, x + 70, ty, 84, 0, b, sel ? t->sel_text : t->text, cy0, cy1);
+            ui_text(fn, x + 70, ty, GRID_TW, 0, b, sel ? t->sel_text : t->text, cy0, cy1);
         }
-        ui_text(fv, x + 70, ty + (g_cfg.grid ? 2 : 0), 84, 0, c->v, sel ? t->sel_text : g_cfg.grid ?
+        ui_text(fv, x + 70, ty + (g_cfg.grid ? 2 : 0), GRID_TW, 0, c->v, sel ? t->sel_text : g_cfg.grid ?
                 t->text_dim : t->text, cy0, cy1);
     }
     if (L.n > 4) {                             /* the scrollbar, by rows of two */
@@ -707,11 +708,11 @@ OVL_TEXT(viz) void nav_grid_draw(void)
         th = th < 8 ? 8 : th;
         y = GRID_Y0 + 2 + (h - 4 - th) * (e->top / 2) / (rows - 2 > 0 ? rows - 2 : 1);
         if (r) {                               /* (Retro's: outlined, as its lists') */
-            ui_frame_rect(313, GRID_Y0 + 1, 6, h - 2, t->text);
-            ui_fill(315, y, 2, th, t->text);
+            ui_frame_rect(DISPLAY_W - 7, GRID_Y0 + 1, 6, h - 2, t->text);
+            ui_fill(DISPLAY_W - 5, y, 2, th, t->text);
         } else {
-            ui_fill(317, GRID_Y0 + 2, 1, h - 4, t->divider);
-            ui_fill(316, y, 3, th, t->scroll);
+            ui_fill(DISPLAY_W - 3, GRID_Y0 + 2, 1, h - 4, t->divider);
+            ui_fill(DISPLAY_W - 4, y, 3, th, t->scroll);
         }
     }
 }

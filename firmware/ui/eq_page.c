@@ -59,7 +59,7 @@ static void bands(const lay_el_t *e)
             ui_fill(c - 1, e->y, 3, e->h, on ? t->text_dim : off);
             ui_fill(c - 5, g > 0 ? zl - h : zl, 11, h ? h : 1, on ? t->text : lit);
         }
-        if (e->a >= 170)
+        if (e->a >= DISPLAY_H)
             continue;
         if (st && on)
             ui_fill(c - 13, e->a - 11, 27, 14, t->sel_bg);

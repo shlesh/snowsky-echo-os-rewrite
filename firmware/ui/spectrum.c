@@ -30,7 +30,7 @@ static const lay_el_t *s_e;
  * that touched the band's rows made np_draw load the lay overlay to draw it, then viz again, every tick
  * (Nya's 512 MB log, 2026-12-02: Spine's 26 px header moved the built-in box to rows 34..139; 41-111 ms
  * frames, the loads 3-38 ms each while the music read the card). */
-#define BAND_Y 138
+#define BAND_Y NP_BAND_Y
 #define X0    s_e->x
 #define Y0    s_e->y
 #define Y1    (s_e->y + s_e->h - 1 >= BAND_Y && s_e->y < BAND_Y - 16 ? BAND_Y - 1 : s_e->y + s_e->h - 1)

@@ -28,7 +28,7 @@
 #include "services/queue.h"
 #include "theme/theme.h"
 
-#define BAND_Y 138                       /* (ui/screens.c's: the volume and seek bands' rows) */
+#define BAND_Y NP_BAND_Y                       /* (ui/screens.c's: the volume and seek bands' rows) */
 #define MINUS "\xE2\x88\x92"
 
 unsigned retro_year(void);               /* ui/retro_tags.c (this overlay) */
