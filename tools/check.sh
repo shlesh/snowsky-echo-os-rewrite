@@ -66,6 +66,7 @@ job text 1 drivers test_text firmware/drivers/tests/golden firmware/drivers/font
 job storage_layout 0 layout
 job rescue_read 0 python3 -B tools/rescue_read.py --test
 job rescue_write 0 python3 -B tools/rescue_write.py --test
+job rescue_memory 0 python3 -B tools/rescue_memory.py --test
 job theme 0 theme
 job small 0 small
 job powercut 0 powercut
