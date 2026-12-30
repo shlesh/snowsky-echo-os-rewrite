@@ -9,8 +9,8 @@
  *
  * A file theme starts from Classic and overrides what the file names: a file of one line is a
  * whole theme, and a typo costs that line only. Its name is the file's (without .txt); a name longer
- * than THEME_NAME_MAX - 1 (23 bytes), a file named as a built-in, a second file of the same name, or more
- * than THEME_MAX themes in all are left out. Files are listed by name.
+ * than THEME_NAME_MAX - 1 (23 bytes), a file named as a built-in, a second file of the same name, or one
+ * whose name does not fit the list any more (THEME_NAMES bytes in all) is left out. Files are listed by name.
  */
 #include <stdio.h>
 #include <string.h>
@@ -20,8 +20,8 @@
 #include "services/fs.h"
 
 static struct {
-    char (*names)[THEME_NAME_MAX];
-    int n, max, builtins;
+    char *names, *files, *end, *cap;     /* one after another, a NUL each; files: after the built-ins */
+    int n;
 } S;
 
 static int lower(int c) { return c >= 'A' && c <= 'Z' ? c + 32 : c; }
@@ -33,11 +33,24 @@ static int name_cmp(const char *a, const char *b)   /* ASCII case-insensitive */
     return lower((unsigned char)*a) - lower((unsigned char)*b);
 }
 
+/* Built-in i's name, NULL after the last */
+static const char *theme_store_name(int retro, int i)
+{
+    const theme_seed_t *s;
+
+    if (retro)
+        return i < theme_retro_count() ? theme_retro_get(i)->name : NULL;
+    if (i < theme_builtin_count())
+        return theme_builtin_name(i);
+    s = theme_seed_get(i - theme_builtin_count());
+    return s ? s->name : NULL;
+}
+
 static int found(const char *name, int is_dir)
 {
     size_t len = strlen(name), k;
     char stem[THEME_NAME_MAX];
-    int at;
+    char *at;
 
     if (is_dir || len < 5 || name[len - 4] != '.' || lower(name[len - 3]) != 't' || lower(name[len - 2]) != 'x' ||
         lower(name[len - 1]) != 't' || name[0] == '.')
@@ -49,26 +62,29 @@ static int found(const char *name, int is_dir)
     k = len - 4;
     memcpy(stem, name, k);
     stem[k] = 0;
-    for (at = 0; at < S.n; at++)
-        if (!name_cmp(S.names[at], stem))
+    for (at = S.names; at < S.end; at += strlen(at) + 1)
+        if (!name_cmp(at, stem))
             return 0;                    /* (a built-in's name, or there already) */
-    if (S.n >= S.max)
-        return 1;
-    for (at = S.n; at > S.builtins && name_cmp(S.names[at - 1], stem) > 0; at--)
-        memcpy(S.names[at], S.names[at - 1], THEME_NAME_MAX);   /* (by name) */
-    memcpy(S.names[at], stem, THEME_NAME_MAX);
+    if ((size_t)(S.cap - S.end) < k + 1 || S.n > 250)
+        return 0;
+    for (at = S.files; at < S.end && name_cmp(at, stem) < 0; at += strlen(at) + 1)
+        ;                                /* (by name) */
+    memmove(at + k + 1, at, (size_t)(S.end - at));
+    memcpy(at, stem, k + 1);
+    S.end += k + 1;
     S.n++;
     return 0;
 }
 
-int theme_store_scan(int retro, char (*names)[THEME_NAME_MAX], int max)
+int theme_store_scan(int retro, char *names, int cap)
 {
-    S.names = names;
-    S.max = max;
-    S.n = 0;
-    for (int i = 0; i < (retro ? theme_retro_count() : theme_builtin_count()) && S.n < max; i++)
-        snprintf(names[S.n++], THEME_NAME_MAX, "%s", retro ? theme_retro_get(i)->name : theme_builtin_get(i)->name);
-    S.builtins = S.n;
+    const char *b;
+
+    S.names = S.end = names;
+    S.cap = names + cap;
+    for (S.n = 0; (b = theme_store_name(retro, S.n)) != NULL; S.n++)
+        S.end += snprintf(S.end, (size_t)(S.cap - S.end), "%s", b) + 1;   /* (they fit: tests/test_theme.c) */
+    S.files = S.end;
     (void)fs_list_dir_each(retro ? THEME_RETRO_DIR : THEME_DIR, found);   /* (no folder: the built-ins alone) */
     return S.n;
 }
@@ -87,7 +103,14 @@ int theme_store_load(int retro, int i, const char *name, theme_t *out)
         return 0;
     }
     if (!retro && i < theme_builtin_count()) {
-        *out = *theme_builtin_get(i);
+        theme_builtin_load(i, out);
+        return 0;
+    }
+    if (!retro && i < theme_builtin_count() + theme_seed_count()) {
+        const theme_seed_t *b = theme_seed_get(i - theme_builtin_count());
+
+        theme_seed_derive(b, out);
+        snprintf(out->name, sizeof out->name, "%s", b->name);
         return 0;
     }
     snprintf(path, sizeof path, "%s/%s.txt", retro ? THEME_RETRO_DIR : THEME_DIR, name);
@@ -108,7 +131,7 @@ int theme_store_load(int retro, int i, const char *name, theme_t *out)
         (void)theme_file_parse(text, out);
         theme_retro_derive(out->background, out->text, out->sel_bg == 0x0001u ? out->text : out->sel_bg, out);
     } else {
-        *out = *theme_builtin_get(0);
+        theme_builtin_load(0, out);
     }
     (void)theme_file_parse(text, out);
     snprintf(out->name, sizeof out->name, "%s", name);

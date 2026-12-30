@@ -13,7 +13,7 @@ animation or Bluetooth. Code that is not needed all the time is loaded only whil
       buttons. After that every release has the file to download and install
 - [ ] **New look**: Now Playing, quick panel, button hints, animations (sketch: [ui-preview.html](../design/ui-preview.html))
 - [ ] **More to customize**: colours, fonts, layouts, animations, what Home and Now Playing show
-- [ ] **Many built-in themes**
+- [x] **Many built-in themes**: 26, six colours each for the new ones, checked for readable text
 - [ ] **Themes and UIs as files to install**: one file each, checked before use, chosen and removed on the player.
       From the SD card or USB, and over Bluetooth if the ECHO's Bluetooth chip can receive files (not known yet)
 - [ ] **More Bluetooth features**, once it is known what the chip can do

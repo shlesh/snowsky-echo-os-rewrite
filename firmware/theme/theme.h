@@ -19,13 +19,13 @@
  * so a theme_t copy is fully self-contained — no lifetime traps). */
 #define THEME_NAME_MAX 24
 
-/* The picker's themes: the built-ins, then up to THEME_MAX in all from the
- * folder of theme files (GILB/THEMES/<name>.txt, theme_store.c). Look: Retro has
+/* The picker's themes: the built-ins, then those from the folder of
+ * theme files (GILB/THEMES/<name>.txt, theme_store.c), as many as their names fit THEME_NAMES bytes. Look: Retro has
  * its own list: its built-ins (LCD, Amber, Green LCD, Mono), then THEME_RETRO_DIR's
- * files, up to THEME_RETRO_MAX; a Retro file names three colours (glass, ink,
+ * files, up to THEME_RETRO_NAMES; a Retro file names three colours (glass, ink,
  * highlight) and the store works out the rest (any other key still overrides). */
-#define THEME_MAX 16
-#define THEME_RETRO_MAX 10
+#define THEME_NAMES 384
+#define THEME_RETRO_NAMES 240
 #define THEME_DIR "/Internal/GILB/THEMES"
 #define THEME_RETRO_DIR THEME_DIR "/RETRO"
 

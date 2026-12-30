@@ -36,8 +36,9 @@ layout() {
     done
 }
 theme() {
-    $CC -std=c99 -Wall -Werror -Ifirmware/theme -o "$out/theme" firmware/theme/tests/test_theme.c \
-        firmware/theme/theme.c firmware/theme/themes_builtin.c firmware/theme/theme_file.c && "$out/theme"
+    $CC -std=c99 -Wall -Werror -Ifirmware -Ifirmware/theme -o "$out/theme" firmware/theme/tests/test_theme.c \
+        firmware/theme/theme.c firmware/theme/themes_builtin.c firmware/theme/theme_file.c \
+        firmware/theme/theme_store.c -lm && "$out/theme"
 }
 small() {  # what the Makefile's host-tests builds one by one
     $CC -std=c99 -Wall -Werror -Ifirmware/ui -Ifirmware -Ifirmware/drivers -o "$out/rects" \

@@ -51,7 +51,7 @@ To build the same packages by hand: `sh tools/make_release.sh 0.1.0 dist DIR` (`
 
 ## The chip's memory
 
-Code that stays loaded has 162,048 bytes. With Settings > Buttons in, 1,144 of them are free (Echo Mini build,
+Code that stays loaded has 162,048 bytes. With Settings > Buttons and all themes in, 1,152 of them are free (Echo Mini build,
 arm-none-eabi-gcc 13.2.1). The release build stops below 512, so new features belong in overlays, loaded only
 while they are used ([MEMORY_MAP.md](MEMORY_MAP.md)). The ECHO's bigger screen has not been linked for the chip yet.
 

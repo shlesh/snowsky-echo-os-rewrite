@@ -13,6 +13,8 @@ For fixes to the official firmware that already work today, such as the skipping
 
 ![The Cyberpunk theme and the button settings in the simulator](docs/images/cyberpunk-and-buttons.png)
 
+![Twenty of the built-in themes in the simulator](docs/images/themes.png)
+
 ## Try it
 
 The planned interface, in a browser: download [`design/ui-preview.html`](design/ui-preview.html) and open it. Click or
@@ -38,7 +40,7 @@ build/sim/rechord_sim_echo build/sim/internal.img
 - [x] Volume - moves up in lists by default (Settings, Buttons)
 - [x] Every button can be given another action, for a press and for a hold (Settings, Buttons; [docs/KEYS.md](docs/KEYS.md))
 - [x] Hold time and scroll speed settings
-- [x] A Cyberpunk theme, the default on the ECHO
+- [x] 26 themes (Settings, Display, Theme; the screen shows each one while you scroll), Cyberpunk first
 - [x] A tested release for every commit, for Windows and Linux ([docs/ECHO.md](docs/ECHO.md#releases))
 - [ ] A firmware file for the player: its screen, storage, battery, sockets and Bluetooth, and a proven way back
 

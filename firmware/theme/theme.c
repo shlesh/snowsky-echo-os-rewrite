@@ -22,16 +22,26 @@ static int     g_have_current = 0;   /* lazy default to built-in 0 */
 /* Two lists of names: Modern's themes (index 0) and Retro's (1: Settings > Display > Look), each
  * the built-ins then its folder's files. The current Look's is the one the picker and
  * theme_load_index use (theme_set_look). */
-static char    s_names[THEME_MAX][THEME_NAME_MAX];
-static char    s_rnames[THEME_RETRO_MAX][THEME_NAME_MAX];
+static char    s_names[THEME_NAMES], s_rnames[THEME_RETRO_NAMES];   /* one after another, a NUL each */
 static int     s_cnt[2] = { -1, -1 };  /* themes listed; -1: not yet (or the store was unavailable) */
 static int     s_look;
 
-static char (*names_of(int r))[THEME_NAME_MAX] { return r ? s_rnames : s_names; }
+static char *names_of(int r) { return r ? s_rnames : s_names; }
+
+static int scan_look(int r) { return ap_theme_scan(r, names_of(r), r ? THEME_RETRO_NAMES : THEME_NAMES); }
+
+static const char *name_at(int r, int i)
+{
+    const char *p = names_of(r);
+
+    while (i-- > 0)
+        p += strlen(p) + 1;
+    return p;
+}
 
 static int rescan_look(int r)
 {
-    s_cnt[r] = ap_theme_scan(r, names_of(r), r ? THEME_RETRO_MAX : THEME_MAX);
+    s_cnt[r] = scan_look(r);
     return s_cnt[r] < 0 ? 0 : s_cnt[r];
 }
 
@@ -57,7 +67,7 @@ void theme_list_both(void)
 int theme_relist(void)
 {
     for (int r = 0; r < 2; r++) {
-        int n = ap_theme_scan(r, names_of(r), r ? THEME_RETRO_MAX : THEME_MAX);
+        int n = scan_look(r);
 
         if (n < 0)
             return -1;
@@ -114,7 +124,7 @@ const char *theme_name_look(int retro, int i)
 {
     int r = retro ? 1 : 0;
 
-    return i >= 0 && i < listed_look(r) ? names_of(r)[i] : 0;
+    return i >= 0 && i < listed_look(r) ? name_at(r, i) : 0;
 }
 
 int theme_index(const char *name)
@@ -129,7 +139,7 @@ int theme_index_look(int retro, const char *name)
     if (name == 0)
         return -1;
     for (i = 0; i < n; i++)
-        if (name_eq(names_of(r)[i], name))
+        if (name_eq(name_at(r, i), name))
             return i;
     return -2;
 }
@@ -140,7 +150,7 @@ int theme_load_index(int i)
 
     if (i < 0 || i >= listed_look(s_look))
         return -1;
-    if (ap_theme_load(s_look, i, names_of(s_look)[i], &t) != 0)
+    if (ap_theme_load(s_look, i, name_at(s_look, i), &t) != 0)
         return -2;                   /* (the file went, or the store is unavailable: unchanged) */
     g_current = t;
     g_have_current = 1;

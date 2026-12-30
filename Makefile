@@ -246,8 +246,8 @@ host-tests:
 	CC=$(HOSTCC) sh firmware/services/tests/run_tests.sh
 	CC=$(HOSTCC) sh firmware/drivers/tests/run_tests.sh
 	@mkdir -p build/host
-	$(HOSTCC) -std=c99 -Wall -Werror -Ifirmware/theme -o build/host/test_theme firmware/theme/tests/test_theme.c \
-	  firmware/theme/theme.c firmware/theme/themes_builtin.c firmware/theme/theme_file.c
+	$(HOSTCC) -std=c99 -Wall -Werror -Ifirmware -Ifirmware/theme -o build/host/test_theme firmware/theme/tests/test_theme.c \
+	  firmware/theme/theme.c firmware/theme/themes_builtin.c firmware/theme/theme_file.c firmware/theme/theme_store.c -lm
 	build/host/test_theme > build/host/test_theme.txt || { cat build/host/test_theme.txt; exit 1; }
 	@tail -1 build/host/test_theme.txt
 	$(HOSTCC) -std=c99 -Wall -Werror -Ifirmware/ui -Ifirmware -Ifirmware/drivers -o build/host/test_dirty_rects \
