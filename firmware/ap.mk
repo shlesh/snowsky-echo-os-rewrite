@@ -198,7 +198,7 @@ SWAP_VOLUME ?= 0
 # PROGRAMS=1: a beta build, with Home > Games (docs/PROGRAMS.md). Off in normal and
 # release builds (release/build.sh): the program loader, its API and the USB keyboard are still being
 # tested, and nobody should get them by accident.
-PROGRAMS ?= 0
+PROGRAMS ?= $(if $(filter echo,$(BOARD)),1,0)
 
 AP_CFLAGS := $(AP_ARCH_FLAGS) -Os -Wall \
   -Wno-unused-parameter -Wno-unused-variable \
