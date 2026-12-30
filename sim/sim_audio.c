@@ -332,6 +332,7 @@ static int probe(const char *path, audio_track_t *t)
     double dur = 0;
     unsigned long br = 0;
     unsigned bits = 0, bps = 0;
+    int end;
     FILE *p;
 #ifdef _WIN32
     void *proc = NULL;
@@ -366,7 +367,13 @@ static int probe(const char *path, audio_track_t *t)
         else if (!strcmp(line, "format_name")) snprintf(fmt, sizeof fmt, "%s", v);
         else if (!strcmp(line, "duration")) dur = atof(v);
     }
-    if (pclose(p) != 0 || !codec[0] || !t->rate)
+#ifdef _WIN32
+    fclose(p);
+    end = win_wait(proc);
+#else
+    end = pclose(p);
+#endif
+    if (end != 0 || !codec[0] || !t->rate)
         return -1;
     t->codec = codec_of(codec, fmt);
     if (!bits)

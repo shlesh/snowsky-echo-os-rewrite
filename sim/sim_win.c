@@ -65,6 +65,15 @@ void win_stop(void *proc)
     CloseHandle(proc);
 }
 
+int win_wait(void *proc)
+{
+    DWORD code = 1;
+    int r = WaitForSingleObject(proc, 10000) == WAIT_OBJECT_0 && GetExitCodeProcess(proc, &code) ? (int)code : -1;
+
+    CloseHandle(proc);
+    return r;
+}
+
 int win_temp(char *path, unsigned cap)
 {
     char dir[MAX_PATH + 1], f[MAX_PATH + 1];
