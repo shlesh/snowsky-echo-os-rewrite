@@ -22,9 +22,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Install tools
-        run: |
-          sudo apt-get update -q
-          sudo apt-get install -qy libsdl2-dev ffmpeg mtools dosfstools lame flac vorbis-tools opus-tools
+        run: sh .github/install.sh libsdl2-dev ffmpeg mtools dosfstools lame flac vorbis-tools opus-tools
       - run: sh tools/check.sh
 
   chip:
@@ -34,9 +32,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Install tools
-        run: |
-          sudo apt-get update -q
-          sudo apt-get install -qy gcc-arm-none-eabi libnewlib-arm-none-eabi
+        run: sh .github/install.sh gcc-arm-none-eabi libnewlib-arm-none-eabi
       - name: Compile, link, measure
         # The Echo Mini's board until the ECHO's own drivers are in: the same chip and the same memory.
         run: |
@@ -57,8 +53,7 @@ jobs:
         run: echo "version=0.1.$(git rev-list --count HEAD)" >> "$GITHUB_OUTPUT"
       - name: Install tools
         run: |
-          sudo apt-get update -q
-          sudo apt-get install -qy libsdl2-dev ffmpeg mtools dosfstools gcc-mingw-w64-x86-64 zip
+          sh .github/install.sh libsdl2-dev ffmpeg mtools dosfstools gcc-mingw-w64-x86-64 zip
           curl -fsSL --retry 5 -o "$RUNNER_TEMP/sdl.tgz" \
             "https://github.com/libsdl-org/SDL/releases/download/release-$SDL_VERSION/SDL2-devel-$SDL_VERSION-mingw.tar.gz"
           echo "$SDL_SHA256  $RUNNER_TEMP/sdl.tgz" | sha256sum -c
@@ -71,7 +66,7 @@ jobs:
         # Off until release/PLAYER_IMAGE exists: docs/ECHO.md, "Before the first image".
         if: hashFiles('release/PLAYER_IMAGE') != ''
         run: |
-          sudo apt-get install -qy gcc-arm-none-eabi libnewlib-arm-none-eabi
+          sh .github/install.sh gcc-arm-none-eabi libnewlib-arm-none-eabi
           make -j"$(nproc)" cfw-img BOARD=echo
           cp build/ECHOV*.IMG dist/
       - name: Try the Linux package

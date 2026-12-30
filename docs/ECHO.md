@@ -12,7 +12,7 @@ What differs from the Echo Mini, which GILB was written for. The full notes on t
 | Buttons | the same five voltage ranges on ADC channel 1; power on GPIO2.5 | the same | Read; which button gives which range is very likely the same too |
 | Audio chips | two on I2C at `0x60` and `0x66`, very likely CS43131 | the same | Read |
 | Pins | nearly all the same | | Read; battery, charging, sockets and Bluetooth need checking one by one |
-| Internal storage | about 7.5 GB, FAT32 | 8 GB or 512 MB | Seen; its layout below the file system has not been compared |
+| Internal storage | about 7.5 GB, FAT32 | 8 GB or 512 MB | Seen; the stock firmware finds its areas the way `emmc_layout()` does (Read), with a bigger firmware area whose size has not been read yet |
 | Update file | `ECHOV300.IMG`; the updater checks a marker and a repeated header, not a signature | `HIFIECnn.IMG`, `MINIVnnn.IMG` | Read; a modified stock image installs: seen |
 | USB rescue mode | `2207:262d`: player off, hold every button but Power while plugging in | similar | Entering it: seen. Restoring through it: not tried |
 
