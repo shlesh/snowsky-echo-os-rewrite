@@ -112,10 +112,18 @@ static int header_ok(bt_rx_t *r)
     }
 }
 
+/* A device's name, at most BT_NAME_MAX bytes. It is shown, and goes on a line of its own in the settings file:
+ * a control character in it (a line's end) becomes a space. */
+static void put_name(bt_frame_t *f, const uint8_t *s, unsigned n)
+{
+    for (unsigned i = 0; i < n && i < BT_NAME_MAX; i++)
+        f->name[i] = (char)(s[i] < 0x20 ? ' ' : s[i]);
+}
+
 static void deliver(bt_rx_t *r, bt_frame_t *f)
 {
     const uint8_t *b = r->buf;
-    unsigned n = r->len, nl;
+    unsigned n = r->len;
 
     memset(f, 0, sizeof *f);
     memcpy(f->raw, b, n);
@@ -135,8 +143,7 @@ static void deliver(bt_rx_t *r, bt_frame_t *f)
         else {
             f->kind = BT_RX_SCAN;
             memcpy(f->mac, b + 4, BT_MAC_LEN);
-            nl = n - 10u;
-            memcpy(f->name, b + 10, nl > BT_NAME_MAX ? BT_NAME_MAX : nl);
+            put_name(f, b + 10, n - 10u);
         }
         break;
     case 'Q':
@@ -144,8 +151,7 @@ static void deliver(bt_rx_t *r, bt_frame_t *f)
         f->state = (char)b[2];
         if (b[2] == 'O' && n >= 11u) {
             memcpy(f->mac, b + 5, BT_MAC_LEN);
-            nl = n - 11u;
-            memcpy(f->name, b + 11, nl > BT_NAME_MAX ? BT_NAME_MAX : nl);
+            put_name(f, b + 11, n - 11u);
         }
         break;
     case 'L':

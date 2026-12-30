@@ -68,6 +68,7 @@ int  bt_scan_count(void);
 const bt_dev_t *bt_scan_dev(int i);
 const bt_dev_t *bt_peer(void);         /* the connected (or connecting) device */
 uint32_t bt_seq(void);                 /* changes whenever anything shown changed */
+int  bt_busy(void);                    /* a disconnect or a check of the link is under way: a connect waits */
 int  bt_routed(void);                  /* GPIO2.0 = 1 / GPIO2.14 = 0 now */
 
 /* The BT screen is open: stock does not idle-off the module meanwhile, and

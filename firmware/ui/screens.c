@@ -52,6 +52,7 @@ const char *player_source(void);
 int player_from_lib(void);
 extern const page_t pg_bt;
 const char *bt_state_text(bt_state_t st);   /* ap_bt.c */
+void ap_bt_act(int a, int i);              /* ap_ovl.c */
 
 #define MINUS "\xE2\x88\x92"
 #define DOT " \xC2\xB7 "
@@ -1516,7 +1517,7 @@ const char *const g_ba_names[] = {        /* BA_* */
     "Nothing", "Louder", "Quieter", "Next track", "Previous track", "Play / pause", "Now Playing / library",
     "Options", "Home", "Back", "Cover / lyrics", "Favourite", "Play mode", "Next theme", "Screen off", "Lock keys",
 #if PANEL_ECHO
-    "Sleep timer",
+    "Sleep timer", "Bluetooth on / off",
 #endif
     "Play folder / album"
 };
@@ -1535,7 +1536,11 @@ void ui_do(int ba)
 {
     log_printf("ui: button: %s", ba <= BA_ROW ? g_ba_names[ba] : "?");
     if (!power_screen_on() && (ba == BA_NP || ba == BA_OPTIONS || ba == BA_HOME || ba == BA_BACK || ba == BA_VIEW ||
-                               ba == BA_THEME || ba == BA_SCREEN || ba == BA_LOCK))
+                               ba == BA_THEME || ba == BA_SCREEN || ba == BA_LOCK
+#if PANEL_ECHO
+                               || ba == BA_BT
+#endif
+                               ))
         return;                           /* (blind: only what is heard, and the favourite) */
     switch (ba) {
     case BA_LOUDER:
@@ -1592,6 +1597,12 @@ void ui_do(int ba)
 #if PANEL_ECHO
     case BA_SLEEP:
         sleep_next();
+        break;
+    case BA_BT:                           /* the page's first row; without headphones to connect to, the page */
+        if (!g_cfg.bt_paired && nav_top() != &pg_bt)
+            nav_push(&pg_bt, 0);
+        ap_bt_act(A_OPEN, 0);
+        nav_toast(ICON_BT, TOAST_TEXT, "Bluetooth: %s", bt_state_text(bt_state()));
         break;
 #endif
     case BA_LOCK:
@@ -2389,6 +2400,9 @@ static const char *const n_offon[] = { "Off", "On" };
 #if PANEL_ECHO
 static const char *const n_onoff[] = { "On", "Off" };
 static const char *const n_view[] = { "Cover", "Lyrics", "Up next", "Spectrum" };
+static const char *const n_filter[] = { "Fast roll-off", "Fast, phase-comp.", "Slow roll-off", "Slow, phase-comp.", "None (NOS)" };
+static const char *const n_gain[] = { "Low", "High" };
+void audio_dac_options(void);              /* audio/audio.c */
 static const char *const n_step[] = { "1 dB", "2 dB", "3 dB" };
 static const char *const n_limit[] = { "Off", MINUS "10 dB", MINUS "20 dB", MINUS "30 dB" };
 static void apply_limit(void)
@@ -2437,6 +2451,8 @@ static const set_t g_playback[] = {
     /* the tags' ReplayGain, on core B: applied at once (audio_shared.h rg_src) */
     { ICON_SPEAKER, S_CYCLE, 3, 0, "ReplayGain", &g_cfg.rg, n_rg },
 #if PANEL_ECHO
+    { ICON_EQ, S_CYCLE, 5, 0, "Digital filter", &g_cfg.show[SH_FILTER], n_filter, audio_dac_options },
+    { ICON_SPEAKER, S_CYCLE, 2, 0, "Gain", &g_cfg.show[SH_GAIN], n_gain, audio_dac_options },
     { ICON_SPEAKER, S_CYCLE, 3, 0, "Volume step", &g_cfg.show[SH_STEP], n_step },
     { ICON_SPEAKER, S_CYCLE, 4, 0, "Volume limit", &g_cfg.show[SH_LIMIT], n_limit, apply_limit },
 #endif

@@ -527,6 +527,7 @@ int audio_set_volume_db(int db)
 }
 
 int audio_get_volume_db(void) { return s_vol_db; }
+void audio_dac_options(void) { }          /* (the sound chips' own: no difference here) */
 void audio_eq(void) { }
 eq_file_t *audio_eq_file(void) { static eq_file_t f; return &f; }   /* (no core B: kept for the log and tests) */
 

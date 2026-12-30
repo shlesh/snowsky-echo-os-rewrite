@@ -45,7 +45,7 @@ not `ECHOVnnn.IMG` on purpose: the player's own updater would write that into bo
   not confuse it.
 
 **Checked in software:** `tools/echo_os_test.py` runs the finished file on `tools/echo_full.py`, a player with both cores,
-the timer, the storage, a card, the clock chip, the sound chips' buses and the DMA. It takes about a minute and runs for every
+the timer, the storage, a card, the clock chip, the sound chips' buses, the DMA and a Bluetooth module. It takes a few minutes and runs for every
 release:
 
 | Test | What must happen |
@@ -53,6 +53,8 @@ release:
 | music | FLAC at 44.1 kHz 16 bit, FLAC at 96 kHz 24 bit and WAV at 48 kHz, one after the other: every sample as in the file |
 | card_change | a card is put in, plays, is pulled out in the middle of the song, and put back |
 | off_and_on | a setting is kept, the storage passes `fsck`, the library is not read again |
+| headphones | a stand-in Bluetooth module with two headphones: connect, change over, one goes and comes back, their buttons, a volume for each, all kept over a switch-off |
+| settings, new_looks, every_look | the sleep timer, the volume's step and limit, gain and filter, Home's rows; looks from a card, good and broken ones |
 | games, cable, bluetooth | each game starts and ends; a cable and a Bluetooth module that never answers do not stop the music |
 | keys_at_start | the rescue mode, Recovery, and off again when Power is let go at once |
 | hang, crash, dead_storage | the rescue mode |
@@ -203,9 +205,8 @@ On the Echo Mini the lowest range is Volume -. `firmware/services/input.c` has b
 
 ## Ideas from the stock firmware
 
-- **Gain option**: the stock firmware sets the sound chips' register `0x080000` to `0x10` or `0x31` from an option. Our driver
-  always uses `0x10`.
-- **Filter option**: it writes five different values to register `0x090000`, very likely the digital filter.
+- Done: **gain** (the sound chips' register `0x080000`: `0x10` low, `0x31` high) and the **digital filter** (register
+  `0x090000`, five values), Settings > Playback. The stock menu writes the same values the same way, while music plays too.
 - **A second volume table**, chosen by GPIO2.8.
 - **Safe development**: `board_reboot_rockusb()` restarts a player into the rescue mode from software. A test image should
   offer it on a button and fall back to it when it does not get through its start.

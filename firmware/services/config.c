@@ -118,8 +118,25 @@ static int hexval(char c)
     return c >= '0' && c <= '9' ? c - '0' : c >= 'A' && c <= 'F' ? c - 'A' + 10 : c >= 'a' && c <= 'f' ? c - 'a' + 10 : -1;
 }
 
+/* "AA:BB:CC:DD:EE:FF" (the libc's strtoul is decimal only); 0: it is not one. It stops at the text's end. */
+OVL_TEXT(lay) static int mac_of(const char *v, uint8_t *m)
+{
+    for (int i = 0; i < 6; i++) {
+        int hi = hexval(v[i * 3]), lo = hi < 0 ? -1 : hexval(v[i * 3 + 1]);
+
+        if (lo < 0 || (i < 5 && v[i * 3 + 2] != ':'))
+            return 0;
+        m[i] = (uint8_t)(hi << 4 | lo);
+    }
+    return 1;
+}
+
 /* The settings file's most bytes + 1 (on the stack, which has 16 KB): every text at its longest fits (tests/test_config.c) */
-#define TEXT_MAX 1152
+#define TEXT_MAX (PANEL_ECHO ? 1344 : 1152)
+
+#if PANEL_ECHO
+OVL_RODATA(lay) static const uint8_t k_show[SH_N] = { 2, 2, 2, 2, 2, 2, 4, 3, 4, 2, 2, 5, 2 };
+#endif
 
 OVL_TEXT(lay) static void set(const char *k, const char *v)
 {
@@ -152,7 +169,7 @@ OVL_TEXT(lay) static void set(const char *k, const char *v)
 #if PANEL_ECHO
     else if (!strcmp(k, "show"))
         for (i = 0; i < SH_N && v[i] >= 'a' && v[i] <= 'z'; i++)
-            g_cfg.show[i] = (uint8_t)(v[i] - 'a' < (i == SH_VIEW || i == SH_LIMIT ? 4 : i == SH_STEP ? 3 : 2) ? v[i] - 'a' : 0);
+            g_cfg.show[i] = (uint8_t)(v[i] - 'a' < k_show[i] ? v[i] - 'a' : 0);
 #endif
     else if (!strcmp(k, "list_up") && (i = pick(v, k_vkey, 2)) >= 0)
         g_cfg.keys_list = (uint8_t)i;
@@ -237,17 +254,25 @@ OVL_TEXT(lay) static void set(const char *k, const char *v)
     else if (!strcmp(k, "bt_mac")) {
         uint8_t m[6];
 
-        for (i = 0; i < 6; i++) {           /* "AA:BB:CC:DD:EE:FF" (the libc's strtoul is decimal only) */
-            int hi = hexval(v[i * 3]), lo = hi < 0 ? -1 : hexval(v[i * 3 + 1]);
-
-            if (lo < 0 || (i < 5 && v[i * 3 + 2] != ':'))
-                break;
-            m[i] = (uint8_t)(hi << 4 | lo);
-        }
-        if (i == 6 && !v[17]) {
+        if (mac_of(v, m) && !v[17]) {
             memcpy(g_cfg.bt_mac, m, sizeof m);
             g_cfg.bt_paired = 1;
         }
+#if PANEL_ECHO
+    } else if (!strcmp(k, "bt_more")) {
+        cfg_bt_t *d = g_cfg.bt_more;
+
+        while (d < g_cfg.bt_more + BT_MORE - 1 && d->on)
+            d++;
+        if (!d->on && mac_of(v, d->mac) && v[17] == ' ') {
+            const char *name = strchr(v + 18, ' ');
+
+            i = v[18] == '-' || v[18] == '0' ? atoi(v + 18) : 1;      /* (no number: no volume of their own) */
+            d->vol = (int8_t)(i >= -90 && i <= 0 ? i : 1);
+            snprintf(d->name, sizeof d->name, "%s", name ? name + 1 : "");
+            d->on = 1;
+        }
+#endif
     } else if (!strcmp(k, "bt_name"))
         snprintf(g_cfg.bt_name, sizeof g_cfg.bt_name, "%s", v);
     else if (!strcmp(k, "browse"))
@@ -434,6 +459,16 @@ static int text_of(char *t, unsigned long cap)
                 return n + d;
             n += d;
         }
+#endif
+#if PANEL_ECHO
+    for (const cfg_bt_t *e = g_cfg.bt_more; e < g_cfg.bt_more + BT_MORE && e->on; e++) {
+        int d = snprintf(t + n, cap - (unsigned long)n, "bt_more=%02X:%02X:%02X:%02X:%02X:%02X %d %s\n",
+                         e->mac[0], e->mac[1], e->mac[2], e->mac[3], e->mac[4], e->mac[5], e->vol, e->name);
+
+        if (d < 0 || (unsigned long)(n + d) >= cap)
+            return n + d;
+        n += d;
+    }
 #endif
     if (g_cfg.hifi && g_cfg.hifi < 3u) {            /* (written only when not auto) */
         int d = snprintf(t + n, cap - (unsigned long)n, "hifi=%s\n", k_hifi[g_cfg.hifi]);

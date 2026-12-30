@@ -21,7 +21,7 @@ enum {
     BA_NONE = 0, BA_LOUDER, BA_QUIETER, BA_NEXT, BA_PREV, BA_PLAY, BA_NP, BA_OPTIONS, BA_HOME, BA_BACK,
     BA_VIEW, BA_FAV, BA_MODE, BA_THEME, BA_SCREEN, BA_LOCK,
 #if PANEL_ECHO
-    BA_SLEEP,
+    BA_SLEEP, BA_BT,
 #endif
     BA_N,
     BA_ROW = BA_N                /* menus, PLAY held: what the list itself does with it */
@@ -52,8 +52,19 @@ enum { CFG_DAC_BATTERY = 0, CFG_DAC_CHARGE = 1, CFG_DAC_POWER_ONLY = 2 };
 /* The ECHO's own settings (config_t.show, 0: as it came). New ones go to the end (the settings file: a letter each).
  * LIVE 0 the spectrum on Now Playing, 1 not; HOME .. 1: Home does not list Library, Queue, Bluetooth, USB, Games;
  * VIEW what Now Playing starts with (ui/np_extra.h NPV_*); STEP a volume press: 1, 2, 3 dB; LIMIT the volume's top:
- * 0, -10, -20, -30 dB (not over Bluetooth: there the headphones have their own volume) */
-enum { SH_LIVE, SH_HOME, SH_VIEW = SH_HOME + 5, SH_STEP, SH_LIMIT, SH_N };
+ * 0, -10, -20, -30 dB (not over Bluetooth: there the headphones have their own volume); LOST 0 pause when the
+ * headphones go and play on when they are back, 1 not; BTKEYS 1: the headphones' own buttons do nothing; FILTER, GAIN:
+ * the sound chips' (drivers/dac_cs43131.c dac_options). config.c k_show has how many choices each one has */
+enum { SH_LIVE, SH_HOME, SH_VIEW = SH_HOME + 5, SH_STEP, SH_LIMIT, SH_LOST, SH_BTKEYS, SH_FILTER, SH_GAIN, SH_N };
+
+/* Headphones used before bt_mac's (the ECHO: bt_more=<address> <dB> <name>, a line each, the last used first) */
+#define BT_MORE 3
+typedef struct {
+    uint8_t on;                  /* 0: a free place */
+    int8_t vol;                  /* their volume, dB; 1: none yet */
+    uint8_t mac[6];
+    char name[33];
+} cfg_bt_t;
 
 typedef struct {
     uint8_t play;                /* services/queue.h Q_* */
@@ -85,6 +96,9 @@ typedef struct {
                                   * converter then gets a full-level signal; 1 = off (the player's volume) */
     uint8_t bt_mac[6];
     char bt_name[33];
+#if PANEL_ECHO
+    cfg_bt_t bt_more[BT_MORE];
+#endif
     uint8_t display;             /* the panel's pixel path: CFG_DISPLAY_AUTO or a PANEL_PATH_* */
     uint8_t theme;               /* theme/theme.h built-in index (theme=<name>, Classic by default) */
     uint8_t retro_theme;         /* Look: Retro's own (retro_theme=<name>, LCD by default) */

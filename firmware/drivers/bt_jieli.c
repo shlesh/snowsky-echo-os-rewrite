@@ -854,6 +854,9 @@ const bt_dev_t *bt_scan_dev(int i) { return i >= 0 && i < s_n ? &s_list[i] : 0; 
 const bt_dev_t *bt_peer(void) { return &s_peer; }
 uint32_t bt_seq(void) { return s_seq; }
 int bt_routed(void) { return s_routed; }
+#if PANEL_ECHO
+int bt_busy(void) { return s_vf_t || s_disc_t; }
+#endif
 
 const char *bt_state_name(bt_state_t s)
 {

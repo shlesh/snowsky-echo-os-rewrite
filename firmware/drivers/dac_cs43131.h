@@ -67,6 +67,8 @@ void dac_i2s_fifo_range(unsigned *lo, unsigned *hi);
 
 /* Last-reached bring-up step (DAC_STEP_*). */
 int dac_last_step(void);
+/* The ECHO: the digital filter and the output level of the settings, to both chips (which must be on), playing or not. */
+void dac_options(void);
 
 /* I2C0 mux-candidate scan result: which candidate (0=A GPIO2B2/B3,
  * 1=B GPIO2C1/C0, 2=C GPIO0A6/A5) ACKed, per chip (0=L 0x60, 1=R 0x66).

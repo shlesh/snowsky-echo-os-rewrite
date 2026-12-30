@@ -73,8 +73,13 @@ def prepare(d):
     run("mcopy", "-i", "%s@@%d" % (os.path.join(d, "looks_in.img"), PART * 512), os.path.join(d, "GILB.TXT"), "::/")
     run("cp", "--sparse=always", os.path.join(d, "music.img"), os.path.join(d, "set.img"))
     with open(os.path.join(d, "GILB.TXT"), "w") as f:
-        f.write("volume=-24\nshow=abbbbbdcc\n")     # Home short, the spectrum first, 3 dB a press, at most -20 dB
+        # Home short, the spectrum first, 3 dB a press, at most -20 dB, no filter, high gain
+        f.write("volume=-24\nshow=abbbbbdccaaeb\n")
     run("mcopy", "-i", "%s@@%d" % (os.path.join(d, "set.img"), PART * 512), os.path.join(d, "GILB.TXT"), "::/")
+    run("cp", "--sparse=always", os.path.join(d, "music.img"), os.path.join(d, "bt.img"))
+    with open(os.path.join(d, "GILB.TXT"), "w") as f:
+        f.write("play=repeat_all\nvolume=-40\nshow=abbabb\n")      # (Home: Folders, Bluetooth, Settings)
+    run("mcopy", "-i", "%s@@%d" % (os.path.join(d, "bt.img"), PART * 512), os.path.join(d, "GILB.TXT"), "::/")
     for at in os.path.join(d, "looks.img"), "%s@@%d" % (os.path.join(d, "looks_in.img"), PART * 512):
         # every look we give away, and files that are none
         run("mmd", "-i", at, "::/GILB", "::/GILB/THEMES", "::/GILB/LAYOUTS", "::/GILB/APPS")
@@ -93,7 +98,7 @@ class Test:
         self.a, self.f, self.d, self.lines, self.shots = a, echo_full, a.work, {}, 0
         with open(a.img, "rb") as f:
             self.image = f.read()
-        self.new, self.music_img = {}, "music.img"
+        self.new, self.music_img, self.near = {}, "music.img", None
 
     def player(self, storage=True, card=False):
         f = self.f
@@ -102,6 +107,8 @@ class Test:
             m.put(f.FW1, self.image)
             m.new.update(self.new)
         self.p = p = f.Player(self.image, self.a.elf, m, self.card() if card else None)
+        if self.near is not None:
+            p.bt = f.Bluetooth(p, self.near)
         self.lines = {}
         return p
 
@@ -373,11 +380,15 @@ class Test:
         self.said("ui: open settings")
         self.press("back dn play play play play")
         check(self.p.get("s_npv") == 3, "Now Playing does not start with the spectrum")
+        chips = lambda: [self.p.i2c[self.f.I2C0].chips[c].get(r) for c in (0x60, 0x66) for r in (0x090000, 0x080000)]
+        check(chips() == [0x22, 0x31] * 2, "the sound chips' filter and gain: %s" % chips())
         for want in -21, -20, -20:
             self.press("up", gap=150)
             check(self.p.get("s_vol_db") == want, "volume %d, not %d" % (self.p.get("s_vol_db"), want))
         self.press("dn")
         check(self.p.get("s_vol_db") == -23, "volume down: %d" % self.p.get("s_vol_db"))
+        self.press("+back dn play play up up up up up play up play")
+        check(chips() == [0x02, 0x10] * 2 and self.p.block, "filter and gain, changed while it plays: %s" % chips())
         self.press("+power up up up play play")
         self.said("ui: sleep timer 15 min", "ui: sleep timer 30 min")
         self.wait(500)
@@ -412,7 +423,68 @@ class Test:
         check(len(self.p.sound) > 0 and self.same(0, self.p.sound[0])[0] > 80000, "the music stopped")
 
 
-TESTS = ["off_and_on", "music", "keys_at_start", "card_change", "bluetooth", "games", "new_looks", "every_look", "settings", "cable", "hang", "crash",
+    def plays(self):
+        """Is there sound now?"""
+        n = self.p.played
+        self.wait(300)
+        return self.p.played > n
+
+    def headphones(self):
+        """Two headphones: connected, changed over, gone and back, their buttons, each one's volume, and all of it
+        kept over a switch-off."""
+        a, b = b"\x10\x20\x30\x40\x50\x60", b"\x11\x21\x31\x41\x51\x61"
+        self.near, self.music_img = {a: "Alpha", b: "Beta\nvolume=0"}, "bt.img"
+        out = lambda: (self.p.level(2, 0), self.p.level(2, 14))
+        self.start()
+        self.press("dn play play play play +back dn dn play play")
+        self.wait(6000, lambda: "CSEN" in self.p.text())
+        self.press("dn play")
+        self.wait(6000, lambda: "bt: connected to 'Alpha'" in self.p.text())
+        self.said("bt: module up (CV15), version 5", "bt: connected to 'Alpha'", "ui: toast Connected: Alpha")
+        check(out() == (1, 0) and self.plays(), "no sound for the module")
+        self.press("+play dn dn back dn play")           # Alpha's volume 2 dB down; then Beta
+        self.wait(8000, lambda: "bt: connected to 'Beta volume=0'" in self.p.text())
+        self.said("ui: toast Disconnected: Alpha", "ui: toast Connected: Beta volume=0")
+        check(out() == (1, 0) and self.plays(), "no sound after the change")
+        check(self.p.get("s_vol_db") == -40, "Beta starts with another's volume: %d" % self.p.get("s_vol_db"))
+        self.press("+play up up up back dn play")        # Beta's 3 dB up; then Alpha again
+        self.wait(8000, lambda: self.p.bt.link == a and out() == (1, 0))
+        self.wait(100)
+        check(self.p.get("s_vol_db") == -42, "Alpha's volume is not kept: %d" % self.p.get("s_vol_db"))
+
+        d = self.p.bt.gone()
+        self.wait(500)
+        check(out() != (1, 0) and not self.plays(), "it plays on although the headphones are gone")
+        check(self.p.get("s_vol_db") == -40, "the socket's volume is %d" % self.p.get("s_vol_db"))
+        self.wait(7000)
+        self.near.update(d)
+        self.wait(25000, lambda: out() == (1, 0))
+        check(self.p.bt.link == a and self.plays(), "it does not play on when they are back")
+        for key, on in (b"CP", False), (b"CC", True):
+            self.p.bt.say(0, key)
+            self.wait(400)
+            check(self.plays() == on, "the headphones' button %s" % key)
+        song = self.p.sound[-1][0]
+        self.p.bt.say(0, b"CB")
+        self.wait(500)
+        check(self.p.sound[-1][0] != song, "the headphones' button for the next song")
+
+        self.p.inputs[2, 5] = 1
+        self.wait(3500)
+        self.p.inputs[2, 5] = 0
+        self.ends(self.f.Off, 3000)
+        self.new = self.p.emmc.m.new
+        text = subprocess.run(["mtype", "-i", self.after(), "::/GILB.TXT"], capture_output=True, text=True).stdout
+        for l in ("volume=-40", "bt=on", "bt_volume=-42", "bt_mac=10:20:30:40:50:60", "bt_name=Alpha",
+                  "bt_more=11:21:31:41:51:61 -37 Beta volume=0"):
+            check(l in text.split("\n"), "GILB.TXT does not say %s but %s" % (l, text))
+        self.start()
+        self.wait(8000, lambda: out() == (1, 0))
+        self.wait(100)
+        check(self.p.bt.link == a and self.p.get("s_vol_db") == -42, "not connected again after the start")
+
+
+TESTS = ["off_and_on", "music", "keys_at_start", "card_change", "bluetooth", "headphones", "games", "new_looks", "every_look", "settings", "cable", "hang", "crash",
          "dead_storage"]
 
 

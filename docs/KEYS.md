@@ -36,7 +36,7 @@ build. (Code: `firmware/ui/nav.h`, `KEY_LIST_UP` and `KEY_VOL_UP`.)
 
 The actions: Nothing, Louder, Quieter, Next track, Previous track, Play / pause, Now Playing / library, Options, Home,
 Back, Cover / lyrics, Favourite, Play mode, Next theme, Screen off, Lock keys, and on the ECHO Sleep timer (each press:
-15, 30, 60, 90 minutes, off).
+15, 30, 60, 90 minutes, off) and Bluetooth on / off.
 
 Some things cannot be changed, so that no setting can lock you out: POWER, BACK's press and PLAY's press in menus, and
 the shortcut bar. If nothing on Now Playing leaves it, BACK's press does. When a volume button's press is the volume and

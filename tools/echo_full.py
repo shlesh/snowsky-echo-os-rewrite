@@ -26,6 +26,7 @@ MCLK = {(0, 0x30, 0x32, 8): 4096000, (3, 0x12, 0x19, 3): 5644800, (0, 0x18, 0x19
         (6, 0x24, 0x19, 3): 11288960, (0, 0x30, 0x19, 10): 12288000, (0, 0x30, 0x19, 9): 24576000,
         (4, 0x49, 0x19, 3): 22577664}
 NEVER = float("inf")
+UART1 = 0x400B0000
 EMMC, SDMMC, I2C0, I2C1, USB, DMA, VOP = 0x60030000, 0x60020000, 0x40040000, 0x40050000, 0x60080000, 0x60000000, 0x60070000
 
 
@@ -218,6 +219,77 @@ class I2C:
             self.ipd |= 8
 
 
+class Bluetooth:
+    """The Bluetooth module on its serial port, and headphones near it: {address: name}. It answers as real ones did
+    by the notes in firmware/drivers/bt_jieli.c and firmware/services/bt_proto.h: silent on CQ while nothing is
+    connected, CLOK to a disconnect, CTOK when the headphones go by themselves."""
+
+    def __init__(self, player, near):
+        self.p, self.near = player, near
+        self.on, self.link, self.line = False, None, 0
+        self.out, self.fifo, self.got, self.sent = [], [], bytearray(), []      # to come: (when, byte); come; in; frames in
+
+    def due(self):
+        return self.out[0][0] if self.out else NEVER
+
+    def say(self, ms, data):
+        t = max(self.p.us + ms * 1000, self.out[-1][0] + 30000 if self.out else 0)
+        self.out += [(t + 87 * i, b) for i, b in enumerate(data)]
+
+    def device(self, head, mac):
+        name = self.near[mac].encode()
+        return head + b"%02d" % (6 + len(name)) + mac + name
+
+    def power(self, on):
+        if on != self.on:
+            self.on, self.link, self.out, self.fifo, self.got = on, None, [], [], bytearray()
+            if on:
+                self.say(400, b"CV15")
+
+    def read(self, o):
+        if o == 0x7C:
+            return 2 | bool(self.fifo) << 3
+        if o == 0x0C:
+            return self.line
+        return self.fifo.pop(0) if o == 0 and self.fifo and not self.line & 0x80 else 0
+
+    def write(self, o, v):
+        if o == 0x0C:
+            self.line = v
+        elif o == 0 and not self.line & 0x80 and self.on:
+            self.got.append(v & 0xFF)
+            mac = self.got[1:2] in (b"L", b"H") and self.got[2:4] == b"06"
+            if self.got[0] != 0x43:
+                raise Harm("the Bluetooth module is sent %s" % self.got.hex())
+            if len(self.got) == (10 if mac else 5):
+                f, self.got = bytes(self.got), bytearray()
+                self.sent.append(f)
+                self.frame(f[1:2], f[4:])
+
+    def frame(self, c, mac):
+        if c == b"S":
+            for m in self.near:
+                self.say(300, self.device(b"CS", m))
+            self.say(1500, b"CSEN")
+        elif c == b"L" and mac in self.near:
+            self.link = mac
+            self.say(900, b"CLOK")
+        elif c == b"L":
+            self.say(1500, b"CLER")
+        elif c == b"Q" and self.link:
+            self.say(15, self.device(b"CQO", self.link))
+        elif c == b"T":
+            self.link = None
+            self.say(60, b"CLOK")
+
+    def gone(self):
+        """The connected headphones are switched off; what it returns, given to near again, brings them back."""
+        d = {self.link: self.near.pop(self.link)}
+        self.link = None
+        self.say(5, b"CTOK")
+        return d
+
+
 class Timer:
     """A core's own timer and interrupt switch (SysTick, PRIMASK): next, when it fires; pending, fired and not served."""
 
@@ -319,8 +391,8 @@ class Decoder:
                 return t.next
 
 
-def interrupt(uc, at, go):
-    """The timer's interrupt, from its entry to its return; go(pc) runs up to the next thing worth stopping for."""
+def interrupt(uc, at, go, n=15):
+    """The timer's interrupt (or number n), from its entry to its return; go(pc) runs up to the next thing worth stopping for."""
     pc, sp = uc.reg_read(UC_ARM_REG_PC), uc.reg_read(UC_ARM_REG_SP)
     regs = [uc.reg_read(r) for r in R]
     lr, psr = uc.reg_read(UC_ARM_REG_LR), uc.reg_read(UC_ARM_REG_XPSR)
@@ -329,11 +401,11 @@ def interrupt(uc, at, go):
     uc.reg_write(UC_ARM_REG_SP, frame)
     uc.reg_write(UC_ARM_REG_LR, BACK | 1)
     uc.reg_write(UC_ARM_REG_XPSR, psr & ~0x0600FC00)         # (not in the middle of an IT block)
-    uc.reg_write(UC_ARM_REG_IPSR, 15)
+    uc.reg_write(UC_ARM_REG_IPSR, n)
     while go(at) != "back":
         at = uc.reg_read(UC_ARM_REG_PC)
     if [uc.reg_read(r) for r in R[4:12]] != regs[4:12] or uc.reg_read(UC_ARM_REG_SP) != frame:
-        raise Harm("the timer's interrupt does not give the registers back")
+        raise Harm("an interrupt does not give the registers back")
     for r, v in zip(R, regs):
         uc.reg_write(r, v)
     uc.reg_write(UC_ARM_REG_IPSR, 0)
@@ -363,6 +435,7 @@ class Player(Echo):
         wfi = sorted({int(a, 16) for a in re.findall(r"^ *(\w+):.*\twfi", code, re.M)})
         self.emmc, self.card = Card(self, emmc, False), Card(self, sd, True)
         clock = {0: 0, 2: bcd(5), 3: bcd(4), 4: bcd(21), 5: bcd(31), 6: 4, 7: bcd(12), 8: bcd(26)}
+        self.bt, self.irqs = None, 0         # a Bluetooth module (None: it never answers); interrupts let through
         self.i2c = {I2C0: I2C({0x60: {}, 0x66: {}}, True), I2C1: I2C({0xA2: clock}, False)}
         self.misc = {}
         self.t = Timer()
@@ -409,7 +482,7 @@ class Player(Echo):
 
     def due(self):
         """When something happens next that is not this core's own doing."""
-        return min(self.t.next, self.b_next, self.block_end)
+        return min(self.t.next, self.b_next, self.block_end, self.bt.due() if self.bt else NEVER)
 
     def delayed(self, uc, at, size, _):
         us = uc.reg_read(UC_ARM_REG_R0)
@@ -500,9 +573,22 @@ class Player(Echo):
                 self.depth(uc.reg_read(UC_ARM_REG_SP))
                 interrupt(uc, struct.unpack("<I", uc.mem_read(self.sym["ap_vectors"] + 15 * 4, 4))[0], self.go)
                 self.sleep, self.stuck = rest, quiet
+            if self.bt:
+                self.heard(uc)
             if self.us >= self.sleep:
                 self.sleep = 0
                 return
+
+    def heard(self, uc):
+        """What the Bluetooth module says, a byte at a time, and the interrupt for it."""
+        bt = self.bt
+        while bt.due() <= self.us:
+            bt.fifo.append(bt.out.pop(0)[1])
+        if (bt.fifo and self.irqs >> 25 & 1 and self.misc.get((UART1, 4), 0) & 1 and not uc.reg_read(UC_ARM_REG_IPSR) and
+                not uc.reg_read(UC_ARM_REG_PRIMASK) & 1):
+            rest, quiet, self.sleep = self.sleep, self.stuck, 0
+            interrupt(uc, struct.unpack("<I", uc.mem_read(self.sym["ap_vectors"] + 41 * 4, 4))[0], self.go, 41)
+            self.sleep, self.stuck = rest, quiet
 
     def depth(self, sp):
         self.low = min(self.low, sp)
@@ -604,6 +690,8 @@ class Player(Echo):
             self.fail(e)
 
     def misc_read(self, uc, o, size, page):
+        if page == UART1 and self.bt:
+            return self.bt.read(o)
         if page == USB and o == 0x10:
             return 0x80000000                # the bus is idle, no reset or flush under way
         return self.misc.get((page, o), 0)
@@ -615,6 +703,11 @@ class Player(Echo):
         elif page == I2S and o == 0x20:
             v = 0                            # (a buffer clear is done at once)
         self.misc[page, o] = v
+        if page == UART1 and self.bt:
+            try:
+                self.bt.write(o, v)
+            except Harm as e:
+                self.fail(e)
         if page in (DMA, I2S):
             try:
                 self.flow()
@@ -654,8 +747,14 @@ class Player(Echo):
         if page == SCS and o == 0x10:
             self.t.on, self.t.pending = bool(v & 1), False
             self.t.next = self.us + TICK if v & 1 else NEVER
+        if page == SCS and o == 0x100:
+            self.irqs |= v
+        elif page == SCS and o == 0x180:
+            self.irqs &= ~v
         try:
             super().write(uc, o, size, v, page)
+            if self.bt and GPIO.get(page) == 2:
+                self.bt.power(self.level(2, 7) == 1)
             if page == CRU and o == 0xCC and v >> 16 & 4:       # the decoders' core: into reset, or let go
                 self.b = None if v & 4 else Decoder(self)
                 self.b_next = self.us if self.b else NEVER

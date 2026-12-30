@@ -107,6 +107,11 @@ static void test_forms(void)
     n = scan_frame(b, MAC, "", -1);                       /* a nameless device: LL 06 */
     CHECK(feed(&r, b, n, 0) == 1 && s_out[0].kind == BT_RX_SCAN && s_out[0].name[0] == 0);
 
+    n = scan_frame(b, MAC, "A\nvolume=0\r\x01", -1);     /* (a name that would end its line in the settings file) */
+    CHECK(feed(&r, b, n, 0) == 1 && !strcmp(s_out[0].name, "A volume=0  "));
+    n = status_o(b, MAC, "B\nbt=on");
+    CHECK(feed(&r, b, n, 0) == 1 && s_out[0].state == 'O' && !strcmp(s_out[0].name, "B bt=on"));
+
     CHECK(feed(&r, "CSEN", 4, 0) == 1 && s_out[0].kind == BT_RX_SCAN_END);
     CHECK(feed(&r, "CSER", 4, 0) == 1 && s_out[0].kind == BT_RX_SCAN_ERR);
     CHECK(feed(&r, "CLOK", 4, 0) == 1 && s_out[0].kind == BT_RX_OK && s_out[0].cmd == 'L');

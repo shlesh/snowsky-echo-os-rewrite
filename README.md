@@ -3,8 +3,8 @@
 Open-source firmware for the **FiiO SNOWSKY ECHO** music player (the 480 x 222 one, not the Echo Mini):
 clearer controls, themes, smoother screens and a few small games.
 
-> **Not ready to install.** It runs in a simulator on a computer. There is no image for the player yet, and
-> the build refuses to make one.
+> **Not ready to install.** It runs in a simulator on a computer. The firmware file for the player is built and passes
+> its tests on a player in software, but it has not run on a real one yet, so it is not in the releases.
 
 For fixes to the official firmware that already work today, such as the skipping FLAC songs, see
 [snowsky-echo-fw](https://github.com/shlesh/snowsky-echo-fw).
@@ -46,8 +46,11 @@ build/sim/rechord_sim_echo build/sim/internal.img
 - [x] Volume - moves up in lists by default (Settings, Buttons)
 - [x] Every button can be given another action, for a press and for a hold (Settings, Buttons; [docs/KEYS.md](docs/KEYS.md))
 - [x] Hold time and scroll speed settings
-- [x] Sleep timer (hold POWER, or give it to a button), volume step and volume limit (Settings, Playback)
+- [x] Sleep timer (hold POWER, or give it to a button)
+- [x] Volume step and limit, and as in the official firmware high gain and five digital filters (Settings, Playback)
 - [x] What Home lists, which view Now Playing starts with, the live spectrum on or off (Settings, Display)
+- [x] Bluetooth: four remembered headphones with a volume each, changed over with one press; music pauses when they go
+      and plays on when they are back ([docs/BLUETOOTH.md](docs/BLUETOOTH.md)). Tested in software only
 - [x] 26 themes (Settings, Display, Theme; the screen shows each one while you scroll), Cyberpunk first
 - [x] Looks as files: colours and whole screens in one text file, copied from a card to the player
       ([docs/MAKE_A_LOOK.md](docs/MAKE_A_LOOK.md))

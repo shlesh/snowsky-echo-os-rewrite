@@ -142,16 +142,16 @@ static void test_buttons(void)
 /* The ECHO's own settings: kept, not written while they are as they came, and never beyond what there is to choose. */
 static void test_show(void)
 {
-    static const uint8_t most[SH_N] = { 1, 1, 1, 1, 1, 1, 3, 2, 3 };
+    static const uint8_t most[SH_N] = { 1, 1, 1, 1, 1, 1, 3, 2, 3, 1, 1, 4, 1 };
 
     file_put("volume=-20\n");
     CHECK(config_load() == 0 && config_save() == 0 && !file_has("show="));
     for (int i = 0; i < SH_N; i++)
         CHECK(g_cfg.show[i] == 0);
     memcpy(g_cfg.show, most, sizeof most);
-    CHECK(config_save() == 0 && file_has("show=bbbbbbdcd\n"));
+    CHECK(config_save() == 0 && file_has("show=bbbbbbdcdbbeb\n"));
     CHECK(config_load() == 0 && !memcmp(g_cfg.show, most, sizeof most));
-    file_put("show=ccccccedezzzzzzzzzzzzzzzzzzzz\n");      /* one too many everywhere, and too long */
+    file_put("show=ccccccedeccfccccccccccccccccccc\n");      /* one too many everywhere, and too long */
     CHECK(config_load() == 0);
     for (int i = 0; i < SH_N; i++)
         CHECK(g_cfg.show[i] == 0);
@@ -159,11 +159,35 @@ static void test_show(void)
     CHECK(config_load() == 0 && g_cfg.show[0] == 1 && g_cfg.show[1] == 0 && g_cfg.show[SH_N - 1] == 0);
 }
 
+/* The headphones used before the ones now: kept in their order; a broken line is left out, a missing volume is none. */
+static void test_more_headphones(void)
+{
+    file_put("bt_mac=01:02:03:04:05:06\nbt_name=Now\n"
+             "bt_more=0A:0B:0C:0D:0E:0F -30 Two words\nbt_more=11:12:13:14:15 -1 Short\n"
+             "bt_more=11:12:13:14:15:16 Loud 0\nbt_more=21:22:23:24:25:26 -200 Low\nbt_more=31:32:33:34:35:36 -5 Fourth\n");
+    CHECK(config_load() == 0 && g_cfg.bt_paired && !strcmp(g_cfg.bt_name, "Now"));
+    for (int k = 0; k < 2; k++) {
+        const cfg_bt_t *m = g_cfg.bt_more;
+
+        CHECK(m[0].on && m[0].vol == -30 && m[0].mac[0] == 10 && m[0].mac[5] == 15 && !strcmp(m[0].name, "Two words"));
+        CHECK(m[1].on && m[1].vol == 1 && m[1].mac[5] == 0x16 && !strcmp(m[1].name, "0"));
+        CHECK(m[2].on && m[2].vol == 1 && !strcmp(m[2].name, "Low"));
+        g_cfg.volume--;                                      /* (something to save) */
+        CHECK(config_save() == 0 && config_load() == 0);
+    }
+    CHECK(file_has("bt_more=0A:0B:0C:0D:0E:0F -30 Two words\n") && !file_has("bt_more=31:32:33:34:35:36 -5 Fourth\n"));
+    file_put("volume=-20\n");
+    CHECK(config_load() == 0 && !g_cfg.bt_more[0].on);
+}
+
 /* Every text at its longest and nothing at its default: the file must still fit config_save()'s buffer. */
 static void test_longest(void)
 {
     config_reset();
     memset(g_cfg.show, 1, sizeof g_cfg.show);
+    memset(g_cfg.bt_more, 'm', sizeof g_cfg.bt_more);
+    for (int i = 0; i < BT_MORE; i++)
+        g_cfg.bt_more[i].vol = -90, g_cfg.bt_more[i].name[sizeof g_cfg.bt_more[i].name - 1] = 0;
     memset(g_cfg.browse, 'b', sizeof g_cfg.browse - 1);
     memset(g_cfg.track, 't', sizeof g_cfg.track - 1);
     memset(g_cfg.layout[0], 'l', sizeof g_cfg.layout[0] - 1);
@@ -181,7 +205,7 @@ static void test_longest(void)
         struct stat st;
 
         CHECK(stat(FILE_ON_HOST, &st) == 0);
-        printf("longest settings file: %d of 1151 bytes\n", (int)st.st_size);
+        printf("longest settings file: %d of 1343 bytes\n", (int)st.st_size);
     }
 }
 
@@ -196,6 +220,7 @@ int main(void)
     test_pc_deleted_the_file();
     test_buttons();
     test_show();
+    test_more_headphones();
     test_longest();
 
     printf("test_config: %d checks, %d failures\n", s_checks, s_failures);

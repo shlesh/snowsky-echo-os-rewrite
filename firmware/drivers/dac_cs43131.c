@@ -51,6 +51,7 @@
 #include "bt_jieli.h"
 #include "dac_cs43131.h"
 #include "clock.h"
+#include "services/config.h"
 #include "services/watchdog.h"
 #include "services/ovl.h"              /* OVL_TEXT: functions in overlays */
 
@@ -746,6 +747,19 @@ int dac_init(uint32_t rate_hz)
 
 /* The bring-up, cut at its two 80 ms waits (the register writes and their order are dac_init's,
  * unchanged; a caller may only wait longer between the parts). */
+#if PANEL_ECHO
+/* As the stock ECHO's own menu does it (V3.0.0 module 32, 0x0308318A and 0x030831A6): one register each, at any time, with
+ * these values. The filter: fast or slow roll-off, each with low latency or phase compensated, or none (NOS). The
+ * level: 1 V, or 1.73 V with the high supply (about 5 dB louder). */
+void dac_options(void)
+{
+    static const uint8_t filter[] = { 0x02, 0x42, 0x82, 0xC2, 0x22 };
+
+    dac_map_write(0x00090000, filter[g_cfg.show[SH_FILTER]]);
+    dac_map_write(0x00080000, g_cfg.show[SH_GAIN] ? 0x31 : 0x10);
+}
+#endif
+
 int dac_init_step(int phase, uint32_t rate_hz)
 {
     const dac_rate_t *rt = rate_of(rate_hz);
@@ -840,7 +854,11 @@ phase1:
     dac_map_write_chan(0, 0x0005000B, 0x07);
     dac_map_write_chan(1, 0x0005000A, 0x0F);
     dac_map_write_chan(1, 0x0005000B, 0x0F);
+#if PANEL_ECHO
+    dac_options();
+#else
     dac_map_write(0x00090000, 0x02);
+#endif
     dac_map_write(0x00010009, 0xFF);   /* ref FUN_03056a98(255): mute/max  */
     dac_map_write(0x00090003, 0xEC);
     dac_map_write(0x00090004, 0x00);
@@ -855,7 +873,11 @@ phase1:
 phase2:
     if (!rt)
         return DAC_ERR_ARG;
+#if PANEL_ECHO
+    dac_options();
+#else
     dac_map_write(0x00080000, 0x10);
+#endif
     dac_map_write(0x000D0000, 0x04);
     dac_map_write(0x000D0001, 0x00);
     dac_map_write(0x000F0010, 0x87);

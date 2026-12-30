@@ -17,6 +17,7 @@ animation or Bluetooth. Code that is not needed all the time is loaded only whil
 - [x] **Many built-in themes**: 26, six colours each for the new ones, checked for readable text
 - [x] **Themes and UIs as files to install**: one file each, checked before use, chosen and removed on the player.
       From the SD card or USB. Not over Bluetooth: the ECHO's Bluetooth module has no way to receive files
-- [ ] **More Bluetooth features**, within what the module offers: finding and connecting headphones, their keys, volume
+- [x] **More Bluetooth features**, within what the module offers: four remembered headphones, their keys, a volume for
+      each, a pause when they go ([BLUETOOTH.md](BLUETOOTH.md)). In software; not yet with real headphones on an ECHO
 - [x] **A few small games**, loaded only while you play them: [GAMES.md](GAMES.md). In the simulator; not yet on a player
 - [x] **A guidebook** ([MAKE_A_LOOK.md](MAKE_A_LOOK.md)) for making and sharing your own themes and UIs, also with the help of an AI agent

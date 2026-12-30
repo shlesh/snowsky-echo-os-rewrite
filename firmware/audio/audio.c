@@ -1352,6 +1352,14 @@ int audio_set_volume_db(int db)
     return s_vol_db;
 }
 
+#if PANEL_ECHO
+void audio_dac_options(void)              /* Settings > Playback > Digital filter, Gain */
+{
+    if (s_dac_up)
+        dac_options();
+}
+#endif
+
 int audio_get_volume_db(void)
 {
     return s_vol_db;

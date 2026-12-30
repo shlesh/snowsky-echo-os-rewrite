@@ -1235,13 +1235,14 @@ void nav_tick(void)
     p = nav_top();
     if (p && p->live && is_list(p) && now - s_live >= 250u) {
         ent_t *e = top();
-        int n = p->count ? p->count() : 0;
+        static row_t r;
+        int n = p->count ? p->count() : 0, s = e->cur - e->top, id = s >= 0 && s < L.nr && e->cur < L.n ? L.c[s].id : -1;
 
         s_live = now;
-        if (n != L.n) {                   /* rows came or went: the cursor stays on its row (by id) */
-            static row_t r;
-            int s = e->cur - e->top, id = s >= 0 && s < L.nr && e->cur < L.n ? L.c[s].id : -1;
-
+        memset(&r, 0, sizeof r);
+        if (n == L.n && id >= 0)
+            p->row(e->cur, &r);
+        if (n != L.n || (id >= 0 && r.id != id)) {   /* rows came, went or changed places: the cursor stays on its row (by id) */
             for (int i = 0; id >= 0 && i < n; i++) {
                 memset(&r, 0, sizeof r);
                 p->row(i, &r);
