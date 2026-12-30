@@ -3,16 +3,17 @@
 What differs from the Echo Mini, which GILB was written for. The full notes on the stock firmware are in
 [snowsky-echo-fw](https://github.com/shlesh/snowsky-echo-fw/blob/main/docs/OS-NOTES.md).
 
-**Seen** means observed on a real ECHO. **Read** means read from its V3.0.0 firmware, not yet tried with our code.
+**Seen** means observed on a real ECHO by a person. **Read** means read from its V3.0.0 firmware, not yet tried with our
+code.
 
 | Part | ECHO | Echo Mini | State |
 |---|---|---|---|
 | Chip | Rockchip RKnanoD, two Cortex-M3 cores | the same | Read |
-| Screen | 480 x 222, first visible panel row 49, very likely an ST7796-type controller | 320 x 170, row 35 | Read |
-| Buttons | the same five voltage ranges on ADC channel 1; power on GPIO2.5 | the same | Read; which button gives which range is very likely the same too |
+| Screen | 480 x 222, first visible panel row 49, very likely an ST7796-type controller, direction `36 28` | 320 x 170, row 35 | Seen: upright, right colours, all four edges |
+| Buttons | the same five voltage ranges on ADC channel 1, but the volume keys the other way round: [below](#buttons) | | Seen |
 | Audio chips | two on I2C at `0x60` and `0x66`, very likely CS43131 | the same | Read |
 | Pins | the same, except that GPIO2.0 and GPIO2.1 have swapped jobs: [below](#pins) | | Read |
-| Battery | the same measurement and levels | | Read |
+| Battery | the same measurement and levels | | Seen: 4184 to 4194 mV on a full one |
 | Bluetooth | a separate module on UART1 with the same messages | the same | Read |
 | Internal storage | the same 8 GB size, other areas: [below](#storage-layout) | 8 GB or 512 MB | Read from a real one |
 | Update file | `ECHOV300.IMG`; the updater checks a marker and a repeated header, not a signature | `HIFIECnn.IMG`, `MINIVnnn.IMG` | Read; a modified stock image installs: seen |
@@ -22,12 +23,54 @@ What differs from the Echo Mini, which GILB was written for. The full notes on t
 
 1. Done: read the ECHO's internal storage layout and compare it with `firmware/drivers/emmc_layout.h`.
 2. Done: write through the rescue mode ([below](#writing-through-the-rescue-mode)), so that a bad image can be undone.
-3. Done: the panel's start commands and the pins below are in the drivers for `BOARD=echo`. Read from the stock firmware,
-   not yet tried on a player.
-4. [The test program](#the-test-program) on a real ECHO. It runs in software; a person still has to try it on a player.
-5. The full firmware for the chip with the bigger screen, then its file for the player.
+3. Done: the panel's start commands and the pins below are in the drivers for `BOARD=echo`.
+4. Done: [the test program](#the-test-program) ran on a real ECHO. The start, the screen, the buttons, the way into the
+   rescue mode and the way back to the player's own firmware all work.
+5. Done in software: [the full firmware](#the-full-firmware). **It has not run on a player yet.**
 
-Until then `make BOARD=echo` builds the simulator and the test program and nothing else.
+## The full firmware
+
+`make cfw-img BOARD=echo AP_MIN_FREE=512` makes `build/ECHO_OS.IMG` (5,242,884 bytes) from our own parts only. The name is
+not `ECHOVnnn.IMG` on purpose: the player's own updater would write that into both copies.
+
+**What keeps a bad start from being the end:**
+
+- First of all it sets the marks that make the next reset end in the USB rescue mode, and starts the watchdog. A hang
+  or a fault in the first minute leads there by itself. After a minute of running the marks are taken back.
+- It never writes the firmware area: no repair of a copy, no update from the player, and the storage driver refuses every
+  sector below the music (`BOARD_FW_LOCKED` in `firmware/drivers/board.h`). Copy 2 stays the official firmware.
+- Volume - held at power-on leads to the rescue mode before the storage is touched, and so does a storage that does not
+  answer. Volume + held opens Recovery.
+- The storage's layout is taken as known when the chip has exactly the ECHO's size, so two different firmware copies do
+  not confuse it.
+
+**Checked in software:** `tools/echo_os_test.py` runs the finished file on `tools/echo_full.py`, a player with both cores,
+the timer, the storage, a card, the clock chip, the sound chips' buses and the DMA. It takes about a minute and runs for every
+release:
+
+| Test | What must happen |
+|---|---|
+| music | FLAC at 44.1 kHz 16 bit, FLAC at 96 kHz 24 bit and WAV at 48 kHz, one after the other: every sample as in the file |
+| card_change | a card is put in, plays, is pulled out in the middle of the song, and put back |
+| off_and_on | a setting is kept, the storage passes `fsck`, the library is not read again |
+| games, cable, bluetooth | each game starts and ends; a cable and a Bluetooth module that never answers do not stop the music |
+| keys_at_start | the rescue mode, Recovery, and off again when Power is let go at once |
+| hang, crash, dead_storage | the rescue mode |
+
+All the time, a run also stops when a pin is driven that is an input on the ECHO, anything is written below the music, the
+watchdog is not fed, or a sound block is written to while it is played.
+
+**What this cannot show:** whether it is fast enough (arithmetic takes no time there), how it sounds, a real card's and a
+real Bluetooth module's timing, the USB disk and the USB DAC, and how long the battery lasts.
+
+**The first start on a player** (its owner has to say yes first): `python tools/rescue_write.py try ECHO_OS.IMG report.txt`,
+as with the test program below. It changes 8,833 sectors of copy 1 and nothing else. Then:
+
+1. Unplug, press reset, hold Power until Home appears. Black for ten seconds: plug it into the computer, it should be in the
+   rescue mode.
+2. The buttons in a list, then music from the internal storage: a 16 bit FLAC, then one with 24 bit and 96 kHz or more.
+3. A card in and out, headphones in and out, a cable in and out, volume, screen off and on.
+4. Off and on again. Then `GILB/`, `GILB.TXT` and `ECHOLOG.TXT` on the internal storage: the log says what happened.
 
 ## The test program
 
@@ -40,7 +83,8 @@ No storage, sound, USB or Bluetooth driver is in it. It answers what the stock f
 | 2 | red, green, blue, white, a grey ramp, and a white line that must be visible on all four edges |
 | 3 | registers of the chip as its boot ROM leaves them |
 
-Hold Menu for the next page, hold Return to go back to the rescue mode.
+Hold Menu for the next page, hold Return to go back to the rescue mode. What it showed on a real ECHO is in the tables
+below.
 
 **The way back** does not need any of that to work. Before it touches a pin, the program sets the marks that make the
 next reset end in the rescue mode, and starts the watchdog: if it hangs, it restarts there by itself. Without a button
@@ -57,17 +101,17 @@ every release. It needs `pip install unicorn`.
     python tools/rescue_write.py try ECHO_TEST.IMG report.txt     into copy 1; copy 2 keeps the player's firmware
     python tools/rescue_write.py back report2.txt                 copy 1 as it was, taken from copy 2
 
-`try` refuses when the two copies are not the same, whole firmware. Both commands change 257 sectors of copy 1 and
-write its header last: stopped half way, copy 1 has none and the player should start from copy 2. The tests stop them at
-every single write.
+`try` refuses when the player's own firmware is not whole in copy 2. Both commands write copy 1's header last: stopped half
+way, copy 1 has none and the player should start from copy 2. The tests stop them at every single write. Both were done on
+a real ECHO.
 
 What starting an image needs, for making the full one:
 
 - The table at `0x208`: row 0 {the code's place in the file, `0x03050000`, its size, the data's place}, row 1
   {`0x03004000`, the data's size, where the zeros start, how many}. The entry is the data's first two words. A place in the
   file is the address - `0x03050000` + `0x200`.
-- The boot ROM starts the copy with the newer date in its header (known from the Echo Mini). How it compares year, month
-  and day is not known, so the test program has the last day of the year, newer in every way than the stock firmware.
+- The boot ROM starts the copy with the newer date in its header (seen). How it compares year, month and day is not known, so
+  our files have the last day of the year, newer in every way than the stock firmware.
 - The rescue mode refuses "read memory" (command `0x17`), so a program cannot be run from memory over USB.
 
 ## Storage layout
@@ -107,9 +151,9 @@ depend on the firmware, so it should.
 
     python tools/rescue_write.py check ECHOV300.IMG report.txt      the test above, with the installed file
     python tools/rescue_write.py restore ECHOV300.IMG report.txt    writes both copies, asks first
-    python tools/rescue_write.py try | back                         the test program: see above
+    python tools/rescue_write.py try | back                         our firmware or the test program: see above
 
-The tool accepts only a stock-type ECHO image whose header, marker and checksum are right, or the test program, and it
+The tool accepts only a stock-type ECHO image whose header, marker and checksum are right, and our own two files, and it
 cannot write outside the firmware area.
 
 ## Pins
@@ -133,11 +177,29 @@ From the stock 3.0.0 code; module and address of each are in the
 The same on both: backlight GPIO2.4, panel reset GPIO2.15, power key GPIO2.5, power hold GPIO2.6, sound chips' supply
 GPIO2.2 and GPIO1.4, Bluetooth GPIO2.7 / 2.16 / 2.17, card detect GPIO0.11, "charged" GPIO2.3, clock chip on GPIO2.12 / 2.13.
 
-To check on a real ECHO: GPIO2.8. The stock code treats high as "a plug in the second socket", where `board_jack()`
-has low for the Echo Mini.
+Seen on a real ECHO with the test program:
+
+| Pin | Reads |
+|---|---|
+| GPIO0.11, card | 0 with a card, 1 without. Only with bit 3 of `0x50010014` at 0, as the stock firmware sets it; with the Echo Mini's 1 there it is always 0 |
+| GPIO0.13, headphones | 1 with a plug |
+| GPIO2.8 | 1 with nothing in the second socket. With a plug: not tried. The stock code treats high as "a plug", `board_jack()` low |
+| GPIO2.3, "charged" | 1, without a cable and with one, the battery at 4.19 V. Not seen at 0 yet, so 100 % is shown only from 4.05 V up |
+| GPIO0.12, 1.11, 2.9 | 0, 1, 0 |
 
 **Panel**: reset high 50 ms, low 150 ms, high 30 ms, then one fixed list of 24 commands and `36 68`. The stock code
-does not ask the panel for an ID. The row window starts at 49.
+does not ask the panel for an ID. The row window starts at 49. With `68` our picture is upside down, because the stock firmware
+draws its rows from the bottom up; ours needs `36 28`.
+
+## Buttons
+
+From left to right, readings of ADC channel 1 on a real ECHO; 1023 with none pressed, and on channel 2 always:
+
+| Power | Volume + | Volume - | Play | Menu | Return |
+|---|---|---|---|---|---|
+| GPIO2.5 | 0 | 121 | 242 | 365 | 488 |
+
+On the Echo Mini the lowest range is Volume -. `firmware/services/input.c` has both.
 
 ## Ideas from the stock firmware
 
@@ -175,7 +237,8 @@ To build the same packages by hand: `sh tools/make_release.sh 0.1.0 dist DIR` (`
 
 Code that stays loaded has 162,048 bytes. With Settings > Buttons and all themes in, 1,152 of them are free (Echo Mini build,
 arm-none-eabi-gcc 13.2.1). The release build stops below 512, so new features belong in overlays, loaded only
-while they are used ([MEMORY_MAP.md](MEMORY_MAP.md)). The ECHO's bigger screen has not been linked for the chip yet.
+while they are used ([MEMORY_MAP.md](MEMORY_MAP.md)). The ECHO's build has about 5,600 bytes free: it draws in bands of 10 rows
+instead of 16.
 
 ## Host tests
 

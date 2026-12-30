@@ -2160,7 +2160,7 @@ static const char *const n_auto[] = { "5 min", "15 min", "30 min", "Never" };
 static const char *const n_offon[] = { "Off", "On" };
 static const char *const n_cpu[] = { "Auto", "Max" };
 static const char *const n_usb[] = { "Ask", "USB disk", "USB DAC", "Charge only" };
-static const char *const n_vbus[] = { "Port", "GPIO2.1" };
+static const char *const n_vbus[] = { "Port", BOARD == BOARD_ECHO ? "GPIO2.0" : "GPIO2.1" };
 static const char *const n_dacp[] = { "Battery", "Charge", "Power only" };
 static void apply_dacp(void)          /* boards whose charging cannot be switched off (the 8 GB, one of the
                                        * 512 MB boards): it stays Charge, shown as such (testers, 2026-11-29) */

@@ -432,8 +432,8 @@ int emmc_init(void)
     for (i = 0; ; i++) {
         int r;
 
-        if (i == 8000u)
-            return -3;
+        if (i == 2000u)                     /* (a chip has 1 s for this; well before the watchdog, so that a dead */
+            return -3;                      /*  one is told on the screen) */
         r = send_cmd(1, 0x40FF8000u, F_RESP, 0);
         if (r == 0 && (MMC[RESP0] & 0x80000000u))
             break;

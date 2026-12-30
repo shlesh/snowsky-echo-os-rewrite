@@ -26,6 +26,7 @@
 #define LOG_URGENT_BYTES 3072u      /* 3/4 of the log's 4 KiB ring: about to drop lines (services/log.c) */
 
 static uint32_t s_log_at;           /* time_ms() of the last log write */
+static int s_log_rc;                /* its result: after a failure the next try waits its full time */
 static uint32_t s_stats_at;
 static emmc_wq_stats_t s_stats_shown;
 
@@ -42,15 +43,16 @@ void ap_bg_poll(void)
         log_durable();                   /* (the log written so far is on the disk) */
     config_poll(playing);
     if (!emmc_wq_pending() && log_bytes() &&
-        (log_bytes() > LOG_SOON_BYTES || now - s_log_at >= (playing ? LOG_PLAYING_MS : LOG_IDLE_MS))) {
+        ((log_bytes() > LOG_SOON_BYTES && s_log_rc == 0) || now - s_log_at >= (playing ? LOG_PLAYING_MS : LOG_IDLE_MS))) {
         int rc;
 
         s_log_at = now;
         rc = log_flush(NULL);
-        if (rc != 0 || time_ms() - now >= 20u) {
+        if ((rc != 0 && rc != s_log_rc) || time_ms() - now >= 20u) {
             log_printf("log: flush %d in %u ms", rc, (unsigned)(time_ms() - now));
             bootcrumb_kv(BCK_LOG_FLUSH, (uint32_t)(time_ms() - now) | (uint32_t)(rc & 0xFF) << 24);
         }
+        s_log_rc = rc;
     }
     if (now - s_stats_at >= 30000u) {   /* the queue's figures, when they moved */
         const emmc_wq_stats_t *st = emmc_wq_stats();

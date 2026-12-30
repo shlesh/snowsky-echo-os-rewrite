@@ -67,6 +67,16 @@ int emmc_layout(uint32_t *user_start)
     const uint8_t *b = (const uint8_t *)s_buf;
     uint32_t fw = 0;
 
+#if BOARD == BOARD_ECHO
+    /* As read from a real one. The search below needs the boot ROM's block, which nobody has seen on an ECHO, or two
+     * equal slots, and copy 2 is the official firmware while this one is in copy 1. Also right when the music
+     * storage is empty or broken: USB disk still shows it to a computer, which can format it. */
+    if (s_sectors == ECHO_SECTORS) {
+        *user_start = s_write_floor = ECHO_MUSIC_LBA;
+        s_fw_sectors = ECHO_FW_SECTORS;
+        return 0;
+    }
+#endif
     for (uint32_t n = 0; n < 5u && !fw; n++) {
         if (emmc_read(0x40u + n * 0x400u, 2, s_buf))
             continue;

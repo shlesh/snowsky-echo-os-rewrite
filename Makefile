@@ -220,16 +220,23 @@ $(ICONS_BIN): firmware/drivers/fonts/icons_data.c tools/icons_bin.py
 	@$(MKDIR_P) $(dir $@)
 	$(PYTHON) tools/icons_bin.py $< $@
 
-cfw-img: $(CFW_ELF) $(COREB_BINS) $(TEXT_FONTS) $(ICONS_BIN)
+# The games (docs/GAMES.md), built in as modules "+NAME": services/programs.c lists them after the storage's own.
+GAMES := $(if $(filter 1,$(PROGRAMS)),ADDER ROWFALL WALLOP)
+GAME_FILES := $(GAMES:%=sdk/build/%.APP)
+GAME_MODULES := $(foreach g,$(GAMES),--module +$(g)=sdk/build/$(g).APP)
+$(GAME_FILES): $(wildcard sdk/games/*/*.[ch] sdk/include/*.h sdk/*.c sdk/*.ld sdk/tools/*.py)
+	$(MAKE) -C sdk build/$(@F)
+
+cfw-img: $(CFW_ELF) $(COREB_BINS) $(TEXT_FONTS) $(ICONS_BIN) $(GAME_FILES)
 	@test $$(wc -c < $(TEXT_FONTS)) -le $(TEXT_FONTS_MAX) || \
 	    { echo "$(TEXT_FONTS) is over the fonts window ($(TEXT_FONTS_MAX) B, firmware_ap.ld)"; exit 1; }
 ifeq ($(BOARD),echo)
 	$(PYTHON) tools/echo_img.py build/$(UPDATE_IMG) $(CFW_RES_ELF) $(COREB_MODULES) \
-	    --module fonts=$(TEXT_FONTS) --module icons=$(ICONS_BIN) $(CFW_OVL_MODULES)
+	    --module fonts=$(TEXT_FONTS) --module icons=$(ICONS_BIN) $(CFW_OVL_MODULES) $(GAME_MODULES)
 else
 	$(PYTHON) tools/make_fw1.py $(CFW_RES_ELF) -o build/ReChord_AP.IMG --stock "$(STOCK_IMG)" \
 	    $(if $(FONT_IMG),--fonts "$(FONT_IMG)") $(COREB_MODULES) \
-	    --module fonts=$(TEXT_FONTS) --module icons=$(ICONS_BIN) $(CFW_OVL_MODULES)
+	    --module fonts=$(TEXT_FONTS) --module icons=$(ICONS_BIN) $(CFW_OVL_MODULES) $(GAME_MODULES)
 	cp build/ReChord_AP5M.IMG build/$(UPDATE_IMG)
 	@echo "  update file for the $(BOARD) board: build/$(UPDATE_IMG)"
 endif

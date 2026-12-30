@@ -36,6 +36,8 @@
  * player, and the driver itself refuses every sector below the music storage (docs/ECHO.md, Storage layout). */
 #define BOARD_FW_LOCKED (BOARD == BOARD_ECHO)
 #define ECHO_MUSIC_LBA  0x8E000u
+#define ECHO_FW_SECTORS 0x28000u
+#define ECHO_SECTORS    15269888u         /* the whole chip, as read from a real ECHO */
 
 /* While armed, the next reset ends in the boot ROM's USB rescue mode: a start that hangs (the watchdog) or faults gets
  * there by itself. Armed first thing in Main(), taken back once the main loop has run for a while. */

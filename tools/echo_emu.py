@@ -49,13 +49,16 @@ class Echo:
         self.win, self.at, self.half = [0, W - 1, TOP, TOP + H - 1], None, None
         self.outside = self.drawn = 0        # pixels off the picture, pixels in it
         self.uc = uc = Uc(UC_ARCH_ARM, UC_MODE_THUMB | UC_MODE_MCLASS)
-        uc.mem_map(RAM, RAM_SIZE)
+        self.memory(uc)
         uc.mem_write(RAM, b"\xA5" * RAM_SIZE)   # (leftovers, never zeros: a forgotten start value shows)
         for page in sorted(list(GPIO) + list(self.regs)):
             uc.mmio_map(page, 0x1000, self.read, page, self.write, page)
         for a in delay_us:
             uc.hook_add(UC_HOOK_CODE, self.waited, begin=a, end=a)
         self.start(image)
+
+    def memory(self, uc):
+        uc.mem_map(RAM, RAM_SIZE)
 
     # ---- the boot ROM: row 0 the code, row 1 the initialised data, then the entry in the data's first words
     def start(self, d):
@@ -90,6 +93,10 @@ class Echo:
             raise self.error
         if not self.stop:
             raise Harm("it never got there")
+
+    def safe(self):
+        """The way back is set: the ROM's mark for the rescue mode, and the watchdog."""
+        return self.fed is not None and self.regs[PMU].get(0x4C) == 0x18AF
 
     def fail(self, e):
         self.error = self.error or e
@@ -159,6 +166,9 @@ class Echo:
         elif page == WDT and o == 0 and v & 1 and self.regs[PMU].get(0x4C) != 0x18AF:
             raise Harm("the watchdog runs before the way back is set")
 
+    def power_gone(self):
+        return Harm("the power pin is let go")
+
     def level(self, port, n):
         """What the program drives the pin to; None: an input."""
         return self.out[port] >> n & 1 if self.dir[port] >> n & 1 else None
@@ -179,13 +189,13 @@ class Echo:
         for n, was in old:
             now = self.level(port, n)
             if now != was and not (port == 0 and 16 <= n <= 25):
-                if now is not None and (self.fed is None or self.regs[PMU].get(0x4C) != 0x18AF):
+                if now is not None and not self.safe():
                     raise Harm("GPIO%d.%d is driven before the way back is set" % (port, n))
                 self.log.append((self.us, port, n, now, self.drawn))
                 if (port, n) == (2, 15) and was == 1 and now == 0:
                     self.cmds.clear()        # the panel forgets everything at its reset
         if self.regs[PMU].get(0x4C) != 0x18AF and self.level(2, 6) == 0:
-            raise Harm("the power pin is let go")
+            raise self.power_gone()
 
     # ---- the panel
     def byte(self, b, data):

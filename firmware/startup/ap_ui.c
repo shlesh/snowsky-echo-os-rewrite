@@ -1168,22 +1168,32 @@ static void usb_out_tick(void)
  * It keeps the player powered only from USB, so with no cable in it asks for one first. */
 static void rockusb_flow(const char *why)
 {
+    uint32_t t0 = time_ms();
+    int held = 1;                                /* POWER still down from switching on: not a wish to switch off */
+    int shown = -1;
+
     log_printf("rockusb: %s", why);
     log_flush("rockusb");                        /* (if the storage lets us) */
     ap_bg_sync();
     power_screen(1);
     for (;;) {
-        screen("USB recovery (boot ROM)");
-        line(1, why);
-        line(3, "On a computer: rkdeveloptool");
-        line(4, BOARD == BOARD_ECHO ? "  or tools/rescue_write.py" : "  ld, then wl 0 MINIV390.IMG, rd");
-        line(6, usb_cable() ? "rebooting into USB mode..." : "connect USB to a computer");
-        line(7, usb_cable() ? "still here? unplug, RST, then" : "POWER: switch off instead");
-        line(8, usb_cable() ? "hold all keys + plug in USB" : "");
-        display_flush_rows(0, DISPLAY_H - 1);
-        if (usb_cable())
+        int cable = usb_cable();
+
+        if (cable != shown) {
+            shown = cable;
+            screen("USB recovery (boot ROM)");
+            line(1, why);
+            line(3, "On a computer: rkdeveloptool");
+            line(4, BOARD == BOARD_ECHO ? "  or tools/rescue_write.py" : "  ld, then wl 0 MINIV390.IMG, rd");
+            line(6, cable ? "rebooting into USB mode..." : "connect USB to a computer");
+            line(7, cable ? "still here? unplug, RST, then" : "POWER: switch off instead");
+            line(8, cable ? "hold all keys + plug in USB" : "");
+            display_flush_rows(0, DISPLAY_H - 1);
+        }
+        if (cable)
             break;
-        if (keys_power()) {
+        held = held && keys_power();
+        if ((keys_power() && !held) || time_ms() - t0 >= 300000u) {     /* (five minutes and nobody came: off) */
             while (keys_power())
                 cpu_wait_tick();
             power_off(NULL);

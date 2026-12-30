@@ -7,6 +7,8 @@
 
 #include <stdint.h>
 
+#define MODULES_OFF 0x100000u            /* the table in the image (modules.c) */
+
 /* Loads module `name` to dst (4-byte aligned, room for max bytes rounded up to a
  * sector) and checks its sum. Returns its length, or < 0: -1 no table / I/O,
  * -2 not found, -3 too big, -4 bad sum. */

@@ -32,9 +32,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Install tools
-        run: sh .github/install.sh gcc-arm-none-eabi libnewlib-arm-none-eabi
+        run: sh .github/install.sh gcc-arm-none-eabi libnewlib-arm-none-eabi ffmpeg mtools dosfstools
       - name: Compile, link, measure
-        # The Echo Mini's board until the ECHO's own drivers are in: the same chip and the same memory.
+        # The Echo Mini's board: the shared code has to go on fitting there too.
         run: |
           make -j"$(nproc)" cfw-ap BOARD=8g REVERSE_LISTS=1 AP_MIN_FREE=512
           grep '^core A' build/cfw/ap_size.txt | head -8 >> "$GITHUB_STEP_SUMMARY"
@@ -46,7 +46,14 @@ jobs:
           mkdir pictures
           python3 tools/probe_test.py build/probe pictures
           echo "::notice title=ECHO_TEST.IMG::$(sha256sum < build/probe/ECHO_TEST.IMG)"
+      - name: The full firmware, run on an ECHO in software
+        # Not published: docs/ECHO.md, "Before the first image".
+        run: |
+          make -j"$(nproc)" cfw-img BOARD=echo AP_MIN_FREE=512 > firmware.log || { tail -40 firmware.log; exit 1; }
+          grep '^core A' firmware.log >> "$GITHUB_STEP_SUMMARY"
+          python3 tools/echo_os_test.py --pictures pictures/firmware
       - uses: actions/upload-artifact@v7
+        if: always()
         with:
           name: test-program
           path: |

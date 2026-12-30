@@ -10,8 +10,6 @@
 #include "drivers/emmc.h"
 #include "services/log.h"
 
-#define MODULES_OFF 0x100000u
-
 int module_load(const char *name, void *dst, uint32_t max)
 {
     return module_load_slot(0, name, dst, max);

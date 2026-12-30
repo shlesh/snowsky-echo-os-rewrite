@@ -30,7 +30,7 @@ drivers() {  # drivers NAME [args]: one of firmware/drivers/tests
         "$out/$t" "$@"
 }
 layout() {
-    for b in 1 2; do
+    for b in 1 2 3; do
         $CC -std=c99 -Wall -Werror -DBOARD=$b -Ifirmware/drivers -Ifirmware -o "$out/layout$b" \
             firmware/drivers/tests/test_emmc_layout.c && "$out/layout$b" || return 1
     done

@@ -1,5 +1,6 @@
 /*
- * programs.c -- Home > Games: list the .APP files in GILB/APPS, load one, run it, come back.
+ * programs.c -- Home > Games: list the .APP files in GILB/APPS and the games built into the firmware image (its
+ * modules whose name starts with '+', services/modules.h), load one, run it, come back.
  *
  * The whole file is the prg overlay (firmware_ap.ld), in the library job's phase window (OVL_LPH),
  * so none of it is resident. A program (sdk/include/gilb_app.h, docs/PROGRAMS.md) is linked at
@@ -21,6 +22,7 @@
 #include "drivers/board.h"
 #include "drivers/clock.h"
 #include "drivers/display.h"
+#include "drivers/emmc.h"
 #include "drivers/panel_io.h"
 #include "drivers/text.h"
 #include "drivers/usb_msc.h"
@@ -32,6 +34,7 @@
 #include "services/fw_update.h"
 #include "services/input.h"
 #include "services/log.h"
+#include "services/modules.h"
 #include "services/ovl.h"
 #include "services/prg_api.h"
 #include "services/prg_list.h"
@@ -57,7 +60,7 @@ _Static_assert(sizeof(gilb_app_hdr_t) == 64, "the header is 64 bytes");
 
 /* The list, on programs_run()'s stack (an overlay's .bss is resident, and resident RAM is full). */
 typedef struct {
-    char file[MAX_APPS][13];         /* 8.3 names */
+    char file[MAX_APPS][13];         /* 8.3 names; a built-in one's module name: "+ADDER" */
     char title[MAX_APPS][PRG_NAME];
     int n;
     int lent_a;                      /* more_mem_a lent the fonts window: load the fonts again */
@@ -229,6 +232,41 @@ static int add(void *u, const char *name, const fs_ref_t *r)
     return 0;
 }
 
+/* The built-in games, but not one whose own file is there: ADDER.APP goes before +ADDER. The module table and each
+ * game's header are read from the firmware image (services/modules.c). */
+static void builtin(void)
+{
+    union { uint32_t w[256]; gilb_app_hdr_t h; } b;
+    struct { char name[9]; uint32_t off; } m[4];
+    unsigned k = 0;
+
+    if (emmc_read(EMMC_FW_BASE + MODULES_OFF / 512u, 2, b.w) || memcmp(b.w, "RCMOD1\0\0", 8))
+        return;
+    for (uint32_t i = 0; i < b.w[2] && i < 41u && k < 4u; i++)
+        if (*(char *)(b.w + 4 + i * 6u) == '+') {
+            memcpy(m[k].name, b.w + 4 + i * 6u, 8);
+            m[k].name[8] = 0;
+            m[k++].off = b.w[4 + i * 6u + 2u];
+        }
+    for (unsigned j = 0; j < k && s_n < MAX_APPS; j++) {
+        int own = 0;
+
+        for (int i = 0; i < s_n; i++) {
+            const char *a = s_file[i], *c = m[j].name + 1;
+
+            while (*c && (*a | 32) == (*c | 32))
+                a++, c++;
+            own |= !*c && *a == '.';
+        }
+        if (own || emmc_read(EMMC_FW_BASE + m[j].off / 512u, 1, b.w) || b.h.magic != GILB_APP_MAGIC)
+            continue;
+        b.h.name[sizeof b.h.name - 1] = 0;
+        strcpy(s_file[s_n], m[j].name);
+        _Static_assert(sizeof b.h.name <= PRG_NAME, "a title fits");
+        strcpy(s_title[s_n++], b.h.name);
+    }
+}
+
 /* The title in each file's header, else its name without .APP. */
 static void titles(void)
 {
@@ -286,11 +324,16 @@ static void run(int i)
     gilb_app_hdr_t h;
     const char *why = NULL;
     uint8_t *const base = (uint8_t *)GILB_APP_BASE;
-    fs_file_t *f;
+    fs_file_t *f = NULL;
     long size = -1;
-    int rc;
+    int rc, own = s_file[i][0] == '+';
 
     snprintf(path, sizeof path, GILB_APP_DIR "/%.12s", s_file[i]);
+    if (own) {                       /* (its score needs the folder) */
+        (void)fs_mkdir("/Internal/GILB");
+        (void)fs_mkdir(GILB_APP_DIR);
+        goto start;
+    }
     if ((f = fs_open_read(path)) == NULL) {
         prg_message("Can't open the file", s_file[i], 1);
         return;
@@ -307,14 +350,22 @@ static void run(int i)
         return;
     }
 
+start:
     prg_message("Starting...", s_title[i], 0);
     player_stop();                   /* (the input ring is the program's now) */
     ovl_take(1);
-    if (fs_seek(f, 0) != 0 || fs_read(f, base, (unsigned long)size) != size)
+    if (own) {
+        rc = module_load(s_file[i], base, GILB_APP_END - GILB_APP_BASE);
+        memcpy(&h, base, sizeof h);
+        size = rc < (int)sizeof h ? 0 : (long)(h.load_end - GILB_APP_BASE);
+        why = size > rc ? "Damaged (length)" : check(&h, size);
+    } else if (fs_seek(f, 0) != 0 || fs_read(f, base, (unsigned long)size) != size) {
         why = "Can't read the file";
-    else if (app_crc(base, (uint32_t)size) != h.crc)
+    }
+    if (!why && app_crc(base, (uint32_t)size) != h.crc)
         why = "Damaged (CRC)";
-    fs_close(f);
+    if (f)
+        fs_close(f);
     if (!why) {
         int (*entry)(const gilb_api_t *) = (int (*)(const gilb_api_t *))h.entry;
 
@@ -360,12 +411,14 @@ void programs_run(void)
     L = &list;
     power_screen(1);
     s_n = 0;
-    if (fs_scan(GILB_APP_DIR, add, NULL) < 0 || !s_n) {   /* (fs_list_dir_each is the viz overlay's) */
+    (void)fs_scan(GILB_APP_DIR, add, NULL);   /* (fs_list_dir_each is the viz overlay's) */
+    titles();
+    builtin();
+    if (!s_n) {
         prg_message("No games yet", "Copy .APP files to GILB/APPS on the internal storage", 1);
         L = NULL;
         return;
     }
-    titles();
     while (prg_pick((const char (*)[PRG_NAME])s_title, s_n, &sel))
         run(sel);
     prg_drain();

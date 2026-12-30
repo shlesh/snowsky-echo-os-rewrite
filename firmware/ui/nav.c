@@ -46,8 +46,11 @@ static struct {                           /* the visible rows, fitted */
 
 #define GRID_H (DISPLAY_H - 2 - LIST_Y)   /* the grid's two rows of covers (147 px with the 20 px header) */
 
-/* a list row's height: its layout's (ui/layout.h g_lrow_h), but the grid's and a question's */
-#define RH (nav_top() && nav_top()->kind != PK_LIST ? ROW_H : g_lrow_h)
+/* a list row's height: its layout's (ui/layout.h g_lrow_h); the grid's own; a question's four are the layout's where
+ * they fit under its heading */
+#define Q_HEAD 43
+#define RH (nav_top() && (nav_top()->kind == PK_GRID || (nav_top()->kind == PK_QUESTION && \
+            4 * g_lrow_h > DISPLAY_H - 2 - LIST_Y - Q_HEAD)) ? ROW_H : g_lrow_h)
 
 static ent_t *top(void) { return s_n ? &s_nav[s_n - 1] : NULL; }
 const page_t *nav_top(void) { return s_n ? s_nav[s_n - 1].p : NULL; }
@@ -63,7 +66,7 @@ static void entered(int first)
     const page_t *p = nav_top();
 
     if (is_list(p)) {
-        L.y0 = p->kind == PK_QUESTION ? LIST_Y + 43 : LIST_Y;   /* (a question's: under its heading) */
+        L.y0 = p->kind == PK_QUESTION ? LIST_Y + Q_HEAD : LIST_Y;   /* (a question's: under its heading) */
         L.nr = p->kind == PK_QUESTION || p->kind == PK_GRID ? 4 : LIST_ROWS(g_lrow_h);
     }
     s_force = 1;

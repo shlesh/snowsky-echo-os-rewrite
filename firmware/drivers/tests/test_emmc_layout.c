@@ -132,6 +132,9 @@ int main(void)
 
     /* an IDB (0x44 MiB = 0x22000 sectors), "SAVE" at 0x24000, the volume at 0x88000: both boards */
     reset();
+#if BOARD == BOARD_ECHO
+    s_sectors = 15267840u;                       /* (the search, not the known layout: see below) */
+#endif
     idb(0x44);
     memcpy(sector(0x24000), "SAVE", 4);
     fat32(0x88000);
@@ -149,8 +152,25 @@ int main(void)
 #if BOARD == BOARD_8G
     CHECK(r == 0 && user == 0x88000u && s_fw_sectors == 0x22000u);
     CHECK(g_emmc_diag[2] == 0x616E4B52u);         /* "RKna": slot 1's header, as the screen would show */
-#else
+#elif BOARD == BOARD_512M
     CHECK(r == -1 && s_fw_sectors == 0 && s_write_floor == 0xFFFFFFFFu);   /* 512 MB: as before */
+#endif
+
+#if BOARD == BOARD_ECHO
+    /* this firmware in copy 1, the official one in copy 2, no block of the boot ROM's that we know */
+    reset();
+    s_sectors = ECHO_SECTORS;
+    slot(0x2000, 0x450000);
+    slot(0x2000 + 0x14000, 75360u * 512u);
+    CHECK(layout(&user) == 0 && s_fw_sectors == 0x28000u && user == 0x8E000u && s_write_floor == 0x8E000u);
+    CHECK(s_sectors - user == 14688256u);        /* (what a PC sees over USB) */
+    /* another storage chip than the one read: searched, as on the Echo Mini */
+    s_sectors = 15267840u;
+    reset();
+    slot(0x2000, 0x450000);
+    slot(0x2000 + 0x14000, 0x450000);
+    fat32(0x8E000);
+    CHECK(layout(&user) == 0 && s_fw_sectors == 0x28000u && user == 0x8E000u);
 #endif
 
 #if BOARD == BOARD_8G

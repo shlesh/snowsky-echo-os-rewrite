@@ -18,6 +18,7 @@
 #define LOW_COUNT   3u               /* readings in a row below it */
 #define SANE_MV     2800u            /* below: a bad reading, not the cell */
 #define CHG_MV      100u             /* what charging adds to the reading (Nya's 512 MB: +64 mV, screen on) */
+#define FULL_MV     4050u            /* "charged" from the charger's line is believed from here up */
 #define SETTLE_MS   60000u           /* after the cable comes out the cell reads high for a while */
 
 static const uint8_t k_duty[8] = { 99, 98, 96, 93, 88, 75, 50, 100 };
@@ -110,7 +111,7 @@ static int sample(void)
     }
     s_bat.mv = (uint16_t)mv;
     s_bat.level = (uint8_t)level(mv);
-    s_bat.full = s_bat.vbus && board_charge_done();
+    s_bat.full = s_bat.vbus && mv >= FULL_MV && board_charge_done();
     /* The percent comes from the voltage, which charging lifts and which stays high for a while after the
      * cable comes out: on the cable it starts at the last percent on battery and only rises (the reading
      * less what charging adds; 100 when full), and for a minute after it keeps that number (Nya's 512 MB
