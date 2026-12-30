@@ -9,6 +9,7 @@
  */
 #include "watchdog.h"
 #include "input.h"
+#include "drivers/board.h"
 
 #include <stddef.h>
 
@@ -31,6 +32,8 @@ static void unlock(uint32_t m) { (void)m; }
  * hardware: vol- 0, vol+ 121..177, play 245..299, menu 321..395,
  * back 483..549, idle >= 1001. Bands sit between those clusters; readings
  * in the gaps map to no key. Power is a separate GPIO (input_sample).
+ * The ECHO, measured 2026-12-31: 0, 121, 242, 365, 488 from left to right; the first two are VOL+ and
+ * VOL-, the other way round.
  */
 typedef struct {
     int type;
@@ -39,8 +42,13 @@ typedef struct {
 } adc_band_t;
 
 static const adc_band_t s_adc_bands[] = {
+#if BOARD == BOARD_ECHO
+    { KEY_UP,       0,   69 },   /* vol+ */
+    { KEY_DOWN,    70,  183 },   /* vol- */
+#else
     { KEY_DOWN,     0,   69 },   /* vol- */
     { KEY_UP,      70,  183 },   /* vol+ */
+#endif
     { KEY_SELECT, 200,  319 },   /* play */
     { KEY_MENU,   320,  409 },   /* menu */
     { KEY_BACK,   450,  549 },   /* back */

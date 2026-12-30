@@ -246,9 +246,9 @@ void board_reboot_rockusb(void)
 int board_check(uint32_t emmc_sectors) { return 1; }
 int g_sim_jack = 1;                       /* (script: jackout / jackin) */
 int board_jack(void) { return g_sim_jack; }
-const char *board_name(void) { return BOARD == BOARD_8G ? "8 GB (sim)" : "512 MB (sim)"; }
-int board_usb_supply(int mode) { return BOARD == BOARD_512M ? 0 : -1; }   /* (the 8 GB board cannot) */
-int board_usb_switchable(void) { return BOARD == BOARD_512M; }
+const char *board_name(void) { return BOARD == BOARD_ECHO ? "ECHO (sim)" : BOARD == BOARD_8G ? "8 GB (sim)" : "512 MB (sim)"; }
+int board_usb_supply(int mode) { return BOARD == BOARD_8G ? -1 : 0; }   /* (the 8 GB board cannot) */
+int board_usb_switchable(void) { return BOARD != BOARD_8G; }
 
 /* ---- boot trail, crash record, watchdog: nothing to keep between runs ------------------------ */
 

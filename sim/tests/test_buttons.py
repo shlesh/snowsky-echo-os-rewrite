@@ -132,7 +132,7 @@ def main():
     base = os.path.join(work, "base.img")
     run(["sh", os.path.join(ROOT, "sim", "mkimage.sh"), os.path.join(work, "music"), base])
     fails = 0
-    with ThreadPoolExecutor(12) as ex:
+    with ThreadPoolExecutor(23) as ex:
         for name, bad in ex.map(lambda n: case(n, work, base), names):
             print("%-34s %s" % (name, "ok" if not bad else "FAIL"))
             for b in bad:

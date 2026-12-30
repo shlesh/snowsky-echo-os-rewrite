@@ -1920,7 +1920,7 @@ static void about_row(int i, row_t *r)
 
     switch (i) {
     case 0: pair(r, "Firmware", OS_NAME " " __DATE__); break;
-    case 1: pair(r, "Board", BOARD == BOARD_8G ? "8 GB (HIFIEC)" : "512 MB (MINIV)"); break;
+    case 1: pair(r, "Board", BOARD == BOARD_ECHO ? "SNOWSKY ECHO" : BOARD == BOARD_8G ? "8 GB (HIFIEC)" : "512 MB (MINIV)"); break;
     case 2: pair(r, "Battery", power_battery_text()); break;
     case 3: snprintf(v, sizeof v, "%u h %02u min", (unsigned)(s / 3600u), (unsigned)(s / 60u % 60u)); pair(r, "Uptime", v); break;
     case 4: pair(r, "Display", panel_io_path()); break;

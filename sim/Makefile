@@ -13,7 +13,7 @@ FW      := $(ROOT)/firmware
 OUT     := $(ROOT)/build/sim
 # as firmware/ap.mk
 BOARD   ?= 512m
-BOARD_ID := $(if $(filter 8g echo,$(BOARD)),1,2)
+BOARD_ID := $(if $(filter 8g,$(BOARD)),1,$(if $(filter echo,$(BOARD)),3,2))
 # BOARD=echo: the SNOWSKY ECHO's 480 x 222 screen (its other hardware is not simulated apart)
 PANEL_ECHO := $(if $(filter echo,$(BOARD)),1,0)
 # REVERSE_LISTS=1: VOL- moves up in lists (firmware/ui/nav.h), as in the firmware build
@@ -101,15 +101,15 @@ $(BIN): $(FW_OBJS) $(SIM_OBJS) $(GEN_OBJS) $(GAME_OBJS)
 	$(CC) $(CFLAGS) -o $@ $^ $(SDL_LIBS) -lm -lpthread
 	@echo "built $@ (BOARD=$(BOARD))"
 
-$(OBJ)/fw/%.o: $(FW)/%.c
+$(OBJ)/fw/%.o: $(FW)/%.c Makefile
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c $< -o $@
 
-$(OBJ)/sim/%.o: %.c
+$(OBJ)/sim/%.o: %.c Makefile
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c $< -o $@
 
-$(OBJ)/games/%.o: $(GAMES)/%.c
+$(OBJ)/games/%.o: $(GAMES)/%.c Makefile
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -I$(GAMES)/kit -I$(ROOT)/sdk/include -Dapp_main=app_$(notdir $(patsubst %/,%,$(dir $<))) -c $< -o $@
 

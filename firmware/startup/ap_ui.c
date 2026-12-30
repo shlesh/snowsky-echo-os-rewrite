@@ -1203,8 +1203,8 @@ static void boot_key_sample(void)
          * 50 ms of an idle ladder ends the window (it held the first frame 400 ms on every boot) */
         if (a > 600 && ++idle >= 5u && !up && !down)
             break;
-        up = a >= 70 && a <= 183 ? up + 1u : 0u;
-        down = a >= 0 && a <= 69 ? down + 1u : 0u;
+        up = input_map_adc(a) == KEY_UP ? up + 1u : 0u;
+        down = input_map_adc(a) == KEY_DOWN ? down + 1u : 0u;
         if (up >= 30u || down >= 30u) {
             s_boot_key = up >= 30u ? KEY_UP : KEY_DOWN;
             break;
@@ -1223,7 +1223,7 @@ static void boot_key_sample(void)
     for (uint32_t shown = 0;;) {
         uint32_t el = time_ms() - t0, left = el >= 2000u ? 0u : (2000u - el + 999u) / 1000u;
 
-        if (keys_adc() > 69) {
+        if (input_map_adc(keys_adc()) != KEY_DOWN) {
             if (++up >= 5u) {                    /* (50 ms of not VOL-: let go) */
                 log_printf("keys: VOL- let go after %u ms: starting normally", (unsigned)el);
                 s_boot_key = KEY_NONE;

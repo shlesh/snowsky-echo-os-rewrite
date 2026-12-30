@@ -13,8 +13,13 @@
 
 /* The key ladder: the ADC value of the key held (input.c's bands), 1023 = none. */
 #define SIM_ADC_IDLE   1023
+#if PANEL_ECHO                /* (firmware/services/input.c) */
+#define SIM_ADC_VOLUP  0
+#define SIM_ADC_VOLDN  121
+#else
 #define SIM_ADC_VOLDN  30
 #define SIM_ADC_VOLUP  130
+#endif
 #define SIM_ADC_PLAY   270
 #define SIM_ADC_MENU   360
 #define SIM_ADC_BACK   500

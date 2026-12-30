@@ -6,6 +6,7 @@
  * 1023 idle reading) and adc_value pass-through.
  */
 #include "input.h"
+#include "drivers/board.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -81,6 +82,15 @@ static void test_overflow(void)
 static void test_adc_map(void)
 {
     /* Extremes of the clusters measured on hardware (input.c). */
+#if BOARD == BOARD_ECHO
+    CHECK(input_map_adc(0) == KEY_UP);        /* read on a real ECHO, left to right */
+    CHECK(input_map_adc(121) == KEY_DOWN);
+    CHECK(input_map_adc(242) == KEY_SELECT);
+    CHECK(input_map_adc(365) == KEY_MENU);
+    CHECK(input_map_adc(488) == KEY_BACK);
+    CHECK(input_map_adc(190) == KEY_NONE && input_map_adc(430) == KEY_NONE && input_map_adc(1023) == KEY_NONE);
+    return;
+#endif
     CHECK(input_map_adc(0) == KEY_DOWN);      /* vol- */
     CHECK(input_map_adc(121) == KEY_UP);      /* vol+ */
     CHECK(input_map_adc(177) == KEY_UP);
@@ -472,6 +482,11 @@ static void test_edges(void)
 
 int main(void)
 {
+#if BOARD == BOARD_ECHO
+    test_adc_map();                          /* (the rest is written with the Echo Mini's readings) */
+    printf("test_input, ECHO: %d checks, %d failures\n", s_checks, s_failures);
+    return s_failures != 0;
+#endif
     test_boot_press();
     test_chord();
     test_sweep();

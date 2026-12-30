@@ -1001,7 +1001,8 @@ int sd_alive(void)
     return send_cmd(13, s_sd_rca << 16, F_RESP | F_CRC, 0) ? -1 : 0;
 }
 
-/* Card detect GPIO0.11, pulled up, 0 = card in (reference 0x03062c34). */
+/* Card detect GPIO0.11, pulled up, 0 = card in (reference 0x03062c34). The ECHO's needs the pull bit at 0, as its
+ * stock firmware sets it (0x030534fe): with 1 a real one read 0 without a card too (2026-12-31). */
 int sd_present(void)
 {
     volatile uint32_t *gpio0 = (volatile uint32_t *)0x40160000u;
@@ -1009,7 +1010,7 @@ int sd_present(void)
     if (!s_cd_ready) {
         GRF[1] = 0x00C00000u;                   /* GPIO0.11 -> GPIO */
         gpio0[1] &= ~(1u << 11);                /* input */
-        GRF[5] = 0x00080008u;                   /* pull-up */
+        GRF[5] = BOARD == BOARD_ECHO ? 0x00080000u : 0x00080008u;   /* pull-up */
         delay_us(100);
         s_cd_ready = 1;
     }
