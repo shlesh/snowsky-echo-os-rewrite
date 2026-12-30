@@ -263,14 +263,18 @@ void nav_header(hdr_t *h)
 
 enum { H_NP, H_FOLDERS, H_LIB, H_QUEUE, H_BT, H_USB, H_GAMES, H_SETTINGS, H_N };
 extern const page_t pg_vols, pg_queue, pg_set;
-enum { G_ROOT, G_PLAYBACK, G_DISPLAY, G_POWER, G_USB, G_SYSTEM, G_DEV, G_KEYS, G_KNP, G_KMENU };
+enum { G_ROOT, G_PLAYBACK, G_DISPLAY, G_POWER, G_USB, G_SYSTEM, G_DEV, G_KEYS, G_KNP, G_KMENU, G_HOME };
 
 static int home_ids(uint8_t *ids)
 {
     int n = 0, loaded = np_loaded();
 
     for (int i = 0; i < H_N; i++)
-        if (((i != H_NP && i != H_QUEUE) || loaded) && (i != H_GAMES || GILB_PROGRAMS))
+        if (((i != H_NP && i != H_QUEUE) || loaded) && (i != H_GAMES || GILB_PROGRAMS)
+#if PANEL_ECHO
+            && !(i >= H_LIB && i <= H_GAMES && g_cfg.show[SH_HOME + i - H_LIB])
+#endif
+            )
             ids[n++] = (uint8_t)i;
     return n;
 }
@@ -1377,6 +1381,24 @@ static void ensure_playing(int rc)
         player_play();
 }
 
+#if PANEL_ECHO
+/* The volume after n presses up (or down, n < 0): Settings > Playback > Volume step, Volume limit */
+static int vol_to(int n)
+{
+    int now = player_get_volume(), to = now + n * (g_cfg.show[SH_STEP] + 1),
+        top = bt_state() == BT_CONNECTED ? 0 : -10 * g_cfg.show[SH_LIMIT];
+
+    if (n > 0 && to > top) {
+        if (top && now >= top)
+            nav_toast(ICON_SPEAKER, TOAST_WARN, "Volume limit: %d dB", top);
+        to = now > top ? now : top;
+    }
+    return to;
+}
+#else
+static int vol_to(int n) { return player_get_volume() + n; }
+#endif
+
 void np_act(int a, int i)
 {
     const input_event_t *ev = g_ev;
@@ -1386,7 +1408,7 @@ void np_act(int a, int i)
     switch (a) {
     case A_VOL_UP:
     case A_VOL_DN: {
-        int n = ev && ev->gesture == IG_REPEAT ? ev->steps : 1, v = player_get_volume() + (a == A_VOL_UP ? n : -n);
+        int n = ev && ev->gesture == IG_REPEAT ? ev->steps : 1, v;
 
         /* single presses stay instant; a second press held becomes the seek at its hold (no
          * repeat first), and the seek then takes the presses' steps back (s_vol0) */
@@ -1395,6 +1417,7 @@ void np_act(int a, int i)
         if (!ev || ev->taps <= 1)
             s_vol0 = player_get_volume();
 
+        v = vol_to(a == A_VOL_UP ? n : -n);
         player_set_volume(v < -90 ? -90 : v > 0 ? 0 : v);
         N.band = 1;
         N.until = time_ms() + 1500u;
@@ -1469,9 +1492,32 @@ void np_act(int a, int i)
     }
 }
 
+#if PANEL_ECHO
+static void sleep_next(void)
+{
+    unsigned m;
+
+    power_sleep_next();
+    m = power_sleep_left();
+    nav_toast(ICON_MOON, TOAST_TEXT, m ? "Off in %u minutes" : "Sleep timer: Off", m);
+    list_row_changed(nav_cursor());       /* (its row, where one shows it) */
+}
+
+static const char *sleep_text(char *b, int cap)
+{
+    unsigned m = power_sleep_left();
+
+    snprintf(b, (unsigned)cap, m ? "%u min" : "Off", m);
+    return b;
+}
+#endif
+
 const char *const g_ba_names[] = {        /* BA_* */
     "Nothing", "Louder", "Quieter", "Next track", "Previous track", "Play / pause", "Now Playing / library",
     "Options", "Home", "Back", "Cover / lyrics", "Favourite", "Play mode", "Next theme", "Screen off", "Lock keys",
+#if PANEL_ECHO
+    "Sleep timer",
+#endif
     "Play folder / album"
 };
 
@@ -1543,6 +1589,11 @@ void ui_do(int ba)
     case BA_SCREEN:
         ap_screen(0);
         break;
+#if PANEL_ECHO
+    case BA_SLEEP:
+        sleep_next();
+        break;
+#endif
     case BA_LOCK:
         g_locked = 1;
         nav_toast(ICON_LOCK, TOAST_TEXT, "Keys locked");
@@ -1739,7 +1790,7 @@ OVL_TEXT(usbdac) static void dac_act(int a, int i)
     switch (a) {
     case A_VOL_UP:
     case A_VOL_DN: {
-        int n = ev->gesture == IG_REPEAT ? ev->steps : 1, v = player_get_volume() + (a == A_VOL_UP ? n : -n);
+        int n = ev->gesture == IG_REPEAT ? ev->steps : 1, v = vol_to(a == A_VOL_UP ? n : -n);
 
         player_set_volume(v < -90 ? -90 : v > 0 ? 0 : v);
         np_inval_band();
@@ -2337,6 +2388,16 @@ static const char *const n_auto[] = { "5 min", "15 min", "30 min", "Never" };
 static const char *const n_offon[] = { "Off", "On" };
 #if PANEL_ECHO
 static const char *const n_onoff[] = { "On", "Off" };
+static const char *const n_view[] = { "Cover", "Lyrics", "Up next", "Spectrum" };
+static const char *const n_step[] = { "1 dB", "2 dB", "3 dB" };
+static const char *const n_limit[] = { "Off", MINUS "10 dB", MINUS "20 dB", MINUS "30 dB" };
+static void apply_limit(void)
+{
+    int top = -10 * g_cfg.show[SH_LIMIT];
+
+    if (bt_state() != BT_CONNECTED && player_get_volume() > top)
+        player_set_volume(top);
+}
 #endif
 static const char *const n_cpu[] = { "Auto", "Max" };
 static const char *const n_usb[] = { "Ask", "USB disk", "USB DAC", "Charge only" };
@@ -2375,6 +2436,10 @@ static const set_t g_playback[] = {
     { ICON_EQ, S_CHOICE, 9, 0, "EQ", &g_cfg.eq, g_eq_names, apply_eq },
     /* the tags' ReplayGain, on core B: applied at once (audio_shared.h rg_src) */
     { ICON_SPEAKER, S_CYCLE, 3, 0, "ReplayGain", &g_cfg.rg, n_rg },
+#if PANEL_ECHO
+    { ICON_SPEAKER, S_CYCLE, 3, 0, "Volume step", &g_cfg.show[SH_STEP], n_step },
+    { ICON_SPEAKER, S_CYCLE, 4, 0, "Volume limit", &g_cfg.show[SH_LIMIT], n_limit, apply_limit },
+#endif
     { ICON_LIBRARY, S_CYCLE, 2, LIB_DATA_SD, "Library data", &g_cfg.libdata, n_libdata, apply_libdata },   /* library */
 };
 static const set_t g_display[] = {
@@ -2389,9 +2454,18 @@ static const set_t g_display[] = {
     { ICON_CLOCK, S_CYCLE, 2, 1, "Idle screen", &g_cfg.idle, n_offon },   /* (ui/idle.c: the clock while nothing plays) */
 #if PANEL_ECHO
     { ICON_SPECTRUM, S_CYCLE, 2, 0, "Live spectrum", &g_cfg.show[SH_LIVE], n_onoff, look_set },   /* (np_live()) */
+    { ICON_NOTE, S_CYCLE, 4, 0, "Now Playing shows", &g_cfg.show[SH_VIEW], n_view, ap_npx_first },
+    { ICON_HOME, S_OPEN, 0, 0, "Home shows", 0, 0, 0, &pg_set, G_HOME },
 #endif
     { ICON_ALBUM, S_CYCLE, 2, 0, "Album grid", &g_cfg.grid, n_grid },   /* (Library > Albums: ui/nav.c) */
 };
+#if PANEL_ECHO
+#define HOME(i, ic, nm) { ic, S_CYCLE, 2, 0, nm, &g_cfg.show[SH_HOME + (i) - H_LIB], n_onoff }
+static const set_t g_home[] = {
+    HOME(H_LIB, ICON_LIBRARY, "Library"), HOME(H_QUEUE, ICON_QUEUE, "Queue"), HOME(H_BT, ICON_BT, "Bluetooth"),
+    HOME(H_USB, ICON_USB, "USB"), HOME(H_GAMES, ICON_GAMEPAD, "Games"),
+};
+#endif
 /* which volume key moves up in lists, which turns the volume up (ui/nav.h nav_kmap) */
 static const char *const n_vkey[] = { "VOL+", "VOL" MINUS };
 static const char *const n_hold[] = { "Short", "Normal", "Long" };
@@ -2436,6 +2510,9 @@ static const set_t g_keys[] = {
 };
 extern const page_t pg_batt, pg_about, pg_diag, pg_dev;
 static const set_t g_power[] = {
+#if PANEL_ECHO
+    { ICON_MOON, S_DO, 0, 0, "Sleep timer", 0, 0, sleep_next },
+#endif
     { ICON_MOON, S_CHOICE, 4, 1, "Auto power off", &g_cfg.auto_off, n_auto },
     { ICON_CHARGE, S_OPEN, 0, 0, "Battery", 0, 0, 0, &pg_batt },
     { ICON_CHIP, S_CYCLE, 2, 0, "CPU clock", &g_cfg.cpu, n_cpu },
@@ -2476,6 +2553,9 @@ static const struct { const char *title; uint8_t icon, n; const set_t *rows; } k
     { "USB", ICON_USB, ROWS(g_usb), g_usb }, { "System", ICON_INFO, ROWS(g_system), g_system },
     { "Developer", ICON_BUG, ROWS(g_dev), g_dev }, { "Buttons", ICON_CHIP, ROWS(g_keys), g_keys },
     { "While playing", ICON_CHIP, ROWS(g_knp), g_knp }, { "In menus", ICON_CHIP, ROWS(g_kmenu), g_kmenu },
+#if PANEL_ECHO
+    { "Home shows", ICON_HOME, ROWS(g_home), g_home },
+#endif
 };
 #define GRP (k_groups[nav_arg() < ROWS(k_groups) ? nav_arg() : 0])
 
@@ -2528,6 +2608,10 @@ static const char *set_value(const set_t *s, char *b, int cap)
     }
     if (s->open == &pg_bt)
         return bt_state_text(bt_state());
+#if PANEL_ECHO
+    if (s->fn == sleep_next)
+        return sleep_text(b, cap);
+#endif
     return b;
 }
 
@@ -2878,15 +2962,19 @@ const page_t pg_cable = {
 };
 
 /* The power menu (POWER held 1 s; held on to 2 s: off). */
-static int pm_count(void) { return 3; }
+static int pm_count(void) { return PANEL_ECHO ? 4 : 3; }
 static void pm_row(int i, row_t *r)
 {
-    static const char *const l[3] = { "Power off", "Lock keys", "Screen off" };
-    static const uint8_t ic[3] = { ICON_POWER, ICON_LOCK, ICON_MOON };
+    static const char *const l[] = { "Power off", "Lock keys", "Screen off", "Sleep timer" };
+    static const uint8_t ic[] = { ICON_POWER, ICON_LOCK, ICON_MOON, ICON_CLOCK };
 
     r->id = (uint16_t)i;
     r->icon = ic[i];
     snprintf(r->text, sizeof r->text, "%s", l[i]);
+#if PANEL_ECHO
+    if (i == 3)
+        sleep_text(r->value, sizeof r->value);
+#endif
 }
 static void pm_draw(void) { q_prompt(ICON_POWER, T->accent, "Power", "Hold POWER on to switch off"); }
 static void pm_act(int a, int i)
@@ -2896,6 +2984,12 @@ static void pm_act(int a, int i)
             nav_pop();
         return;
     }
+#if PANEL_ECHO
+    if (i == 3) {
+        sleep_next();                     /* (again: longer) */
+        return;
+    }
+#endif
     nav_pop();
     if (i == 0)
         ap_later(ap_power_off);

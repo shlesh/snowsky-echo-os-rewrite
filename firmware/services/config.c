@@ -118,6 +118,9 @@ static int hexval(char c)
     return c >= '0' && c <= '9' ? c - '0' : c >= 'A' && c <= 'F' ? c - 'A' + 10 : c >= 'a' && c <= 'f' ? c - 'a' + 10 : -1;
 }
 
+/* The settings file's most bytes + 1 (on the stack, which has 16 KB): every text at its longest fits (tests/test_config.c) */
+#define TEXT_MAX 1152
+
 OVL_TEXT(lay) static void set(const char *k, const char *v)
 {
     int i;
@@ -146,9 +149,11 @@ OVL_TEXT(lay) static void set(const char *k, const char *v)
         g_cfg.strip = (uint8_t)i;
     else if (!strcmp(k, "idle") && (i = pick(v, k_off_on, 2)) >= 0)
         g_cfg.idle = (uint8_t)i;
+#if PANEL_ECHO
     else if (!strcmp(k, "show"))
         for (i = 0; i < SH_N && v[i] >= 'a' && v[i] <= 'z'; i++)
-            g_cfg.show[i] = (uint8_t)(v[i] - 'a');
+            g_cfg.show[i] = (uint8_t)(v[i] - 'a' < (i == SH_VIEW || i == SH_LIMIT ? 4 : i == SH_STEP ? 3 : 2) ? v[i] - 'a' : 0);
+#endif
     else if (!strcmp(k, "list_up") && (i = pick(v, k_vkey, 2)) >= 0)
         g_cfg.keys_list = (uint8_t)i;
     else if (!strcmp(k, "volume_up") && (i = pick(v, k_vkey, 2)) >= 0)
@@ -290,7 +295,7 @@ OVL_TEXT(lay) static void apply_text(char *text, int look_only)
 OVL_TEXT(lay) int config_load(void)
 {
     s_ready = 1;
-    char text[1024];
+    char text[TEXT_MAX];
     fs_file_t *f;
     long n;
 
@@ -333,7 +338,7 @@ OVL_TEXT(lay) int config_look_file(void)
  * buffer is not on the stack at the same time) */
 static int file_changed(void)
 {
-    char text[1024];
+    char text[TEXT_MAX];
     fs_file_t *f = fs_open_read(CONFIG_PATH);
     long n;
 
@@ -416,6 +421,7 @@ static int text_of(char *t, unsigned long cap)
             return n + d;
         n += d;
     }
+#if PANEL_ECHO
     for (int i = 0, d; i < SH_N; i++)               /* (all of them once one is not as it came) */
         if (g_cfg.show[i]) {
             char b[SH_N + 1];
@@ -428,6 +434,7 @@ static int text_of(char *t, unsigned long cap)
                 return n + d;
             n += d;
         }
+#endif
     if (g_cfg.hifi && g_cfg.hifi < 3u) {            /* (written only when not auto) */
         int d = snprintf(t + n, cap - (unsigned long)n, "hifi=%s\n", k_hifi[g_cfg.hifi]);
 
@@ -494,7 +501,7 @@ int config_save(void)
 {
     if (!s_ready)
         return -1;                       /* (recovery, before config_load(): never clobber the file) */
-    char t[1024];
+    char t[TEXT_MAX];
     int n = text_of(t, sizeof t);
     uint32_t h;
     fs_file_t *f;

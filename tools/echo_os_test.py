@@ -71,6 +71,10 @@ def prepare(d):
     with open(os.path.join(d, "GILB.TXT"), "w") as f:
         f.write("theme=A numbers\nlayout=A numbers\n")
     run("mcopy", "-i", "%s@@%d" % (os.path.join(d, "looks_in.img"), PART * 512), os.path.join(d, "GILB.TXT"), "::/")
+    run("cp", "--sparse=always", os.path.join(d, "music.img"), os.path.join(d, "set.img"))
+    with open(os.path.join(d, "GILB.TXT"), "w") as f:
+        f.write("volume=-24\nshow=abbbbbdcc\n")     # Home short, the spectrum first, 3 dB a press, at most -20 dB
+    run("mcopy", "-i", "%s@@%d" % (os.path.join(d, "set.img"), PART * 512), os.path.join(d, "GILB.TXT"), "::/")
     for at in os.path.join(d, "looks.img"), "%s@@%d" % (os.path.join(d, "looks_in.img"), PART * 512):
         # every look we give away, and files that are none
         run("mmd", "-i", at, "::/GILB", "::/GILB/THEMES", "::/GILB/LAYOUTS", "::/GILB/APPS")
@@ -361,6 +365,27 @@ class Test:
         n = sum(1 for v in light if abs(v - back) >= 80)
         check(n >= 100, "%s: nothing to read on the screen (%d)" % (what, n))
 
+    def settings(self):
+        """Home's rows, the first view, the volume's step and limit, and the sleep timer, which switches off."""
+        self.music_img = "set.img"
+        self.start()
+        self.press("dn up play")
+        self.said("ui: open settings")
+        self.press("back dn play play play play")
+        check(self.p.get("s_npv") == 3, "Now Playing does not start with the spectrum")
+        for want in -21, -20, -20:
+            self.press("up", gap=150)
+            check(self.p.get("s_vol_db") == want, "volume %d, not %d" % (self.p.get("s_vol_db"), want))
+        self.press("dn")
+        check(self.p.get("s_vol_db") == -23, "volume down: %d" % self.p.get("s_vol_db"))
+        self.press("+power up up up play play")
+        self.said("ui: sleep timer 15 min", "ui: sleep timer 30 min")
+        self.wait(500)
+        self.p.put("s_sleep_ms", self.p.get("s_sleep_ms") - 29 * 60000 - 58000)      # (nearly half an hour ago)
+        self.ends(self.f.Off, 6000)
+        self.said("ui: sleep timer: power off")
+        check(self.p.level(0, 14) == 0 and self.p.level(2, 0) == 0, "off without the supply switched off")
+
     def cable(self):
         """A cable in and out: the question, no jump to 100 %, and music goes on."""
         self.start()
@@ -387,7 +412,7 @@ class Test:
         check(len(self.p.sound) > 0 and self.same(0, self.p.sound[0])[0] > 80000, "the music stopped")
 
 
-TESTS = ["off_and_on", "music", "keys_at_start", "card_change", "bluetooth", "games", "new_looks", "every_look", "cable", "hang", "crash",
+TESTS = ["off_and_on", "music", "keys_at_start", "card_change", "bluetooth", "games", "new_looks", "every_look", "settings", "cable", "hang", "crash",
          "dead_storage"]
 
 

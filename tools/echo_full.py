@@ -352,10 +352,12 @@ class Player(Echo):
     faults = False                           # True: a fault goes to the firmware's handler, as on a player
 
     def __init__(self, image, elf, emmc, sd=None):
-        names = subprocess.run(["arm-none-eabi-nm", elf], check=True, capture_output=True, text=True).stdout
-        self.sym = {}
-        for a, n in re.findall(r"^(\w+) \w (\S+)$", names, re.M):
-            self.sym.setdefault(re.sub(r"\.(lto_priv|constprop|part|isra).*", "", n), int(a, 16) & ~1)
+        names = subprocess.run(["arm-none-eabi-nm", "-S", elf], check=True, capture_output=True, text=True).stdout
+        self.sym, self.size = {}, {}
+        for a, size, kind, n in re.findall(r"^(\w+) (?:(\w+) )?(\w) (\S+)$", names, re.M):
+            n = re.sub(r"\.(lto_priv|constprop|part|isra).*", "", n)
+            if n not in self.sym:            # (a variable keeps its own address, code loses the Thumb bit)
+                self.sym[n], self.size[n] = int(a, 16) & (~0 if kind in "bBdD" else ~1), int(size or "4", 16)
         code = subprocess.run(["arm-none-eabi-objdump", "-d", elf], check=True, capture_output=True, text=True).stdout
         irq_on = sorted({int(a, 16) for a in re.findall(r"^ *(\w+):.*\t(?:cpsie\ti|msr\tPRIMASK)", code, re.M)})
         wfi = sorted({int(a, 16) for a in re.findall(r"^ *(\w+):.*\twfi", code, re.M)})
@@ -562,6 +564,14 @@ class Player(Echo):
         else:
             self.misc[DMA, 0x3A0] &= ~(1 << b["ch"])
             self.block, self.block_end = None, NEVER
+
+    def get(self, name):
+        """A 32-bit variable of the firmware, by its name; a byte for a uint8_t."""
+        n = self.size.get(name, 4)
+        return int.from_bytes(self.uc.mem_read(self.sym[name], n), "little", signed=n == 4)
+
+    def put(self, name, v):
+        self.uc.mem_write(self.sym[name], struct.pack("<I", v & 0xFFFFFFFF))
 
     def text(self):
         """The firmware's log, as far as its memory still has it."""

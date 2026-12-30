@@ -27,6 +27,10 @@ typedef struct {
     uint16_t left_min;           /* minutes left, 0 = not known */
 } power_battery_t;
 
+/* The sleep timer (the ECHO): minutes left, 0 off. power_sleep_next(): off, 15, 30, 60, 90 minutes, off. */
+unsigned power_sleep_left(void);
+void power_sleep_next(void);
+
 enum { POWER_NONE = 0, POWER_OFF_IDLE, POWER_OFF_BATTERY };
 
 void power_init(void);           /* after config_load(): the backlight at g_cfg.brightness */

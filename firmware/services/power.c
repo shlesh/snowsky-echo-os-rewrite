@@ -226,6 +226,25 @@ void power_usb_supply_off(int off)
     s_supply_off = off;
 }
 
+#if PANEL_ECHO
+static uint8_t s_sleep;                  /* quarters of an hour, 0: off */
+static uint32_t s_sleep_ms;
+
+unsigned power_sleep_left(void)
+{
+    uint32_t gone = (time_ms() - s_sleep_ms) / 1000u, all = s_sleep * 900u;
+
+    return !s_sleep ? 0 : gone >= all ? 1u : (all - gone + 59u) / 60u;
+}
+
+void power_sleep_next(void)
+{
+    s_sleep = (uint8_t)(!s_sleep ? 1 : s_sleep == 1 ? 2 : s_sleep >= 6 ? 0 : s_sleep + 2);
+    s_sleep_ms = time_ms();
+    log_printf("ui: sleep timer %u min", s_sleep * 15u);
+}
+#endif
+
 int power_poll(int playing, int usb_session)
 {
     uint32_t now = time_ms(), screen_s = config_screen_off_s(), off_min = config_auto_off_min();
@@ -257,6 +276,13 @@ int power_poll(int playing, int usb_session)
         log_printf("bat: %u mV, below %u mV %u times: power off", s_bat.mv, LOW_MV, LOW_COUNT);
         return POWER_OFF_BATTERY;
     }
+#if PANEL_ECHO
+    if (s_sleep && !usb_session && now - s_sleep_ms >= s_sleep * 900000u) {
+        s_sleep = 0;
+        log_printf("ui: sleep timer: power off");
+        return POWER_OFF_IDLE;
+    }
+#endif
     if (off_min && !playing && !vbus && now - s_idle_ms >= off_min * 60000u) {
         log_printf("ui: auto power off after %u min idle", (unsigned)off_min);
         return POWER_OFF_IDLE;

@@ -210,6 +210,24 @@ void power_brightness_changed(void)
         g_sim_backlight = g_cfg.brightness ? g_cfg.brightness : 8;
 }
 
+#if PANEL_ECHO
+static unsigned s_sleep;                 /* (shown, but the window stays open: the real one is tested on the ECHO in software) */
+static uint32_t s_sleep_ms;
+
+unsigned power_sleep_left(void)
+{
+    unsigned gone = (sim_now_ms() - s_sleep_ms) / 60000u;
+
+    return s_sleep > gone ? s_sleep - gone : 0;
+}
+
+void power_sleep_next(void)
+{
+    s_sleep = !s_sleep ? 15 : s_sleep == 15 ? 30 : s_sleep >= 90 ? 0 : s_sleep + 30;
+    s_sleep_ms = sim_now_ms();
+}
+#endif
+
 /* The screen-off timer as on the device. Auto power-off is left out: the window would close. */
 int power_poll(int playing, int usb_session)
 {

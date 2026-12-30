@@ -1508,6 +1508,9 @@ void ap_ui_loop(void)
     if (g_cfg.eq == 8)               /* Headphone: its GILB/EQ/ file read for core B (ui/eq_page.c) */
         ap_eq(-3, 0);
     cpuclk_boot();               /* the CPU point record of this build's earlier boots (services/cpuclk.h) */
+#if PANEL_ECHO
+    ap_npx_first();
+#endif
     g_lib.data = g_cfg.libdata;
     ap_lib_boot();               /* the library: Internal's index read, its refresh asked for if due */
     log_flush_async("boot");     /* (on the disk within a few passes: not ahead of the first frame) */

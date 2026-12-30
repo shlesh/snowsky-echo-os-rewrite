@@ -64,6 +64,7 @@ void rg_read(const fs_ref_t *ref, int kind, int32_t g[2]);
  * ap_npx_draw: 1 when the view (not Cover) was drawn; 0: Now Playing draws the cover.
  * ap_npx_tick: the Lyrics view's tick when the overlay is in the window (never loads it). */
 void ap_npx_next(void);
+void ap_npx_first(void);                 /* the ECHO: the view the settings say (g_cfg.show[SH_VIEW]) */
 int ap_npx_draw(void);
 struct lay_el;
 const struct lay_el *np_live(void);   /* ui/screens.c: the cover view's live spectrum ([np]'s bar), NULL */

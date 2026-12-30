@@ -642,6 +642,10 @@ static int npx_ok(void)
 
 static uint8_t s_npv;                /* Now Playing's view (NPV_*): kept across tracks */
 
+#if PANEL_ECHO
+void ap_npx_first(void) { s_npv = g_cfg.show[SH_VIEW]; }   /* Settings > Display > Now Playing shows; and at power-on */
+#endif
+
 void ap_npx_next(void)
 {
     s_npv = (uint8_t)((s_npv + 1u) % NPV_COUNT);

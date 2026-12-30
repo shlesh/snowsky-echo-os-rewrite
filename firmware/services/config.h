@@ -19,7 +19,11 @@
  * giving BA_ROW its own letter ('z'), never in between. */
 enum {
     BA_NONE = 0, BA_LOUDER, BA_QUIETER, BA_NEXT, BA_PREV, BA_PLAY, BA_NP, BA_OPTIONS, BA_HOME, BA_BACK,
-    BA_VIEW, BA_FAV, BA_MODE, BA_THEME, BA_SCREEN, BA_LOCK, BA_N,
+    BA_VIEW, BA_FAV, BA_MODE, BA_THEME, BA_SCREEN, BA_LOCK,
+#if PANEL_ECHO
+    BA_SLEEP,
+#endif
+    BA_N,
     BA_ROW = BA_N                /* menus, PLAY held: what the list itself does with it */
 };
 /* g_cfg.btn's places: Now Playing's (a press, then its hold), then the menus' */
@@ -45,8 +49,11 @@ enum { CFG_RESUME_OFF = 0, CFG_RESUME_FOLDER, CFG_RESUME_TRACK };
 enum { CFG_DAC_BATTERY = 0, CFG_DAC_CHARGE = 1, CFG_DAC_POWER_ONLY = 2 };
 #define CFG_VOLUME_MUTE (-128)
 
-/* What the ECHO's screens show (config_t.show): LIVE 0 the spectrum on Now Playing, 1 not */
-enum { SH_LIVE, SH_N };
+/* The ECHO's own settings (config_t.show, 0: as it came). New ones go to the end (the settings file: a letter each).
+ * LIVE 0 the spectrum on Now Playing, 1 not; HOME .. 1: Home does not list Library, Queue, Bluetooth, USB, Games;
+ * VIEW what Now Playing starts with (ui/np_extra.h NPV_*); STEP a volume press: 1, 2, 3 dB; LIMIT the volume's top:
+ * 0, -10, -20, -30 dB (not over Bluetooth: there the headphones have their own volume) */
+enum { SH_LIVE, SH_HOME, SH_VIEW = SH_HOME + 5, SH_STEP, SH_LIMIT, SH_N };
 
 typedef struct {
     uint8_t play;                /* services/queue.h Q_* */

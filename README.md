@@ -46,6 +46,8 @@ build/sim/rechord_sim_echo build/sim/internal.img
 - [x] Volume - moves up in lists by default (Settings, Buttons)
 - [x] Every button can be given another action, for a press and for a hold (Settings, Buttons; [docs/KEYS.md](docs/KEYS.md))
 - [x] Hold time and scroll speed settings
+- [x] Sleep timer (hold POWER, or give it to a button), volume step and volume limit (Settings, Playback)
+- [x] What Home lists, which view Now Playing starts with, the live spectrum on or off (Settings, Display)
 - [x] 26 themes (Settings, Display, Theme; the screen shows each one while you scroll), Cyberpunk first
 - [x] Looks as files: colours and whole screens in one text file, copied from a card to the player
       ([docs/MAKE_A_LOOK.md](docs/MAKE_A_LOOK.md))

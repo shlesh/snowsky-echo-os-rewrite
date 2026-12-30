@@ -130,7 +130,7 @@ static void test_buttons(void)
         CHECK(g_cfg.btn[i] == (i * 5 + 3) % BA_N);
     CHECK(g_cfg.btn[BTN_M_PLAY_HOLD] == BA_ROW && g_cfg.hold == 2 && g_cfg.scroll == 0);
 
-    file_put("buttons=z~aq\nhold=x\nscroll=9\n");          /* wrong letters: those places' defaults */
+    file_put("buttons=z~ay\nhold=x\nscroll=9\n");          /* wrong letters: those places' defaults */
     CHECK(config_load() == 0);
     CHECK(g_cfg.btn[0] == g_btn_def[0] && g_cfg.btn[1] == g_btn_def[1] && g_cfg.btn[2] == BA_NONE);
     CHECK(g_cfg.btn[3] == g_btn_def[3] && g_cfg.btn[4] == g_btn_def[4]);
@@ -139,10 +139,31 @@ static void test_buttons(void)
     CHECK(config_load() == 0 && g_cfg.btn[BTN_N - 1] == BA_LOUDER && g_cfg.hold == 1);
 }
 
+/* The ECHO's own settings: kept, not written while they are as they came, and never beyond what there is to choose. */
+static void test_show(void)
+{
+    static const uint8_t most[SH_N] = { 1, 1, 1, 1, 1, 1, 3, 2, 3 };
+
+    file_put("volume=-20\n");
+    CHECK(config_load() == 0 && config_save() == 0 && !file_has("show="));
+    for (int i = 0; i < SH_N; i++)
+        CHECK(g_cfg.show[i] == 0);
+    memcpy(g_cfg.show, most, sizeof most);
+    CHECK(config_save() == 0 && file_has("show=bbbbbbdcd\n"));
+    CHECK(config_load() == 0 && !memcmp(g_cfg.show, most, sizeof most));
+    file_put("show=ccccccedezzzzzzzzzzzzzzzzzzzz\n");      /* one too many everywhere, and too long */
+    CHECK(config_load() == 0);
+    for (int i = 0; i < SH_N; i++)
+        CHECK(g_cfg.show[i] == 0);
+    file_put("show=b\n");                                   /* (from an older version: the rest as it came) */
+    CHECK(config_load() == 0 && g_cfg.show[0] == 1 && g_cfg.show[1] == 0 && g_cfg.show[SH_N - 1] == 0);
+}
+
 /* Every text at its longest and nothing at its default: the file must still fit config_save()'s buffer. */
 static void test_longest(void)
 {
     config_reset();
+    memset(g_cfg.show, 1, sizeof g_cfg.show);
     memset(g_cfg.browse, 'b', sizeof g_cfg.browse - 1);
     memset(g_cfg.track, 't', sizeof g_cfg.track - 1);
     memset(g_cfg.layout[0], 'l', sizeof g_cfg.layout[0] - 1);
@@ -160,7 +181,7 @@ static void test_longest(void)
         struct stat st;
 
         CHECK(stat(FILE_ON_HOST, &st) == 0);
-        printf("longest settings file: %d of 1023 bytes\n", (int)st.st_size);
+        printf("longest settings file: %d of 1151 bytes\n", (int)st.st_size);
     }
 }
 
@@ -174,6 +195,7 @@ int main(void)
     test_pc_changed_a_value();
     test_pc_deleted_the_file();
     test_buttons();
+    test_show();
     test_longest();
 
     printf("test_config: %d checks, %d failures\n", s_checks, s_failures);
