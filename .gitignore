@@ -1,0 +1,16 @@
+# Build output
+build/
+__pycache__/
+*.py[cod]
+
+# Player firmware: copyrighted, never committed
+stock/
+*.IMG
+*.img
+*.zip
+
+# Music and simulator disks
+*.flac
+*.mp3
+*.wav
+.DS_Store
