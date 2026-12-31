@@ -108,8 +108,11 @@ const fsx_api_t *fsx_api(void);
 #define s_leaf_missing fst_leaf_missing
 
 extern vol_t s_vol[FS_VOLUMES];
+#ifndef PANEL_ECHO
+#define PANEL_ECHO 0
+#endif
 #ifndef FS_HANDLES
-#define FS_HANDLES 8                 /* (fs_target.c: who holds them) */
+#define FS_HANDLES (PANEL_ECHO ? 10 : 8)   /* (the ECHO: the cover being made, services/cover.c) */
 #endif
 extern struct fs_file s_files[FS_HANDLES];
 extern uint32_t s_sec[128], s_sec_lba;

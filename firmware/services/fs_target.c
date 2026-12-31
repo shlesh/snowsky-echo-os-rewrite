@@ -1009,6 +1009,17 @@ fs_file_t *fs_open_ref(const fs_ref_t *r)
     return f;
 }
 
+#if PANEL_ECHO
+OVL_TEXT(cov) void fs_file_ref(const fs_file_t *f, fs_ref_t *r)
+{
+    memset(r, 0, sizeof *r);
+    r->clus = f->first;
+    r->size = f->size;
+    r->vol = (uint8_t)(f->v - s_vol);
+    r->flags = f->contig ? FS_REF_CONTIG : 0;
+}
+#endif
+
 int fs_ref_name(const fs_ref_t *r, char *out, unsigned long n)
 {
     const vol_t *v;

@@ -70,7 +70,7 @@ FW_SRCS := \
   services/config.c services/keyseq.c services/prg_api.c services/prg_list.c \
   services/lib_coll.c services/lib_io.c services/lib_sort.c services/lib_scan.c services/lib_dir.c \
   services/lib_build.c services/lib_idx.c services/lib_fsx.c services/lib_job.c services/lib_m3u.c \
-  services/lib_tags.c services/lib_plat.c services/lyrics.c services/tags_rg.c audio/rg_read.c \
+  services/lib_tags.c services/lib_plat.c $(if $(filter echo,$(BOARD)),services/cover.c services/cover_find.c services/jpeg.c) services/lyrics.c services/tags_rg.c audio/rg_read.c \
   services/clock_set.c services/wallclock.c services/selftest.c services/gilb_move.c ui/layout.c ui/layout_text.c ui/retro_tags.c \
   theme/theme.c theme/themes_builtin.c theme/theme_store.c theme/theme_file.c \
   player/player_audio.c \

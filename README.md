@@ -17,6 +17,8 @@ For fixes to the official firmware that already work today, such as the skipping
 
 ![Four looks from a file: Studio, Phosphor, Gallery and Night City](docs/images/looks.png)
 
+![The album grid and Now Playing with the songs' own covers, in three looks](docs/images/covers.png)
+
 **[Make your own look](docs/MAKE_A_LOOK.md)**: one text file with colours and screens, by hand or with an AI agent.
 
 ![Home with Games, Rowfall and Wallop in the simulator](docs/images/games.png)
@@ -49,6 +51,8 @@ build/sim/rechord_sim_echo build/sim/internal.img
 - [x] Sleep timer (hold POWER, or give it to a button)
 - [x] Volume step and limit, and as in the official firmware high gain and five digital filters (Settings, Playback)
 - [x] What Home lists, which view Now Playing starts with, the live spectrum on or off (Settings, Display)
+- [x] The covers inside your songs, in Now Playing and in the album grid, without preparing anything on a PC
+      ([docs/COVERS.md](docs/COVERS.md))
 - [x] Bluetooth: four remembered headphones with a volume each, changed over with one press; music pauses when they go
       and plays on when they are back ([docs/BLUETOOTH.md](docs/BLUETOOTH.md)). Tested in software only
 - [x] 26 themes (Settings, Display, Theme; the screen shows each one while you scroll), Cyberpunk first

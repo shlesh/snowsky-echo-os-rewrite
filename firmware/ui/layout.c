@@ -536,16 +536,23 @@ int lay_screen(int id)
     return 1;
 }
 
+#if PANEL_ECHO
+#include "services/cover.h"
+#define LAY_COVER_MAX 196
+#else
+#define LAY_COVER_MAX 112
+#endif
+
 /* ---- the drawing ------------------------------------------------------------------------------- */
 
-static struct { int16_t x, y, s; uint8_t tint, hi; uint16_t pal[32]; } C;   /* the cover being drawn */
+static struct { int16_t x, y, s; uint8_t tint, hi; int w; uint16_t pal[32]; } C;   /* the cover being drawn */
 
-/* The cover to C.s, nearest: C.hi reads cover112.rgb's rows from the file as each band is drawn (no
- * picture in RAM, as the album grid's covers: ui/nav.c), else g_np_cover (56 x 56). A row the file
+/* The cover to C.s, nearest: C.hi reads cover112.rgb's rows (or the song's own cover's: C.w a side) from the
+ * file as each band is drawn (no picture in RAM, as the album grid's covers: ui/nav.c), else g_np_cover (56 x 56). A row the file
  * won't give falls back to the 56 x 56 one, or grey without it. */
 static void cover_band(const display_band_t *b)
 {
-    uint16_t row[112];
+    uint16_t row[LAY_COVER_MAX];
     fs_file_t *f = C.hi ? fs_open_ref(&g_np_cover_hi) : NULL;
     long at = -1;                          /* the file's row in row[]; < -1: its position is unknown */
 
@@ -555,16 +562,16 @@ static void cover_band(const display_band_t *b)
         int w = 56, ok = g_np.cover & 1;
 
         if (C.hi) {
-            long sy = (long)(y - C.y) * 112 / C.s;
+            long sy = (long)(y - C.y) * C.w / C.s;
 
             if (sy != at) {
-                if (f && (sy == at + 1 || fs_seek(f, sy * 224) >= 0) && fs_read(f, row, 224) == 224)
+                if (f && (sy == at + 1 || fs_seek(f, sy * C.w * 2) >= 0) && fs_read(f, row, (unsigned long)C.w * 2) == C.w * 2)
                     at = sy;
                 else
                     at = -2;
             }
             if (at == sy)
-                src = row, w = 112, ok = 1;
+                src = row, w = C.w, ok = 1;
         }
         for (int x = b->cx0; x <= b->cx1; x++) {
             uint16_t p = ok ? src[(x - C.x) * w / C.s] : 0x2104;
@@ -683,7 +690,15 @@ static void draw_cover(const lay_el_t *e)
     const theme_t *t = T;
     int s = e->w;
 
+#if PANEL_ECHO
+    if (s != g_cov_side && s <= LAY_COVER_MAX) {   /* (its size: the songs' covers are made for it) */
+        g_cov_side = (uint8_t)s;
+        g_cov_new = 1;
+    }
+#endif
     if (g_np.cover) {
+        for (C.w = 8; C.w < LAY_COVER_MAX && (uint32_t)(C.w * C.w * 2) < g_np_cover_hi.size; C.w++)
+            ;
         C.x = e->x;
         C.y = e->y;
         C.s = (int16_t)s;

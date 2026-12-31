@@ -221,6 +221,8 @@ static int frame(jpg_t *j, int len)                         /* SOF */
     j->rgb |= (uint8_t)rgb;
     j->mcux = (uint16_t)((j->w + 8 * j->hmax - 1) / (8 * j->hmax));
     j->mcuy = (uint16_t)((j->h + 8 * j->vmax - 1) / (8 * j->vmax));
+    if ((uint32_t)j->mcux * j->mcuy > 400000u)       /* (100 megapixels: not a cover, and minutes of work) */
+        return -1;
     m = j->w < j->h ? j->w : j->h;
     for (j->n = 1; j->n < 8 && m * j->n < 10 * j->size; j->n = (uint8_t)(j->n * 2))   /* (a quarter more than asked) */
         ;

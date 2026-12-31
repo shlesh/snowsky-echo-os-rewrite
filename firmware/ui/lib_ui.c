@@ -28,6 +28,7 @@
 #include "services/lib_m3u.h"
 #include "services/queue.h"
 #include "services/config.h"
+#include "services/cover.h"
 #include "ui/layout.h"
 
 #define MINUS "\xE2\x88\x92"
@@ -620,6 +621,9 @@ static void root_act(int a, int i)
         break;
     case R_REFRESH:
         lib_request(s_vol, 1);
+#if PANEL_ECHO
+        g_cov_wipe = 1;                 /* (the covers too: made again as they are shown) */
+#endif
         nav_toast(ICON_UPDATE, TOAST_TEXT, "Reading every file of %s again", vol_title(s_vol));
         list_reload();
         break;
@@ -679,6 +683,7 @@ static int view_rd(ctx_t *c, int i, lib_row_t *r, int *sec)
 fs_ref_t g_grid_cover[4];
 int16_t g_grid_index[4] = { -1, -1, -1, -1 };
 
+#if !PANEL_ECHO
 static int grid_find(void *u, const char *name, const fs_ref_t *r)
 {
     if ((r->flags & FS_REF_DIR) || r->size != 56u * 56u * 2u || strcasecmp(name, "cover56.rgb"))
@@ -687,14 +692,20 @@ static int grid_find(void *u, const char *name, const fs_ref_t *r)
     return 1;
 }
 
-/* The cover56.rgb in the folder of album row x's first track, into slot i & 3. */
-static void grid_cover(int vol, int i, const lib_row_t *x)
+#endif
+
+/* The cover56.rgb in the folder of album row x's first track, into slot i & 3 (the ECHO: or the track's own). */
+static void grid_cover(int vol, int i, const lib_row_t *x, const char *album)
 {
     fs_ref_t *c = &g_grid_cover[i & 3];
     lib_row_t t;
 
     c->size = 0;
     g_grid_index[i & 3] = (int16_t)i;
+#if PANEL_ECHO
+    if (!rd(vol, LS_ALBTRK, x->a, &t))
+        ap_cov_grid(c, &t.ref, x->l1 ? album : "");     /* (x->s1 is t's now) */
+#else
     if (!rd(vol, LS_ALBTRK, x->a, &t)) {
         fs_ref_t d = { .clus = t.ref.pclus, .size = t.ref.psize, .vol = t.ref.vol,
                        .flags = (uint8_t)(FS_REF_DIR | ((t.ref.flags & FS_REF_PCONTIG) ? FS_REF_CONTIG : 0)) };
@@ -702,6 +713,7 @@ static void grid_cover(int vol, int i, const lib_row_t *x)
         if (fs_scan_ref(&d, grid_find, c) < 0)
             c->size = 0;
     }
+#endif
 }
 
 static void view_row(int i, row_t *r)
@@ -756,7 +768,7 @@ static void view_row(int i, row_t *r)
         r->flags = R_CHEV;
         put(r->text, sizeof r->text, x.s1, "Unknown album");
         if (nav_top() == &pg_lgrid) {        /* (the grid: the cover, and the year) */
-            grid_cover(c->vol, i, &x);
+            grid_cover(c->vol, i, &x, r->text);
             snprintf(r->value, sizeof r->value, x.year ? "%u" : "", x.year);
             break;
         }
@@ -863,6 +875,12 @@ static void view_tick(void)
     ctx_t *c = C();
 
     c->cur = nav_cursor();
+#if PANEL_ECHO
+    if (g_cov_new && nav_top() == &pg_lgrid) {
+        g_cov_new = 0;
+        list_reload();
+    }
+#endif
     if (g_lib.changed != s_changed && c->kind != V_LIST) {
         int k = nav_find(&pg_lroot);
 

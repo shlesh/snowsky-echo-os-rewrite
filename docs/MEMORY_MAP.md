@@ -22,7 +22,7 @@ overlays in windows at 0x0307A008, 0x0307BF08, 0x0308B638). Sources: `firmware/f
 | **0x03040000..0x03043800** | **14 KiB** | **the modes' window (OVL_WIN)**: one overlay at a time (usbdac, usbout, dev, libtag, npx) | round6 |
 | **0x03043800..0x03045800** | **8 KiB** | **the file system's window (OVL_FS)**: the file-system writer's overlay (fsw) alone, never evicted | sd-rw, round6 |
 | **0x03045800..0x0304C400** | **27 KiB** | **the library's window (OVL_LIB)**: the music library (lib) alone, never evicted | library, round6; lib-slices (was 38 KiB to 0x0304F000); 1 KiB from OVL_LPH 2026-12-10 |
-| **0x0304C400..0x0304F000** | **11 KiB** | **the library's phase window (OVL_LPH)**: the library job's walk (lwalk) or its build (lbuild), swapped by the job only, between its phases; also layb and prg | lib-slices (carved from the library's own 38 KiB) |
+| **0x0304C400..0x0304F000** | **11 KiB** | **the library's phase window (OVL_LPH)**: the library job's walk (lwalk) or its build (lbuild), swapped by the job only, between its phases; also layb, prg and cov | lib-slices (carved from the library's own 38 KiB) |
 | 0x0304F298.. | | the loaded image (IMG offset 0; the payload from 0x0304F490) | docs/HANDOVER.md "PHASE A AUDIT RESULT" |
 | 0x03050000..0x03077820 | 161824 B | FW_CODE: vectors, code, read-only data, the .data load image; executes in place | firmware_ap.ld |
 | 0x03077900..0x0308FF00 | 99840 B | the fonts window ("fonts" module, 92472 B, loaded at boot) | drivers/text_load.c |
@@ -65,6 +65,7 @@ go in an overlay (or free code) first, before the space is gone rather than afte
 | libtag | ov_ltag | the library's extended tag reader (`services/lib_tags.c`) | the walk, for a file's tags (the basic resident reader while USB-C earphones hold the window) |
 | npx | ov_npx | Now Playing's Lyrics and Up Next views (`ui/np_extra.c`), the lyrics reader (`services/lyrics.c`), the boot splash, and ReplayGain's tag reader (`audio/rg_read.c`, `services/tags_rg.c`); their lyrics (4 KB) and names stay resident in .bss | Now Playing's BACK tap, then each redraw of those views; each track's queueing (ReplayGain) (`startup/ap_ovl.c` ap_npx_*, audio_rg_read; not while USB-C earphones are on) |
 | lwalk, lbuild (phase window) | ov_lwalk, ov_lbld | the library job's walk (`services/lib_scan.c`, `lib_dir.c`) and build (`services/lib_build.c`, `lib_sort.c`): one at a time, its job in one phase at a time | `services/lib_job.c` phase(): at a phase's start (two loads a job: ~0.4 ms each in QEMU's eMMC, 1.3 ms SD NAND) |
+| cov (phase window; the ECHO only) | ov_cov | the songs' covers ([COVERS.md](COVERS.md)): `services/cover.c`, `cover_find.c`, `jpeg.c`. It works in the first 28 KB of the shared buffer (`services/scratch.h`), only while the library's job is idle, and starts over when something else used it | `startup/ap_ovl.c` ap_cov_*: a new song, the album grid's rows, and every pass while a cover is being made |
 | fsw (second window) | ov_fsw | the file-system writer's cold half (`services/fs_write_ext.c`): exFAT writes, new long names on FAT, mkdir, rename, fs_remove, fs_stat | `services/fs_target.c` through `fsx_api()` (`startup/ap_ovl.c`), at the first write that needs it |
 
 How it works:

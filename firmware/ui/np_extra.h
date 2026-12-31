@@ -24,7 +24,8 @@ typedef struct {
 extern np_now_t g_np;
 extern const uint16_t k_hues[8];       /* a cover's place without a cover: its colours (ui/screens.c) */
 extern uint16_t g_np_cover[56 * 56];   /* the album cover (cover56.rgb) when g_np.cover & 1 (ui/screens.c) */
-extern fs_ref_t g_np_cover_hi;         /* its cover112.rgb (112 x 112, read as drawn) when g_np.cover & 2 */
+extern fs_ref_t g_np_cover_hi;         /* its cover112.rgb (112 x 112, read as drawn) when g_np.cover & 2; the ECHO:
+                                        * or the song's own at the layout's size (services/cover.h) */
 
 typedef struct {
     void (*draw)(int v);               /* the body (BODY_Y .. the band) of view v */
@@ -36,6 +37,7 @@ typedef struct {
 long npx_queue(int op);
 /* The grid's covers (ui/lib_ui.c fills them as it gives Library > Albums' rows; ui/nav.c PK_GRID draws
  * them): slot i & 3 holds row g_grid_index[slot]'s cover56.rgb, size 0 when it has none. */
+#define GRID_COVER 84                  /* a cover's side in the ECHO's grid */
 extern fs_ref_t g_grid_cover[4];
 extern int16_t g_grid_index[4];
 /* startup/ap_ovl.c: QUEUE.BIN. op 0 save, 1 load (the time to resume at; < 0: none), 2 check after a

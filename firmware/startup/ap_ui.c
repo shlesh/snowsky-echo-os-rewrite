@@ -11,6 +11,7 @@
 #include "drivers/clock.h"
 #include "drivers/display.h"
 #include "drivers/emmc.h"
+#include "services/cover.h"
 #include "drivers/panel_io.h"
 #include "drivers/usb_msc.h"
 #include "services/sdcard.h"
@@ -1703,6 +1704,9 @@ void ap_ui_loop(void)
         panel_io_poll();                 /* the VOP trial's marker cleared after 5 s of frames */
         ap_bg_poll();                    /* queued writes, the log, the settings: never waits (ap_bg.c) */
         queue_due_poll();                /* QUEUE.BIN a screen-off put off: at the pause */
+#if PANEL_ECHO
+        ap_cov_poll();                   /* the songs' covers: 3 ms, on the same terms (cover.c) */
+#endif
         ap_lib_poll();                  /* the library's job: 3 ms, only with audio headroom (lib_job.c) */
         switch (power_poll(player_get_state() == PLAYER_PLAYING, 0)) {
         case POWER_OFF_IDLE:

@@ -728,20 +728,22 @@ static uint16_t s_gpal[32];                /* (dark: the text .. light: the back
 
 OVL_TEXT(viz) static void grid_cover(const display_band_t *b)
 {
-    uint16_t rows[16 * 56];                    /* (a band's rows of one cover: 1.8 KB of stack) */
-    int s = PANEL_ECHO ? b->x1 - b->x0 + 1 : 56;            /* its size on the screen */
-    int a = (b->ya - b->y0) * 56 / s, n = ((b->yb - b->y0) * 56 / s - a + 1) * 112;         /* its bytes for this band */
-    fs_file_t *f = fs_open_ref(&g_grid_cover[b->arg & 3u]);
-    int ok = f && n <= (int)sizeof rows && fs_seek(f, (long)a * 112) >= 0 && fs_read(f, rows, (unsigned long)n) == n;
+    const fs_ref_t *c = &g_grid_cover[b->arg & 3u];
+    int w = PANEL_ECHO && c->size != 56u * 56u * 2u ? GRID_COVER : 56;
+    uint16_t rows[16 * (PANEL_ECHO ? GRID_COVER : 56)];      /* (a band's rows of one cover: 2.7 KB of stack) */
+    enum { s = PANEL_ECHO ? GRID_COVER : 56 };              /* its size on the screen */
+    int a = (b->ya - b->y0) * w / s, n = ((b->yb - b->y0) * w / s - a + 1) * w * 2;         /* its bytes for this band */
+    fs_file_t *f = fs_open_ref(c);
+    int ok = f && n <= (int)sizeof rows && fs_seek(f, (long)a * w * 2) >= 0 && fs_read(f, rows, (unsigned long)n) == n;
 
     if (f)
         fs_close(f);
     for (int y = b->ya; y <= b->yb; y++) {
         uint16_t *row = b->band + (y - b->band_y) * DISPLAY_W;
-        const uint16_t *src = rows + ((y - b->y0) * 56 / s - a) * 56;
+        const uint16_t *src = rows + ((y - b->y0) * w / s - a) * w;
 
         for (int x = b->cx0; x <= b->cx1; x++) {
-            uint16_t p = ok ? src[(x - b->x0) * 56 / s] : 0x2104;
+            uint16_t p = ok ? src[(x - b->x0) * w / s] : 0x2104;
 
             if (s_gtint)
                 p = s_gpal[((p >> 11) * 8u * 77u + ((p >> 5) & 63u) * 4u * 150u + (p & 31u) * 8u * 29u) >> 11];
@@ -756,7 +758,7 @@ OVL_TEXT(viz) void nav_grid_draw(void)
     const ent_t *e = top();
     const int y0 = GRID_Y0, ch = GRID_CH;
 #if PANEL_ECHO                            /* (covers half as big again: 84 px) */
-    const int cs = ch - 13, cm = 6;
+    enum { cs = GRID_COVER, cm = 6 };
 #else
     const int cs = 56, cm = 8;
 #endif
@@ -786,7 +788,7 @@ OVL_TEXT(viz) void nav_grid_draw(void)
 
         if (sel)
             ui_sel(x + 2, y + 1, GRID_CW - 4, ch - 2, t->sel_bg);
-        if (cv->size == 56u * 56u * 2u && g_grid_index[(e->top + s) & 3] == e->top + s) {
+        if (cv->size && g_grid_index[(e->top + s) & 3] == e->top + s) {
             if (r && sel)                      /* (Retro: a tinted cover's frame on the cursor's cell) */
                 ui_frame_rect(x + 6, y + cm - 2, cs + 4, cs + 4, t->sel_text);
             display_custom(x + 8, y + cm, x + 7 + cs, y + cm + cs - 1, grid_cover, (uint32_t)((e->top + s) & 3), 1);

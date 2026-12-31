@@ -136,7 +136,7 @@ OVL_TEXT(lay) static int mac_of(const char *v, uint8_t *m)
 #define TEXT_MAX (PANEL_ECHO ? 1344 : 1152)
 
 #if PANEL_ECHO
-OVL_RODATA(lay) static const uint8_t k_show[SH_N] = { 2, 2, 2, 2, 2, 2, 4, 3, 4, 2, 2, 5, 2, 4 };
+OVL_RODATA(lay) static const uint8_t k_show[SH_N] = { 2, 2, 2, 2, 2, 2, 4, 3, 4, 2, 2, 5, 2, 4, 2 };
 #endif
 
 OVL_TEXT(lay) static void set(const char *k, const char *v)

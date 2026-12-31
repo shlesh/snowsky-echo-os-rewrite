@@ -54,8 +54,10 @@ enum { CFG_DAC_BATTERY = 0, CFG_DAC_CHARGE = 1, CFG_DAC_POWER_ONLY = 2 };
  * VIEW what Now Playing starts with (ui/np_extra.h NPV_*); STEP a volume press: 1, 2, 3 dB; LIMIT the volume's top:
  * 0, -10, -20, -30 dB (not over Bluetooth: there the headphones have their own volume); LOST 0 pause when the
  * headphones go and play on when they are back, 1 not; BTKEYS 1: the headphones' own buttons do nothing; FILTER, GAIN:
- * the sound chips' (drivers/dac_cs43131.c dac_options); ANIM what moves in lists (ui/nav.c). config.c k_show has how many choices each one has */
-enum { SH_LIVE, SH_HOME, SH_VIEW = SH_HOME + 5, SH_STEP, SH_LIMIT, SH_LOST, SH_BTKEYS, SH_FILTER, SH_GAIN, SH_ANIM, SH_N };
+ * the sound chips' (drivers/dac_cs43131.c dac_options); ANIM what moves in lists (ui/nav.c); COVERS 1: only the folders' ready-made ones,
+ * not the songs' own (services/cover.c). config.c k_show has how many choices each one has */
+enum { SH_LIVE, SH_HOME, SH_VIEW = SH_HOME + 5, SH_STEP, SH_LIMIT, SH_LOST, SH_BTKEYS, SH_FILTER, SH_GAIN, SH_ANIM, SH_COVERS,
+       SH_N };
 
 /* Headphones used before bt_mac's (the ECHO: bt_more=<address> <dB> <name>, a line each, the last used first) */
 #define BT_MORE 3

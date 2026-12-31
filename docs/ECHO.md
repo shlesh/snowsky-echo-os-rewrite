@@ -53,6 +53,7 @@ release:
 | music | FLAC at 44.1 kHz 16 bit, FLAC at 96 kHz 24 bit and WAV at 48 kHz, one after the other: every sample as in the file |
 | fast_clock | FLAC at 192 kHz 24 bit: the switch to the fast clock and back, its self-test, a PLL that does not lock, a start that ended in the middle of a switch, a storage without room for the record |
 | moving | a name too long for its row runs to its end and starts again, the row that the cursor leaves glows out, nothing moves with the screen off or with Settings > Display > Animations off |
+| covers | the picture inside a song, the folder's, a damaged one: made while the music plays without a gap, in Now Playing and in the album grid, kept for the next start |
 | card_change | a card is put in, plays, is pulled out in the middle of the song, and put back |
 | off_and_on | a setting is kept, the storage passes `fsck`, the library is not read again |
 | headphones | a stand-in Bluetooth module with two headphones: connect, change over, one goes and comes back, their buttons, a volume for each, all kept over a switch-off |

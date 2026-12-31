@@ -55,6 +55,34 @@ BAD = (("A noise.txt", NOISE), ("A empty.txt", b""), ("A huge.txt", b"text=#0000
         b"cover 470 210 900\nbar 1 1 9999 9999 kind=spectrum\n[list]\nrow 99\nlabel 9 9 9 font=\n"))
 
 
+# four squares: a cover's corners, clockwise from the top left
+RED, GREEN, BLUE, WHITE = "0xE01020", "0x10C030", "0x2030E0", "0xF0F0F0"
+ART = {"own": (RED, GREEN, WHITE, BLUE), "folder": (WHITE, BLUE, RED, GREEN)}
+
+
+def art(d, songs):
+    """Songs with a cover inside (01), with none (02, 03: the folder has one) and with one that is damaged (04)."""
+    for name, c in ART.items():
+        w = 700
+        run("ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "color=%s:s=%dx%d,%s" % (c[0], w, w, ",".join(
+            "drawbox=%d:%d:%d:%d:%s:fill" % (x * w // 2, y * w // 2, w // 2, w // 2, c[n])
+            for n, x, y in ((1, 1, 0), (2, 1, 1), (3, 0, 1)))), "-frames:v", 1, "-q:v", 3, os.path.join(d, name + ".jpg"))
+    with open(os.path.join(d, "own.jpg"), "rb") as f:
+        b = bytearray(f.read())
+    b[len(b) // 3:len(b) // 3 + 3000] = bytes((i * i * 7 + i * 3) & 255 for i in range(3000))
+    with open(os.path.join(d, "bad.jpg"), "wb") as f:
+        f.write(b)
+    out = os.path.join(d, "art")
+    os.mkdir(out)
+    for n, (pic, album) in enumerate((("own", "First"), (None, "Second"), (None, None), ("bad", "Fourth"))):
+        src = songs[min(n, 2) if n < 3 else 0]
+        to = os.path.join(out, "%02d%s" % (n + 1, os.path.splitext(src)[1]))
+        run("ffmpeg", "-loglevel", "error", "-y", "-i", src, *(("-i", os.path.join(d, pic + ".jpg"), "-map", "0:a", "-map", "1:v",
+            "-disposition:v", "attached_pic") if pic else ()), "-c", "copy", *(("-metadata", "album=" + album) if album else ()), to)
+    run("cp", os.path.join(d, "folder.jpg"), os.path.join(out, "Folder.jpg"))
+    return [os.path.join(out, n) for n in sorted(os.listdir(out)) if not n.startswith("04")], [os.path.join(out, "04.flac")]
+
+
 LONG = "Several words more than fit in one row of this screen, however small the letters are made"
 
 
@@ -71,6 +99,11 @@ def prepare(d):
     run("mmd", "-i", "%s@@%d" % (os.path.join(d, "fast.img"), PART * 512), "::/" + LONG)
     del songs[3:]
     disk(os.path.join(d, "music.img"), SECTORS - MUSIC, PART, "Music", songs)
+    with_art, damaged = art(d, songs)
+    disk(os.path.join(d, "art.img"), SECTORS - MUSIC, PART, "Music", with_art)
+    at = "%s@@%d" % (os.path.join(d, "art.img"), PART * 512)
+    run("mmd", "-i", at, "::/Odd")
+    run("mcopy", "-i", at, *damaged, "::/Odd/")
     card = os.path.join(d, "card.img")
     disk(card, 16 * 2**21, 0, "Rock", songs[:1])
     run("cp", "--sparse=always", card, os.path.join(d, "looks.img"))
@@ -520,7 +553,59 @@ class Test:
         check(flat(1) == sel and row(1) == first, "not on the long name")
         self.wait(5000)
         text = subprocess.run(["mtype", "-i", self.after(), "::/GILB.TXT"], capture_output=True, text=True).stdout
-        check("show=" + "a" * 13 + "d" in text.split("\n"), "GILB.TXT: " + text)
+        check("show=" + "a" * 13 + "da" in text.split("\n"), "GILB.TXT: " + text)
+
+    def corners(self, x, y, side):
+        """The colours in the middle of a cover's four quarters, as names in ART's order; None: no colour of these."""
+        px = struct.unpack(">%dH" % (len(self.p.frame) // 2), self.p.frame)
+        out = []
+        for a, b in (1, 1), (3, 1), (3, 3), (1, 3):
+            c = px[480 * (y + b * side // 4) + x + a * side // 4]
+            rgb = (c >> 11) * 255 // 31, (c >> 5 & 63) * 255 // 63, (c & 31) * 255 // 31
+            near = [k for k in (RED, GREEN, BLUE, WHITE)
+                    if max(abs(int(k[2 + 2 * i:4 + 2 * i], 16) - rgb[i]) for i in range(3)) <= 14]
+            out.append(near[0] if near else None)
+        return tuple(out)
+
+    def covers(self):
+        """The cover inside a song, the folder's for songs without, none from a damaged one: made while the music plays
+        without a gap, shown in Now Playing and in the album grid, and kept for the next start."""
+        self.music_img = "art.img"
+        self.start()
+        self.press("dn play play play play")
+        self.wait(4000, lambda: "cover: " in self.p.text())
+        self.wait(200)
+        self.shot("own")
+        check(self.corners(14, 38, 132) == ART["own"], "the song's own cover: %s" % (self.corners(14, 38, 132),))
+        self.said("132 from the song")
+        self.wait(5000, lambda: len(self.p.sound) == 2)
+        self.wait(1900, lambda: "from the folder" in self.p.text())
+        self.wait(200)
+        self.shot("folder")
+        check(self.corners(14, 38, 132) == ART["folder"], "the folder's cover: %s" % (self.corners(14, 38, 132),))
+        self.said("132 from the folder")
+        self.wait(9000, lambda: len(self.p.sound) == 3 and self.p.block is None)
+        for i in range(3):
+            got, want = self.same(i, self.p.sound[i])
+            check(got == want, "song %d: %d samples of %d" % (i + 1, got, want))
+        check("underrun" not in self.log(), "an underrun")
+        at = self.after()
+        files = subprocess.run(["mdir", "-/", "-b", "-i", at, "::/GILB/COVERS"], capture_output=True, text=True).stdout.split()
+        check(sum(f.endswith(".132") for f in files) == 3, "kept: %s" % files)
+        self.new = {k: v for k, v in self.p.emmc.m.new.items() if k >= self.f.MUSIC}
+        self.start()                             # again: they are there at once
+        self.press("dn play play play play")
+        check(self.corners(14, 38, 132) == ART["own"], "the cover that was kept: %s" % (self.corners(14, 38, 132),))
+        check("cover:" not in self.log(), "made again")
+        self.press("back back back back", gap=250)
+        self.press("up up play up play", gap=300)     # Library, Albums
+        self.wait(6000, lambda: self.p.text().count(".84 ") == 4)
+        self.wait(300)
+        self.shot("grid")
+        grid = [self.corners(x + 8, y + 32, 84) for y in (0, 97) for x in (0, 240)]
+        check(grid.count(ART["own"]) == 1 and grid.count(ART["folder"]) == 2 and (None,) * 4 in grid, "the grid: %s" % grid)
+        self.said("84 none in the folder")       # (the damaged one)
+        self.after()
 
     def cable(self):
         """A cable in and out: the question, no jump to 100 %, and music goes on."""
@@ -609,7 +694,7 @@ class Test:
         check(self.p.bt.link == a and self.p.get("s_vol_db") == -42, "not connected again after the start")
 
 
-TESTS = ["off_and_on", "music", "fast_clock", "keys_at_start", "card_change", "bluetooth", "headphones", "games", "new_looks", "every_look", "settings", "moving", "cable", "hang", "crash",
+TESTS = ["off_and_on", "music", "fast_clock", "keys_at_start", "card_change", "bluetooth", "headphones", "games", "new_looks", "every_look", "settings", "moving", "covers", "cable", "hang", "crash",
          "dead_storage"]
 
 

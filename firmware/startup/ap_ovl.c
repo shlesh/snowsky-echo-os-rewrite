@@ -34,6 +34,8 @@
 #include "services/fs_target_int.h"
 #include "services/lib.h"
 #include "services/fs_target.h"
+#include "services/cover.h"
+#include "drivers/emmc.h"
 #include "ui/np_extra.h"
 #include "ui/layout.h"
 #include "services/config.h"
@@ -72,6 +74,9 @@ const ovl_desc_t ovl_desc[OVL_COUNT] = {
     [OVL_LAY]    = { "ov_lay", "Layout", NULL, 0 },
     [OVL_LAYB]   = { "ov_layb", "Layout", NULL, 3 },
     [OVL_PRG]    = { "ov_prg", "Programs", NULL, 3 },
+#if PANEL_ECHO
+    [OVL_COV]    = { "ov_cov", "Covers", NULL, 3 },
+#endif
 };
 
 /* The USB interrupt goes wherever usb_irq_hook points (drivers/usb_msc_rknanoc.c): the USB DAC's
@@ -314,6 +319,51 @@ void ap_programs(void)               /* Home > Games */
     }
     ovl_run(OVL_PRG, 0);
 }
+
+#if PANEL_ECHO
+/* ---- cov: the songs' own covers (services/cover.c), in the phase window ------------------------- */
+
+typedef struct {
+    int (*np)(const fs_ref_t *song, const char *album);
+    void (*grid)(fs_ref_t *out, const fs_ref_t *song, const char *album);
+    void (*step)(int stop);
+} cov_api_t;
+static const cov_api_t k_cov OVL_API(cov) = { cov_np, cov_grid, cov_step };
+OVL_HEADER(cov, OVL_COV, &k_cov);
+
+cov_ask_t g_cov_ask[2];
+uint8_t g_cov_side, g_cov_new, g_cov_wipe;
+
+int ap_cov_np(const fs_ref_t *song, const char *album)
+{
+    const cov_api_t *a = ovl_get(OVL_COV);
+
+    return a ? a->np(song, album) : 0;
+}
+
+void ap_cov_grid(fs_ref_t *out, const fs_ref_t *song, const char *album)
+{
+    const cov_api_t *a = ovl_get(OVL_COV);
+
+    out->size = 0;
+    if (a)
+        a->grid(out, song, album);
+}
+
+void ap_cov_poll(void)
+{
+    static uint8_t s_on;             /* it has work, or files open */
+    const cov_api_t *a;
+
+    if (g_cov_ask[0].on | g_cov_ask[1].on | g_cov_wipe | s_on) {
+        if (!g_lib.busy && (!audio_write_ok() || emmc_busy() || emmc_wq_pending()))
+            return;
+        if ((s_on || !g_lib.busy) && (a = ovl_get(OVL_COV)) != NULL)
+            a->step(g_lib.busy);
+        s_on = !g_lib.busy && (g_cov_ask[0].on | g_cov_ask[1].on);
+    }
+}
+#endif
 
 /* ---- fsw: the file-system writer's cold half (services/fs_write_ext.c), its own window ------ */
 

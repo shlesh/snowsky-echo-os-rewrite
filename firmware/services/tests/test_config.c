@@ -142,14 +142,14 @@ static void test_buttons(void)
 /* The ECHO's own settings: kept, not written while they are as they came, and never beyond what there is to choose. */
 static void test_show(void)
 {
-    static const uint8_t most[SH_N] = { 1, 1, 1, 1, 1, 1, 3, 2, 3, 1, 1, 4, 1, 3 };
+    static const uint8_t most[SH_N] = { 1, 1, 1, 1, 1, 1, 3, 2, 3, 1, 1, 4, 1, 3, 1 };
 
     file_put("volume=-20\n");
     CHECK(config_load() == 0 && config_save() == 0 && !file_has("show="));
     for (int i = 0; i < SH_N; i++)
         CHECK(g_cfg.show[i] == 0);
     memcpy(g_cfg.show, most, sizeof most);
-    CHECK(config_save() == 0 && file_has("show=bbbbbbdcdbbebd\n"));
+    CHECK(config_save() == 0 && file_has("show=bbbbbbdcdbbebdb\n"));
     CHECK(config_load() == 0 && !memcmp(g_cfg.show, most, sizeof most));
     file_put("show=ccccccedeccfcecccccccccccccccccc\n");      /* one too many everywhere, and too long */
     CHECK(config_load() == 0);

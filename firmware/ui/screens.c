@@ -916,6 +916,10 @@ uint16_t g_np_cover[COVER_W * COVER_W];   /* (ui/np_extra.h: Look: Retro's cover
 fs_ref_t g_np_cover_hi;                   /* cover112.rgb, size 0: none */
 #define s_cover g_np_cover
 
+#if PANEL_ECHO
+#include "services/cover.h"
+#define cover_load(song) ap_cov_np(song, N.album)
+#else
 static int cover_find(void *u, const char *name, const fs_ref_t *r)
 {
     fs_ref_t *c = u;                     /* c[0] cover56.rgb, c[1] cover112.rgb */
@@ -947,6 +951,7 @@ static int cover_load(const fs_ref_t *t)
     }
     return got | (c[1].size ? 2 : 0);
 }
+#endif
 
 /* The seek (VOL+ 2x+hold forward, VOL- 2x+hold back; DESIGN 2.2 N's Seek band): the target moves
  * 2 s every 100 ms held, 10 s after 2 s; the release goes there. Not part of N: a seek outlives
@@ -996,11 +1001,11 @@ static void np_load(const audio_status_t *st)
     if (!st->seq)
         return;
     N.clus = st->track.ref.clus;
-    N.cover = (uint8_t)cover_load(&st->track.ref);
     player_get_track(&ti);
     split_name(ti.title, !ti.artist[0], N.title, sizeof N.title);
     str_put(N.artist, sizeof N.artist, ti.artist);
     str_put(N.album, sizeof N.album, ti.album);
+    N.cover = (uint8_t)cover_load(&st->track.ref);
     N.dur = ti.duration_ms > 0 ? (uint32_t)(ti.duration_ms / 1000) : 0;
     album = N.album[0] ? N.album : N.title;
     initials(album, N.init);
@@ -1166,6 +1171,14 @@ static void np_poll(void)
             ui_invalidate(0, BODY_Y, DISPLAY_W - 1, DISPLAY_H - 1);
         }
     }
+#if PANEL_ECHO
+    if (g_cov_new && N.seq == st.seq) {       /* (made now, or the layout shows it at another size) */
+        g_cov_new = 0;
+        N.cover = (uint8_t)cover_load(&st.track.ref);
+        if (N.cover)
+            ui_invalidate(0, BODY_Y, DISPLAY_W - 1, DISPLAY_H - 1);
+    }
+#endif
     if (K.on) {                               /* the seek's target follows the time held */
         if (!input_held_ms(K.key)) {          /* (its release never came: another key took the ladder) */
             const input_event_t *e = g_ev;
@@ -2474,6 +2487,9 @@ static const set_t g_display[] = {
     { ICON_SUN, S_CYCLE, 4, 0, "Animations", &g_cfg.show[SH_ANIM], n_anim },   /* (ui/nav.c anim_tick) */
     { ICON_NOTE, S_CYCLE, 4, 0, "Now Playing shows", &g_cfg.show[SH_VIEW], n_view, ap_npx_first },
     { ICON_HOME, S_OPEN, 0, 0, "Home shows", 0, 0, 0, &pg_set, G_HOME },
+#endif
+#if PANEL_ECHO
+    { ICON_ALBUM, S_CYCLE, 2, 0, "Songs' covers", &g_cfg.show[SH_COVERS], n_onoff },   /* (services/cover.h) */
 #endif
     { ICON_ALBUM, S_CYCLE, 2, PANEL_ECHO, "Album grid", &g_cfg.grid, n_grid },   /* (Library > Albums: ui/nav.c) */
 };

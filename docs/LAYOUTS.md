@@ -59,7 +59,7 @@ Each line: the kind, then its place, then `key=value` options.
 | Kind | Place | Options |
 |---|---|---|
 | `text x y w` | `y` is the **baseline** | `field=`, `font=`, `align=l\|c\|r`, `color=`, `wrap=1\|2` (lines), `up=` / `grow=` (when it wraps: its first line goes up `up` px and every later `flow=1` element down `grow`), `flow=1`, `seg=WxHxT` (seven-segment digits W x H px, stroke T, `y` their bottom: `:` and `-` too, a space ends them and the rest, "PM", is s8 beside their top; every place's unlit segments in `track=`, `surface` by default, `track=` the same as `color=` for none; Now Playing's times and the idle clock) |
-| `cover x y size` | a square | `tint=1` (in the theme's two colours, as Retro), `noart=hue\|solid` (no picture: the album's colour block, or a block of `color=`), `pause=1` (the paused mark on its corner) |
+| `cover x y size` | a square | `tint=1` (in the theme's two colours, as Retro), `noart=hue\|solid` (no picture: the album's colour block, or a block of `color=`), `pause=1` (the paused mark on its corner). On the ECHO the picture is made for this size, up to 196 px ([COVERS.md](COVERS.md)) |
 | `box x y w h` | | `color=` (filled), `style=dots` (every other pixel: a dotted rule) |
 | `frame x y w h` | | `color=` (1 px outline) |
 | `bar x y w h` | `kind=spectrum` in `[np]` (the ECHO only): the live spectrum, [below](#the-live-spectrum) | `kind=progress\|volume\|spectrum`, `style=line\|outline\|steps` (line: a track and its fill with a head; outline: a frame with the fill inside; steps: cells of 6 px, 2 apart, unlit in `track=`, `surface` by default), `color=` (fill), `track=` |

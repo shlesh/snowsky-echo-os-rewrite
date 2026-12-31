@@ -106,6 +106,7 @@ int emmc_write_async(uint32_t lba, uint32_t count, const void *buf) { return dis
 int emmc_wq_step(int may_start) { return 0; }
 int emmc_busy(void) { return 0; }
 unsigned emmc_wq_pending(void) { return 0; }
+unsigned emmc_wq_free(void) { return 16; }
 const emmc_wq_stats_t *emmc_wq_stats(void) { return &s_stats; }
 int emmc_sync(void) { s_stats.syncs++; return 0; }
 

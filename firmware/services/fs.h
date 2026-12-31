@@ -88,6 +88,8 @@ typedef int (*fs_scan_cb)(void *u, const char *name, const fs_ref_t *ref);
 int fs_scan(const char *path, fs_scan_cb cb, void *u);
 int fs_scan_ref(const fs_ref_t *dir, fs_scan_cb cb, void *u);
 fs_file_t *fs_open_ref(const fs_ref_t *r);
+/* An open file as a reference to open again (its folder is not in it). */
+void fs_file_ref(const fs_file_t *f, fs_ref_t *r);
 int fs_ref_name(const fs_ref_t *r, char *out, unsigned long n);
 /* The reference still names that file (its entry: same slot, first cluster and size): 0, or < 0. */
 int fs_ref_check(const fs_ref_t *r);

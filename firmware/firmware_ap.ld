@@ -279,6 +279,18 @@ SECTIONS
             *(.text.ovl_prg .ovl_text_prg .rodata.ovl_prg .rodata.ovl_prg.*)
             . = ALIGN(4);
         }
+        /* the songs' own covers (services/cover.h; the ECHO only: empty on the others) */
+        .ovl_cov
+        {
+            KEEP(*(.ovl_hdr.cov))
+            *(.ovl.cov.*)
+            *cover.o(.text* .rodata*)
+            *cover_find.o(.text* .rodata*)
+            *jpeg.o(.text* .rodata*)
+            /* tagged OVL_TEXT(cov): fs_target.c fs_file_ref */
+            *(.text.ovl_cov .ovl_text_cov .rodata.ovl_cov .rodata.ovl_cov.*)
+            . = ALIGN(4);
+        }
     }
 
     /* the music library (services/lib.h, docs/LIBRARY.md): the index job, the views, the lists,
@@ -435,6 +447,12 @@ NOCROSSREFS(.ovl_prg .ovl_lib)
 NOCROSSREFS(.ovl_prg .ovl_fsw)
 ASSERT(ovl_hdr_prg == ORIGIN(OVL_LPH), "prg must start with its header")
 ASSERT(SIZEOF(.ovl_prg) <= LENGTH(OVL_LPH), "the prg overlay is over the phase window")
+/* cov calls resident code only: it runs while any overlay is in the other windows */
+NOCROSSREFS_TO(.ovl_cov .vectors .text .data .ovl_fsw .ovl_lib .ovl_usbdac .ovl_usbout .ovl_dev .ovl_libtag .ovl_npx .ovl_viz .ovl_lay)
+NOCROSSREFS(.ovl_cov .ovl_usbdac .ovl_usbout .ovl_dev .ovl_libtag .ovl_npx .ovl_viz .ovl_lay)
+NOCROSSREFS(.ovl_cov .ovl_lib)
+NOCROSSREFS(.ovl_cov .ovl_fsw)
+ASSERT(SIZEOF(.ovl_cov) <= LENGTH(OVL_LPH), "the cov overlay is over the phase window")
 /* (the library's window may end past 0x0304C000: a program writes over the part below; ovl_take evicts
    it first and programs.c loads it again after: services/ovl.c, programs.c) */
 ASSERT(ORIGIN(OVL_LPH) >= 0x0304C000 && ORIGIN(OVL_WIN) >= 0x03030000,
@@ -462,6 +480,8 @@ ASSERT(SIZEOF(.ovl_usbout) <= LENGTH(OVL_WIN), "the usbout overlay is over the w
 ASSERT(SIZEOF(.ovl_dev) <= LENGTH(OVL_WIN), "the dev overlay is over the window")
 ASSERT(SIZEOF(.ovl_libtag) <= LENGTH(OVL_WIN), "the libtag overlay is over the window")
 ASSERT(SIZEOF(.ovl_npx) <= LENGTH(OVL_WIN), "the npx overlay is over the window")
+ASSERT(SIZEOF(.ovl_viz) <= LENGTH(OVL_WIN), "the viz overlay is over the window")
+ASSERT(SIZEOF(.ovl_lay) <= LENGTH(OVL_WIN), "the lay overlay is over the window")
 ASSERT(SIZEOF(.ovl_lay) <= LENGTH(OVL_WIN), "the lay overlay is over the window")
 
 /* ---- layout contracts (fail the link loudly on violation) ------------- */
