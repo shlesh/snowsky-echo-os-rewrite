@@ -270,6 +270,9 @@ host-tests:
 	$(HOSTCC) -std=c99 -Wall -Werror -Ifirmware/ui -Ifirmware -Ifirmware/drivers -o build/host/test_dirty_rects \
 	  firmware/ui/tests/test_dirty_rects.c firmware/ui/ui.c
 	build/host/test_dirty_rects
+	$(HOSTCC) -std=c99 -O1 -Wall -Werror -Ifirmware -Ifirmware/ui -Ifirmware/drivers -o build/host/test_spectrum \
+	  firmware/ui/tests/test_spectrum.c
+	build/host/test_spectrum
 	HOSTCC=$(HOSTCC) $(PYTHON) tools/test_fs_write.py
 	@mkdir -p build/host
 	$(HOSTCC) -O2 -Wall -Ifirmware -o build/host/test_fw_powercut firmware/services/test_fw_powercut.c \

@@ -21,9 +21,11 @@
 #include "ui/layout.h"
 
 #define NFFT  256
+#define MAX(a, b) ((a) > (b) ? (a) : (b))
+#define MIN(a, b) ((a) < (b) ? (a) : (b))
 #define NBAR  24
 /* The box, from the layout's [spectrum] (docs/LAYOUTS.md): its bar of kind=spectrum (s_e), parsed
- * before this overlay took the window (startup/ap_ovl.c ap_npx_draw). The bars stand on Y1; a bar and
+ * before this overlay took the window (startup/ap_ovl.c ap_npx_draw). The bars stand on s_y1; a bar and
  * its gap: BAR_P, the gap 2 px. */
 static const lay_el_t *s_e;
 /* The box ends above Now Playing's band (rows BAND_Y.., ui/screens.c: progress, volume, seek): a frame
@@ -33,10 +35,10 @@ static const lay_el_t *s_e;
 #define BAND_Y NP_BAND_Y
 #define X0    s_e->x
 #define Y0    s_e->y
-#define Y1    (s_e->y + s_e->h - 1 >= BAND_Y && s_e->y < BAND_Y - 16 ? BAND_Y - 1 : s_e->y + s_e->h - 1)
+static int s_y1;
 #define BAR_P (s_e->w / NBAR > 2 ? s_e->w / NBAR : 2)
 #define BAR_W (BAR_P - 2)
-#define BAR_H (Y1 - Y0 + 1 - 4)        /* the tallest bar, its cap above it */
+#define BAR_H (s_y1 - Y0 + 1 - 4)        /* the tallest bar, its cap above it */
 
 /* sin(2 pi i / 256), i = 0..64, Q15 */
 static const int16_t k_sin[65] = {
@@ -113,14 +115,18 @@ static int box(const lay_el_t *live)
 
     s_e = NULL;
     for (int i = 0; i < n; i++)
-        if (els[i].kind == LK_BAR && els[i].field == LF_SPECTRUM && els[i].h > 8)
+        if (els[i].kind == LK_BAR && els[i].field == LF_SPECTRUM && els[i].h > 8) {
             s_e = &els[i];
+            s_y1 = Y0 + s_e->h - 1;
+            if (s_y1 >= BAND_Y && Y0 < BAND_Y - 16)
+                s_y1 = BAND_Y - 1;
+        }
     return s_e != NULL;
 }
 
 void viz_tick(const lay_el_t *live)
 {
-    int ok, was = 0;
+    int ok, lo = 255, hi = 0;                /* the rows above the base that change */
 
     if (!box(live))
         return;
@@ -135,9 +141,8 @@ void viz_tick(const lay_el_t *live)
         fft();
     }
     for (int b = 0; b < NBAR; b++) {
-        int h = 0;
+        int h = 0, bar = s_bar[b], top = s_peak[b];
 
-        was |= s_bar[b] | s_peak[b];
         for (unsigned k = k_edge[b]; ok && k < k_edge[b + 1]; k++) {
             int re = s_re[k], im = s_im[k], v = height((unsigned)((re < 0 ? -re : re) + (im < 0 ? -im : im)), b);
 
@@ -152,9 +157,15 @@ void viz_tick(const lay_el_t *live)
         } else {
             s_peak[b] = s_peak[b] > 2 ? s_peak[b] - 2 : 0;
         }
+        if (s_bar[b] != bar || s_peak[b] != top) {      /* (a peak is never below its bar) */
+            hi = MAX(hi, MAX(top, s_peak[b]));
+            lo = MIN(lo, MIN(bar, s_bar[b]));
+        }
     }
-    if (ok || was)                       /* (paused and all down: nothing to draw) */
-        ui_invalidate(X0, Y0, X0 + NBAR * BAR_P - 1, Y1);
+    /* Only the rows that change: on a whole screen's spectrum that is most of the work (the pixels go
+     * out by hand). 3 more for a peak's 2 rows and the steps, never below the box. */
+    if (lo <= hi)                        /* (else nothing moves: paused and all down) */
+        ui_invalidate(X0, s_y1 - hi - 3, X0 + NBAR * BAR_P - 1, s_y1 - MAX(lo, 3) + 3);
 }
 
 static void band(const display_band_t *d)
@@ -162,35 +173,29 @@ static void band(const display_band_t *d)
     const theme_t *t = T;
     uint16_t back = lay_color(s_e->b, t->background), lit = lay_color(s_e->color, t->accent),
              peak = lay_color(s_e->color2, t->text), off = lay_color(s_e->a, t->text_off);
-    const int x0 = X0, y1 = Y1, bar_p = BAR_P, bar_w = BAR_W, bar_h = BAR_H, steps = s_e->flags & LG_STEPS;
+    const int x0 = X0, y1 = s_y1, bar_p = BAR_P, bar_w = BAR_W, bar_h = BAR_H, steps = s_e->flags & LG_STEPS;
 
     for (int y = d->ya; y <= d->yb; y++) {
         uint16_t *row = d->band + (y - d->band_y) * DISPLAY_W, bk[4] = { back, back, back, back };
-        int up = y1 - y;                           /* rows above the base */
+        int up = y1 - y, x = d->cx0, b = (x - x0) / bar_p, xe = x0 + b * bar_p + bar_w;  /* up: rows above the base */
+        /* steps: an LCD's segments, 3 rows lit and 1 gap; the unlit ones faint (off=), the peak one
+         * segment (gaps: Retro's panel) */
+        int gap = (up & 3) == 3 || up >= (bar_h & ~3);
 
         if ((t->grad & 1) && back == t->background)     /* (the theme's gradient behind the bars: ui/frame.c) */
             display_grad_row(bk, back, t->background2, BODY_Y, DISPLAY_H - 1, y);
 
-        if (steps) {                               /* steps: an LCD's segments, 3 rows lit and 1 gap; the
-                                                      unlit ones faint (off=), the peak one segment */
-            int seg = up >> 2, gap = (up & 3) == 3 || up >= (bar_h & ~3);   /* (gaps: Retro's panel) */
+        for (; x <= d->cx1; b++, xe += bar_p) {         /* a bar and its gap at a time */
+            int bar = s_bar[b], top = s_peak[b], c = -1;
 
-            for (int x = d->cx0; x <= d->cx1; x++) {
-                int b = (x - x0) / bar_p, in = (x - x0) % bar_p < bar_w;
-
-                row[x] = !in || b >= NBAR || gap ? bk[x & 3]
-                       : seg < (s_bar[b] + 3) >> 2 ? lit : s_peak[b] && seg == s_peak[b] >> 2 ? peak
-                       : off;
-            }
-            continue;
-        }
-        for (int x = d->cx0; x <= d->cx1; x++) {
-            int b = (x - x0) / bar_p, in = (x - x0) % bar_p < bar_w;
-
-            row[x] = !in || b >= NBAR ? bk[x & 3]
-                   : up < s_bar[b] ? (s_e->flags & LG_TINT) && (b & 1) ? peak : lit
-                   : s_peak[b] && up >= s_peak[b] + 1 && up <= s_peak[b] + 2 ? peak
-                   : bk[x & 3];
+            if (steps)
+                c = gap ? -1 : up >> 2 < (bar + 3) >> 2 ? lit : top && up >> 2 == top >> 2 ? peak : off;
+            else if (up < bar)
+                c = (s_e->flags & LG_TINT) && (b & 1) ? peak : lit;
+            else if (top && (unsigned)(up - top - 1) < 2u)
+                c = peak;
+            for (; x < xe + 2 && x <= d->cx1; x++)
+                row[x] = c >= 0 && x < xe ? (uint16_t)c : bk[x & 3];
         }
     }
 }
@@ -207,5 +212,5 @@ void viz_draw(const lay_el_t *live)
     if (!live)
         lay_screen_draw(LS_SPECTRUM, &x, 0);   /* (what else the layout has: words, boxes) */
     if (box(live))
-        display_custom(X0, Y0, X0 + NBAR * BAR_P - 1, Y1, band, 0, 1);
+        display_custom(X0, Y0, X0 + NBAR * BAR_P - 1, s_y1, band, 0, 1);
 }

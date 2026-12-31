@@ -49,6 +49,12 @@ small() {  # what the Makefile's host-tests builds one by one
         -Ifirmware/coreb -o "$out/eq" firmware/coreb/tests/test_eq_file.c -lm -Wl,--unresolved-symbols=ignore-all &&
     "$out/eq"
 }
+spectrum() {  # on both screen sizes
+    for b in 0 1; do
+        $CC -std=c99 -O1 -Wall -Werror -DPANEL_ECHO=$b -Ifirmware -Ifirmware/ui -Ifirmware/drivers -o "$out/spectrum$b" \
+            firmware/ui/tests/test_spectrum.c && "$out/spectrum$b" || return 1
+    done
+}
 powercut() {
     $CC -O2 -Wall -Ifirmware -o "$out/powercut" firmware/services/test_fw_powercut.c firmware/services/fw_update.c \
         firmware/services/scratch.c && "$out/powercut"
@@ -74,6 +80,7 @@ job rescue_write 0 python3 -B tools/rescue_write.py --test
 job theme 0 theme
 job looks 0 python3 -B tools/theme_check.py --test
 job small 0 small
+job spectrum 0 spectrum
 job powercut 0 powercut
 job fs_write 1 python3 tools/test_fs_write.py
 job games 0 games
