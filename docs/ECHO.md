@@ -51,6 +51,7 @@ release:
 | Test | What must happen |
 |---|---|
 | music | FLAC at 44.1 kHz 16 bit, FLAC at 96 kHz 24 bit and WAV at 48 kHz, one after the other: every sample as in the file |
+| fast_clock | FLAC at 192 kHz 24 bit: the switch to the fast clock and back, its self-test, a PLL that does not lock, a start that ended in the middle of a switch, a storage without room for the record |
 | card_change | a card is put in, plays, is pulled out in the middle of the song, and put back |
 | off_and_on | a setting is kept, the storage passes `fsck`, the library is not read again |
 | headphones | a stand-in Bluetooth module with two headphones: connect, change over, one goes and comes back, their buttons, a volume for each, all kept over a switch-off |
@@ -62,7 +63,8 @@ release:
 All the time, a run also stops when a pin is driven that is an input on the ECHO, anything is written below the music, the
 watchdog is not fed, or a sound block is written to while it is played.
 
-**What this cannot show:** whether it is fast enough (arithmetic takes no time there), how it sounds, a real card's and a
+**What this cannot show:** whether it is fast enough (arithmetic takes no time there; [Clocks](#clocks) has what was
+measured on Echo Minis), how it sounds, a real card's and a
 real Bluetooth module's timing, the USB disk and the USB DAC, and how long the battery lasts.
 
 **The first start on a player** (its owner has to say yes first): `python tools/rescue_write.py try ECHO_OS.IMG report.txt`,
@@ -130,6 +132,7 @@ Sectors of 512 bytes; the chip's loader counts from storage sector `0x2000`.
 | `0x28000` | `0x2A000` | `SAVE`: the player's settings, and small tables up to `0x28C00` |
 | `0x28C00` | `0x2AC00` | the stock firmware's media library, up to `0x7C840` |
 | `0x8C000` | `0x8E000` | the music storage: partition table, one partition from sector 64 of 14,688,192 sectors |
+| `0x8C03F` | `0x8E03F` | its sector 63, in no partition: our record of the fast clock ([Clocks](#clocks)) |
 
 - The firmware area is `0x28000` sectors (80 MiB), so an image can have up to `0x14000` (40 MiB). The Echo Mini has 68 MiB.
 - The music storage's size over USB, 14,688,256 sectors, ends exactly at the chip's end (15,269,888).
@@ -193,6 +196,33 @@ Seen on a real ECHO with the test program:
 does not ask the panel for an ID. The row window starts at 49. With `68` our picture is upside down, because the stock firmware
 draws its rows from the bottom up; ours needs `36 28`.
 
+## Clocks
+
+Both cores run at 96 MHz. That is enough for most music, not for all of it. By the instructions each format needs and 2.6 clock
+cycles each, as measured on Echo Minis with the same chip, the decoders' core is busy for this much of its time:
+
+| Format | at 96 MHz | at 448 MHz |
+|---|---|---|
+| FLAC, 44.1 kHz 16 bit | 16 % | 4 % |
+| FLAC, 96 kHz 24 bit | 42 % | 9 % |
+| FLAC, 192 kHz 24 bit | 85 % | 18 % |
+| MP3, 320 kbit/s | 79 % | 17 % |
+| HE-AAC v2 | 150 %: not possible | 32 % |
+| APE, "extra high" | 285 %: not possible | 61 % |
+
+So a song that would need more than 60 %, the equalizer included, gets the fast clock: 224 MHz and 448 MHz
+(`firmware/services/cpuclk.c`). By its code FiiO's own firmware plays FLAC on the ECHO with even more, 480 MHz for the decoders'
+core, with the same memory settings and without a change of voltage ([OS notes](https://github.com/shlesh/snowsky-echo-fw/blob/main/docs/OS-NOTES.md#clocks)).
+
+At the first switch after a start both cores measure their clock and test their arithmetic, memory and code before the song
+goes on. When something is wrong, the player goes back to 96 MHz, plays on, and does not try again with this build. That it was
+trying is written down before the switch, so a player that hangs in it starts without the fast clock the next time.
+
+On the Echo Mini that record lies in the firmware area. On the ECHO it is in sector 63 of the music storage, between the partition
+table and the first partition. Before every write the player looks at the partition table again. It writes only if no
+partition starts before sector 64 and the sector is empty or already its own. Without the record there is no fast clock.
+A storage formatted without a partition table, or with GPT, has no room for it.
+
 ## Buttons
 
 From left to right, readings of ADC channel 1 on a real ECHO; 1023 with none pressed, and on channel 2 always:
@@ -236,10 +266,9 @@ To build the same packages by hand: `sh tools/make_release.sh 0.1.0 dist DIR` (`
 
 ## The chip's memory
 
-Code that stays loaded has 162,048 bytes. With Settings > Buttons and all themes in, 1,152 of them are free (Echo Mini build,
-arm-none-eabi-gcc 13.2.1). The release build stops below 512, so new features belong in overlays, loaded only
-while they are used ([MEMORY_MAP.md](MEMORY_MAP.md)). The ECHO's build has about 5,600 bytes free: it draws in bands of 10 rows
-instead of 16.
+Code that stays loaded has 162,048 bytes. Free (arm-none-eabi-gcc 13.2.1): 676 bytes in the Echo Mini's build for 8 GB, 1,784
+in the ECHO's. The release build stops below 512, so new features belong in overlays, loaded only
+while they are used ([MEMORY_MAP.md](MEMORY_MAP.md)). `make` prints the numbers.
 
 ## Host tests
 

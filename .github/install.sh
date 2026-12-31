@@ -9,6 +9,11 @@ for i in 1 2 3; do
         exit 0
     fi
     echo "try $i failed"
+    # on GitHub's machines: the next try without the server that was asked first, while there is another
+    m=/etc/apt/apt-mirrors.txt
+    if [ -f $m ] && [ "$(grep -c '^http' $m)" -gt 1 ]; then
+        sudo sed -i '0,/^http/{/^http/d}' $m
+    fi
     sudo dpkg --configure -a || true
     sleep 5
 done

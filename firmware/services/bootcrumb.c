@@ -23,15 +23,111 @@
 
 #include "bootcrumb.h"
 
+#ifndef PANEL_ECHO
+#define PANEL_ECHO 0
+#endif
+
+/* this build, so a hang counted against an older one never holds a new one back: a hash of the
+ * loaded code and read-only data (0x03050000 .. _data_load_start, firmware_ap.ld). Deterministic,
+ * unlike a build timestamp: the same source gives the same image, and the tests can tell it is. */
+extern const uint32_t _data_load_start[];
+
+static uint32_t build_id(void)
+{
+    static uint32_t id;
+    uint32_t h = 0x811C9DC5u;
+
+    if (id)
+        return id;
+    for (const uint32_t *p = (const uint32_t *)0x03050000u; p < _data_load_start; p++)
+        h = (h ^ *p) * 0x01000193u;
+    return id = h | 1u;
+}
+
+#if PANEL_ECHO
+
+/* The ECHO: no trail (both of its places are inside the firmware there, docs/ECHO.md), only the CPU
+ * point record: "EBLG" "RCHP", build id, status, armed. It has the music storage's sector 63: after the
+ * partition table, before the first partition, in no file system. Looked at again before every write,
+ * since a computer may have given the storage another layout: the table must be there, every
+ * partition start at sector 64 or later, and the sector be empty or ours. Only from the main loop, by the
+ * storage driver, which refuses everything below the music storage. */
+#include "drivers/board.h"
+#include "drivers/emmc.h"
+
+#define HP_SECTOR 63u
+#define TAG0      0x474C4245u
+#define TAG_HP    0x50484352u
+
+static uint32_t s_sec[128], s_step;
+static int s_ok;
+
+static int look(void)
+{
+    const uint16_t *h = (const uint16_t *)s_sec;
+    uint32_t any = 0;
+
+    s_ok = 0;
+    if (emmc_read(ECHO_MUSIC_LBA, 1, s_sec) || h[255] != 0xAA55u || (h[0] & 0xFFu) == 0xEBu || (h[0] & 0xFFu) == 0xE9u)
+        return -1;                           /* (EB, E9: a file system without a partition table) */
+    for (unsigned i = 0; i < 4u; i++) {      /* each entry's first sector, at 0x1C6 + 16 i */
+        uint32_t at = h[227u + 8u * i] | (uint32_t)h[228u + 8u * i] << 16;
+
+        if (at <= HP_SECTOR && (at || !i))
+            return -1;
+    }
+    if (emmc_read(ECHO_MUSIC_LBA + HP_SECTOR, 1, s_sec))
+        return -1;
+    if (s_sec[0] != TAG0 || s_sec[1] != TAG_HP) {
+        for (unsigned i = 0; i < 128u; i++)
+            any |= s_sec[i];
+        if (any)
+            return -1;
+    }
+    if (s_sec[2] != build_id())
+        s_sec[3] = s_sec[4] = 0;
+    s_sec[0] = TAG0;
+    s_sec[1] = TAG_HP;
+    s_sec[2] = build_id();
+    s_ok = 1;
+    return 0;
+}
+
+uint32_t bootcrumb_hp(unsigned w)
+{
+    return !w && look() ? 0u : s_ok ? s_sec[3u + w] : 0u;
+}
+
+int bootcrumb_hp_set(uint32_t status, uint32_t armed)
+{
+    if (!s_ok || look())
+        return -1;
+    s_sec[3] = status;
+    s_sec[4] = armed;
+    if (emmc_write(ECHO_MUSIC_LBA + HP_SECTOR, 1, s_sec))
+        s_ok = 0;
+    return s_ok ? 0 : -1;
+}
+
+int bootcrumb_ok(void) { return s_ok; }
+void bootcrumb(uint32_t step) { s_step = step; }
+uint32_t bootcrumb_step(void) { return s_step; }
+uint32_t bootcrumb_prev_step(void) { return 0; }
+uint32_t bootcrumb_clock_hangs(void) { return 0; }
+void bootcrumb_init(void) { }
+void bootcrumb_kv(uint32_t key, uint32_t val) { (void)key; (void)val; }
+void bootcrumb_set(uint32_t key, uint32_t val) { (void)key; (void)val; }
+void bootcrumb_clock_stage(uint32_t stage) { (void)stage; }
+void bootcrumb_fault(uint32_t pc, uint32_t lr, uint32_t exc) { (void)pc; (void)lr; (void)exc; }
+
+#else
+
 #define REG(a)    (*(volatile uint32_t *)(a))
 #define MMC       0x60030000u
 #define M(o)      REG(MMC + (o))
 #define FW_PHYS   0x2000u
 #define FW2_LBA   0x11000u
 #define CRUMB_LBA 0x10EA4u
-#ifndef PANEL_ECHO
-#define PANEL_ECHO 0
-#endif
 #define TAG0      0x474C4245u              /* "EBLG" */
 #define TAG_RC    0x31424352u              /* "RCB1" (+ sector) */
 #define PAIRS     60u
@@ -51,23 +147,6 @@ static uint32_t s_rec[2][128], s_sec[128];
 static uint32_t s_mode;                    /* 0 off, 1 sector addressed, 2 byte addressed */
 static uint32_t s_prev_step;
 static uint32_t s_g1, s_g6, s_blksiz, s_bytcnt;
-
-/* this build, so a hang counted against an older one never holds a new one back: a hash of the
- * loaded code and read-only data (0x03050000 .. _data_load_start, firmware_ap.ld). Deterministic,
- * unlike a build timestamp: the same source gives the same image, and the tests can tell it is. */
-extern const uint32_t _data_load_start[];
-
-static uint32_t build_id(void)
-{
-    static uint32_t id;
-    uint32_t h = 0x811C9DC5u;
-
-    if (id)
-        return id;
-    for (const uint32_t *p = (const uint32_t *)0x03050000u; p < _data_load_start; p++)
-        h = (h ^ *p) * 0x01000193u;
-    return id = h | 1u;
-}
 
 static int mmc_idle(void)
 {
@@ -223,8 +302,6 @@ void bootcrumb_init(void)
     uint32_t carry_k[16], carry_v[16], ncarry = 0;
 
     s_mode = 0;
-    if (PANEL_ECHO)                        /* never there: both addresses are inside its firmware (docs/ECHO.md) */
-        return;
     if (begin())
         return;
     for (uint32_t m = 1; m <= 2u && !s_mode; m++) {
@@ -370,3 +447,5 @@ int bootcrumb_hp_set(uint32_t status, uint32_t armed)
     persist();
     return s_mode ? 0 : -1;                /* (persist() turns the trail off when a write fails) */
 }
+
+#endif

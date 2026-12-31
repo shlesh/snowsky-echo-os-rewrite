@@ -294,7 +294,12 @@ class Timer:
     """A core's own timer and interrupt switch (SysTick, PRIMASK): next, when it fires; pending, fired and not served."""
 
     def __init__(self):
-        self.on, self.next, self.pending = False, NEVER, False
+        self.on, self.next, self.pending, self.free, self.start = False, NEVER, False, False, 0
+
+    def control(self, v, us):
+        """A write to its control register: on, and with an interrupt or (free) only counting."""
+        self.on, self.pending, self.free, self.start = bool(v & 1), False, not v & 2, us
+        self.next = us + TICK if v & 3 == 3 else NEVER
 
 
 class Decoder:
@@ -347,7 +352,7 @@ class Decoder:
             return self.p.clock24(o)
         if page == SCS and o == 0x18:
             self.p.us += 0.05
-            return self.p.count(self.t, self.regs.get((SCS, 0x14), 0))
+            return self.p.count(self.t, self.regs.get((SCS, 0x14), 0), 12)
         if page == SCS and o == 0xD04:
             return self.t.pending << 26
         return self.regs.get((page, o), 0)
@@ -357,8 +362,7 @@ class Decoder:
             return self.p.write(self.p.uc, o, size, v, CRU)
         self.regs[page, o] = v
         if page == SCS and o == 0x10:
-            self.t.on, self.t.pending = bool(v & 1), False
-            self.t.next = self.p.us + TICK if v & 1 else NEVER
+            self.t.control(v, self.p.us)
         elif page == MBOX:
             self.stopnow("spin")
 
@@ -385,7 +389,8 @@ class Decoder:
                 interrupt(self.uc, struct.unpack("<I", self.uc.mem_read(15 * 4, 4))[0], self.go)
             why = self.go(self.pc)
             self.pc = self.uc.reg_read(UC_ARM_REG_PC)
-            if why == "spin":
+            if why == "spin":                # (stopped in a store, which is done: on with the next instruction)
+                self.pc += 4 if self.uc.mem_read(self.pc, 2)[1] >> 3 > 0x1C else 2
                 return self.p.us + 20
             if why == "wfi" and not t.pending and self.p.us < t.next:
                 return t.next
@@ -435,6 +440,7 @@ class Player(Echo):
         wfi = sorted({int(a, 16) for a in re.findall(r"^ *(\w+):.*\twfi", code, re.M)})
         self.emmc, self.card = Card(self, emmc, False), Card(self, sd, True)
         clock = {0: 0, 2: bcd(5), 3: bcd(4), 4: bcd(21), 5: bcd(31), 6: 4, 7: bcd(12), 8: bcd(26)}
+        self.locks = True                    # False: the PLL locks at 96 MHz only
         self.bt, self.irqs = None, 0         # a Bluetooth module (None: it never answers); interrupts let through
         self.i2c = {I2C0: I2C({0x60: {}, 0x66: {}}, True), I2C1: I2C({0xA2: clock}, False)}
         self.misc = {}
@@ -450,9 +456,9 @@ class Player(Echo):
         self.regs[PMU][0x4C] = 0x18DF        # what the boot ROM leaves
         for page, what in (EMMC, self.emmc), (SDMMC, self.card), *self.i2c.items():
             uc.mmio_map(page, 0x1000, self.dev_read, what, self.dev_write, what)
-        uc.mmio_map(TIMER, 0x1000, lambda uc, o, size, _: self.clock24(o), None, self.misc_write, TIMER)
+        uc.mmio_map(TIMER, 0x1000, self.timer_read, None, self.misc_write, TIMER)
         taken = {EMMC, SDMMC, TIMER, *self.i2c, *GPIO, *self.regs}
-        for page in [0x40000000 + 0x10000 * i for i in range(16)] + [0x40140000, 0x60040000, 0x60050000, 0x60070000,
+        for page in [0x40000000 + 0x10000 * i for i in range(16)] + [MBOX, 0x40140000, 0x60040000, 0x60050000, 0x60070000,
                                                                       0x60000000] + [USB + 0x1000 * i for i in range(17)]:
             if page not in taken:
                 uc.mmio_map(page, 0x1000, self.misc_read, page, self.misc_write, page)
@@ -703,6 +709,8 @@ class Player(Echo):
         elif page == I2S and o == 0x20:
             v = 0                            # (a buffer clear is done at once)
         self.misc[page, o] = v
+        if page == MBOX and self.b:
+            self.b_next = min(self.b_next, self.us)          # (a message wakes the decoders' core)
         if page == UART1 and self.bt:
             try:
                 self.bt.write(o, v)
@@ -714,6 +722,11 @@ class Player(Echo):
             except Harm as e:
                 self.fail(e)
 
+    def timer_read(self, uc, o, size, _):
+        if self.us >= self.due():
+            self.stopnow("time")
+        return self.clock24(o)
+
     def clock24(self, o):
         """Timer 0: 24 MHz, downwards."""
         if o in (8, 0xC):
@@ -721,8 +734,20 @@ class Player(Echo):
             return 0xFFFFFFFF - int(self.us * 24) & 0xFFFFFFFF if o == 8 else 0xFFFFFFFF
         return self.misc.get((TIMER, o), 0)
 
-    def count(self, t, reload):
-        return min(reload, int(reload * ((t.next - self.us) % TICK / TICK))) if t.on else 0
+    def mhz(self, core):
+        """A core's clock, from the PLL and the divider at bit core (0 or 12) as they are set (docs/ECHO.md, Clocks)."""
+        con0, con1, mode, sel = (self.regs[CRU].get(o, 0) for o in (0, 4, 0x10, 0x14))
+        if not mode & 1:
+            return 24
+        return 24 * (con0 & 0xFFF) / max(1, (con1 & 63) * (con0 >> 12 & 7) * (con1 >> 6 & 7)) / ((sel >> core & 7) + 1)
+
+    def count(self, t, reload, core):
+        """A core's own timer, downwards at the core's clock."""
+        if not t.on:
+            return 0
+        if t.free:
+            return reload - int((self.us - t.start) * self.mhz(core)) % (reload + 1)
+        return min(reload, int((t.next - self.us) % TICK * self.mhz(core)))
 
     def read(self, uc, o, size, page):
         if page == SCS:
@@ -731,11 +756,11 @@ class Player(Echo):
                 self.us += 0.3 if self.spin < 300 else 20
                 if self.us >= self.due():
                     self.stopnow("time")
-                return self.count(self.t, self.regs[SCS].get(0x14, 0))
+                return self.count(self.t, self.regs[SCS].get(0x14, 0), 0)
             if o == 0xD04:
                 return (self.t.pending or self.us >= self.t.next) << 26
-        elif page == CRU and o == 0x04:
-            return self.regs[CRU].get(4, 0) | 0x400          # the PLL is locked
+        elif page == CRU and o == 0x04:                      # bit 10: the PLL is locked
+            return self.regs[CRU].get(4, 0) & ~0x400 | (self.locks or self.regs[CRU].get(0) == 0x1078) << 10
         elif page == GRF and o == 0xE8:
             return self.cable << 1
         elif page == WDT and o == 0x08:
@@ -745,8 +770,7 @@ class Player(Echo):
     def write(self, uc, o, size, v, page):
         self.spin = self.stuck = 0
         if page == SCS and o == 0x10:
-            self.t.on, self.t.pending = bool(v & 1), False
-            self.t.next = self.us + TICK if v & 1 else NEVER
+            self.t.control(v, self.us)
         if page == SCS and o == 0x100:
             self.irqs |= v
         elif page == SCS and o == 0x180:

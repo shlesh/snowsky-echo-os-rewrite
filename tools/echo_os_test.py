@@ -16,6 +16,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 KEYS = {"up": 0, "dn": 121, "play": 242, "menu": 365, "back": 488}      # as read from a real ECHO
 PART, SONGS = 64, (("01 one.flac", 44100, "s16", 5), ("02 two.flac", 96000, "s32", 2), ("03 three.wav", 48000, "s16", 2))
+FAST = ("04 four.flac", 192000, "s32", 2),   # needs the chip's fast clock
 
 
 def check(ok, what):
@@ -57,12 +58,14 @@ BAD = (("A noise.txt", NOISE), ("A empty.txt", b""), ("A huge.txt", b"text=#0000
 def prepare(d):
     from echo_full import MUSIC, SECTORS
     songs = []
-    for name, rate, fmt, secs in SONGS:
+    for name, rate, fmt, secs in SONGS + FAST:
         songs.append(os.path.join(d, name))
         run("ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i",
             "anoisesrc=r=%d:d=%d:a=0.3:seed=7,aformat=channel_layouts=stereo,aecho=0.8:0.7:31:0.5" % (rate, secs),
             "-ac", 2, "-sample_fmt", fmt, "-metadata", "title=Song " + name[:2], songs[-1])
         run("ffmpeg", "-loglevel", "error", "-y", "-i", songs[-1], "-f", "s32le", os.path.join(d, name[:2] + ".raw"))
+    disk(os.path.join(d, "fast.img"), SECTORS - MUSIC, PART, "Music", songs[3:])
+    del songs[3:]
     disk(os.path.join(d, "music.img"), SECTORS - MUSIC, PART, "Music", songs)
     card = os.path.join(d, "card.img")
     disk(card, 16 * 2**21, 0, "Rock", songs[:1])
@@ -98,7 +101,7 @@ class Test:
         self.a, self.f, self.d, self.lines, self.shots = a, echo_full, a.work, {}, 0
         with open(a.img, "rb") as f:
             self.image = f.read()
-        self.new, self.music_img, self.near = {}, "music.img", None
+        self.new, self.music_img, self.near, self.locks = {}, "music.img", None, True
 
     def player(self, storage=True, card=False):
         f = self.f
@@ -107,6 +110,7 @@ class Test:
             m.put(f.FW1, self.image)
             m.new.update(self.new)
         self.p = p = f.Player(self.image, self.a.elf, m, self.card() if card else None)
+        p.locks = self.locks
         if self.near is not None:
             p.bt = f.Bluetooth(p, self.near)
         self.lines = {}
@@ -175,7 +179,7 @@ class Test:
         with open(os.path.join(self.d, "%02d.raw" % (n + 1)), "rb") as f:
             want = f.read()
         rate, got = got[0], bytes(got[1])
-        check(rate == SONGS[n][1], "song %d plays at %d Hz" % (n + 1, rate))
+        check(rate == (SONGS + FAST)[n][1], "song %d plays at %d Hz" % (n + 1, rate))
         k = min(len(got), len(want))
         for i in range(0, k, 4096):
             check(got[i:i + 4096] == want[i:i + 4096], "song %d differs at sample %d" % (n + 1, i // 8))
@@ -218,6 +222,38 @@ class Test:
             got, want = self.same(i, self.p.sound[i])
             check(got == want, "song %d: %d samples of %d" % (i + 1, got, want))
         check("underrun" not in self.log(), "an underrun")
+
+    def fast_clock(self):
+        """24 bit at 192 kHz: the chip's fast clock after its self-test, the record of it in the music storage's sector
+        63, the slow clock for good after a start that ended in the middle of a switch, and that sector left alone
+        when it is not free."""
+        self.music_img, at, table = "fast.img", self.f.MUSIC + PART - 1, self.f.MUSIC
+
+        def go(*said, all=True):
+            self.start()
+            self.press("dn play play play play")
+            if all:
+                self.wait(9000, lambda: self.p.sound and self.p.block is None)
+                self.wait(1500)
+                got, want = self.same(3, self.p.sound[0])
+                check(got == want and ", 0 underruns" in self.log(), "%d samples of %d" % (got, want))
+            self.said(*said)
+            return struct.unpack("<5I", self.p.emmc.m.read(at)[:20])
+
+        rec = go("FLAC point armed", "cpuclk: self-test passed", "cpuclk: switch UI -> FLAC", "cpuclk: switch FLAC -> UI")
+        check(rec[:2] == (0x474C4245, 0x50484352) and rec[3:] == (0xC1000101, 0), "the record: %s" % (rec,))
+        self.new = {at: self.p.emmc.m.read(at)}
+        go("1 boots tried, 1 passed", "cpuclk: switch UI -> FLAC", all=False)
+        self.new = {at: struct.pack("<5I", *rec[:4], 0xA1000001).ljust(512, b"\0")}
+        died = go("off for this build")
+        check("cpuclk: switch" not in self.log() and died[3:] == (0xC1100101, 0), "after a start that died: %s" % (died,))
+        first = self.p.emmc.m.read(table)
+        for new in {at: b"not ours".ljust(512, b"\0")}, {table: first[:0x1D6] + struct.pack("<II", 40, 9) + first[0x1DE:]}:
+            self.new = new
+            go("FLAC point not armed: no boot trail", all=False)
+            check(self.p.emmc.m.read(at) == new.get(at, bytes(512)) and self.plays(), "sector 63 is not free")
+        self.new, self.locks = {}, False
+        check(go("(did not lock: back)", "B at 96 MHz")[3:] == (0xC1030001, 0), "the record of a clock that does not lock")
 
     def card_change(self):
         """A card is put in, plays, and is pulled out in the middle of the song; the player goes on, and takes it back."""
@@ -484,7 +520,7 @@ class Test:
         check(self.p.bt.link == a and self.p.get("s_vol_db") == -42, "not connected again after the start")
 
 
-TESTS = ["off_and_on", "music", "keys_at_start", "card_change", "bluetooth", "headphones", "games", "new_looks", "every_look", "settings", "cable", "hang", "crash",
+TESTS = ["off_and_on", "music", "fast_clock", "keys_at_start", "card_change", "bluetooth", "headphones", "games", "new_looks", "every_look", "settings", "cable", "hang", "crash",
          "dead_storage"]
 
 
