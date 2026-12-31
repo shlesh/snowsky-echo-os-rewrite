@@ -26,7 +26,10 @@ code.
 3. Done: the panel's start commands and the pins below are in the drivers for `BOARD=echo`.
 4. Done: [the test program](#the-test-program) ran on a real ECHO. The start, the screen, the buttons, the way into the
    rescue mode and the way back to the player's own firmware all work.
-5. Done in software: [the full firmware](#the-full-firmware). **It has not run on a player yet.**
+5. Done once: [the full firmware](#the-full-firmware) ran on a real ECHO on 2026-12-31, version 2ea18a9, put into copy 1 with
+   `rescue_write.py try` and read back the same. It started at the first attempt, and its owner says it works well. **Not
+   yet confirmed one by one:** heavy FLACs, a card and headphones in and out, Bluetooth, USB, covers, how long the battery
+   lasts, and more than one player.
 
 ## The full firmware
 

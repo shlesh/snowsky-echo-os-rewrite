@@ -10,7 +10,8 @@ animation or Bluetooth. Code that is not needed all the time is loaded only whil
 - [x] **Automatic releases**: every commit is tested, built and published with its own version
 - [ ] **A firmware file you can install.** First, on a real ECHO: read the storage layout (done), prove that writing
       through the USB rescue mode works (done), find the pins (done, from the stock code), start a first image that only
-      draws and reads buttons. After that every release has the file to download and install
+      draws and reads buttons (done), start the full firmware (done, 2026-12-31, on one player). Next: use it for a while,
+      then every release has the file to download and install
 - [ ] **New look** (sketch: [ui-preview.html](../design/ui-preview.html)). Done: Now Playing, the album grid, the quick
       changes on MENU, long titles that run, the glow behind the cursor. Still to come: button hints, more animation
 - [x] **More to customize**: colours, layouts, every button, what Home and Now Playing show, volume step and limit,

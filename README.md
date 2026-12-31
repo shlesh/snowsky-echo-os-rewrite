@@ -3,8 +3,8 @@
 Open-source firmware for the **FiiO SNOWSKY ECHO** music player (the 480 x 222 one, not the Echo Mini):
 clearer controls, themes, smoother screens and a few small games.
 
-> **Not ready to install.** It runs in a simulator on a computer. The firmware file for the player is built and passes
-> its tests on a player in software, but it has not run on a real one yet, so it is not in the releases.
+> **Not ready to install yet.** The firmware ran on a real ECHO for the first time on 2026-12-31 and works well there, but
+> that is one player on one day. Until more of it has been tried, the firmware file is not in the releases.
 
 For fixes to the official firmware that already work today, such as the skipping FLAC songs, see
 [snowsky-echo-fw](https://github.com/shlesh/snowsky-echo-fw).
