@@ -462,8 +462,6 @@ def main():
     if files is None or len(args) - 1 - files not in (0, 1):
         sys.exit(__doc__)
     report = args[1 + files] if len(args) > 1 + files else None
-    if report and os.path.exists(report):
-        sys.exit(report + " exists already; choose another name.")
     lines = []
 
     def out(s):
@@ -499,8 +497,8 @@ def main():
         sys.exit(1)
     finally:
         if report and lines:
-            with open(report, "x") as f:
-                f.write("\n".join(lines) + "\n")
+            with open(report, "a") as f:         # (after what an earlier run wrote there)
+                f.write("\n".join(lines) + "\n\n")
 
 
 if __name__ == "__main__":
