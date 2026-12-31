@@ -152,7 +152,11 @@ static int fill(int s, int i)
     memset(&r, 0, sizeof r);
     r.icon = NO_ICON;
     nav_top()->row(i, &r);
+#if PANEL_ECHO
+    right = 0x4000;                      /* the whole text: its layouts' rows are of any width, list_row_draw fits it */
+#else
     right = r.flags & R_CHEV ? 300 : 310;
+#endif
     v[0] = 0;
     if (r.value[0]) {
         text_fit(&font_b13, r.value, -1, 150, v, sizeof v);
@@ -183,6 +187,50 @@ static void inval_list(void)
 {
     ui_invalidate(0, L.y0, DISPLAY_W - 1, L.y0 + (nav_top() && nav_top()->kind == PK_GRID ? (PANEL_ECHO ? GRID_H : 2 * 73) : L.nr * RH) - 1);
 }
+
+#if PANEL_ECHO
+/* What moves in a list (Settings > Display > Animations): a row that the cursor leaves glows out in four steps, 40 ms
+ * each, and a title too long for the cursor's row runs to its end and starts again, after a second each. */
+static struct {
+    uint32_t at;                         /* when the cursor came */
+    int16_t over, off;                   /* by how much its title is too long; how far it ran */
+    uint8_t part;                        /* the row being drawn: ANIM_CUR the cursor's, else its glow */
+    uint8_t glow[sizeof L.c / sizeof L.c[0]];            /* 5 .. 1, 0: none */
+} s_anim;
+#define ANIM_CUR   0x80
+#define ANIM_TITLE (!(g_cfg.show[SH_ANIM] & 2))          /* (0 both, 1 titles, 2 glow, 3 none) */
+#define ANIM_GLOW  (!(g_cfg.show[SH_ANIM] & 1))
+
+static void anim_start(int from, int to)                 /* slots; from < 0: all of the list is new */
+{
+    s_anim.at = time_ms();
+    s_anim.over = s_anim.off = 0;
+    if (from < 0)
+        memset(s_anim.glow, 0, sizeof s_anim.glow);
+    else if (ANIM_GLOW && (unsigned)from < sizeof s_anim.glow)
+        s_anim.glow[from] = 5, s_anim.glow[to] = 0;      /* (a tick comes with the key, before it is drawn) */
+}
+
+static void anim_tick(uint32_t t)        /* every 40 ms; t: ms since the cursor came */
+{
+    int off = 0;
+
+    for (int s = 0; s < L.nr; s++)
+        if (s_anim.glow[s]) {
+            s_anim.glow[s]--;
+            inval_slot(s);
+        }
+    if (s_anim.over) {
+        t %= 2000u + (unsigned)s_anim.over * 20u;             /* 50 px a second */
+        off = t < 1000u ? 0 : (int)(t - 1000u) / 20;
+        off = off < s_anim.over ? off : s_anim.over;
+    }
+    if (off != s_anim.off) {
+        s_anim.off = (int16_t)off;
+        inval_slot(top()->cur - top()->top);
+    }
+}
+#endif
 
 static void clamp_view(ent_t *e)
 {
@@ -215,6 +263,9 @@ void list_reload(void)
     for (int s = 0; s < L.nr && e->top + s < L.n; s++)
         fill(s, e->top + s);
     inval_list();
+#if PANEL_ECHO
+    anim_start(-1, 0);
+#endif
     nav_keys_changed();
 }
 
@@ -266,6 +317,9 @@ void list_move(int d, int wrap)
         inval_slot(old - e->top);
         inval_slot(c - e->top);
     }
+#if PANEL_ECHO
+    anim_start(e->top != otop ? -1 : old - e->top, c - e->top);
+#endif
     nav_keys_changed();
 }
 
@@ -518,6 +572,11 @@ void list_row_draw(const rc_t *c, int y, int sel)
         case LK_SELECT:
             if (sel)                      /* (style=outline: a frame, Ghost's cursor) */
                 (e->flags & LG_ALT ? ui_frame_rect : ui_sel)(x, y + e->y, e->w, e->h, lay_color(e->color, t->sel_bg));
+#if PANEL_ECHO
+            else if (s_anim.part)
+                (e->flags & LG_ALT || t->grad & 8 ? ui_frame_rect : ui_fill)(x, y + e->y, e->w, e->h,
+                    ui_mix(t->background, lay_color(e->color, t->sel_bg), s_anim.part * 32));
+#endif
             break;
         case LK_BOX:
             ui_fill(x, y + e->y, e->w, e->h, lay_color(e->color, t->divider));
@@ -566,6 +625,17 @@ void list_row_draw(const rc_t *c, int y, int sel)
             if (vleft < r)
                 r = vleft;
             f = (c->flags & R_BOLD) && e->a ? k_lfont[e->a - 1u < 6u ? e->a - 1u : 1u] : row_font(e->font, c->t, &yb);
+#if PANEL_ECHO
+            if (s_anim.part == ANIM_CUR && ANIM_TITLE) {
+                int w = text_width(f, c->t, -1) - (r - x);
+
+                s_anim.over = (int16_t)(w > 0 ? w : 0);
+                if (w > 0 && s_anim.off) {
+                    display_text(f, x, y, r - 1, y + RH - 1, x - s_anim.off, yb, c->t, (int)strlen(c->t), sel_color(els, n, x, e->color2));
+                    break;
+                }
+            }
+#endif
             ui_text(f, x, yb, r - x, 0, c->t, sel ? sel_color(els, n, x, e->color2) : off ? t->text_off : lay_color(e->color, t->text),
                     y, y + RH - 1);
             break;
@@ -629,8 +699,15 @@ static void list_draw(void)
                 g_cfg.look ? t->text : t->text_dim, L.y0, L.y0 + h - 1);
         return;
     }
-    for (int s = 0; s < L.nr && e->top + s < L.n; s++)
+    for (int s = 0; s < L.nr && e->top + s < L.n; s++) {
+#if PANEL_ECHO
+        s_anim.part = e->top + s == e->cur ? ANIM_CUR : s_anim.glow[s];
+#endif
         list_row_draw(&L.c[s], L.y0 + s * RH, e->top + s == e->cur);
+    }
+#if PANEL_ECHO
+    s_anim.part = 0;                          /* (the games' lists draw rows too) */
+#endif
     els = row_els(&n);
     for (int i = 0; L.n > L.nr && i < n; i++)
         if (els[i].kind == LK_SCROLL)
@@ -1233,6 +1310,10 @@ void nav_tick(void)
     if (p && p->tick)
         p->tick();
     p = nav_top();
+#if PANEL_ECHO
+    if (is_list(p) && p->kind != PK_GRID && power_screen_on())
+        anim_tick(now - s_anim.at);
+#endif
     if (p && p->live && is_list(p) && now - s_live >= 250u) {
         ent_t *e = top();
         static row_t r;

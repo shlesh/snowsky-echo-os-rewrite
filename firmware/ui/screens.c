@@ -2399,6 +2399,7 @@ static const char *const n_auto[] = { "5 min", "15 min", "30 min", "Never" };
 static const char *const n_offon[] = { "Off", "On" };
 #if PANEL_ECHO
 static const char *const n_onoff[] = { "On", "Off" };
+static const char *const n_anim[] = { "On", "Titles only", "Cursor only", "Off" };
 static const char *const n_view[] = { "Cover", "Lyrics", "Up next", "Spectrum" };
 static const char *const n_filter[] = { "Fast roll-off", "Fast, phase-comp.", "Slow roll-off", "Slow, phase-comp.", "None (NOS)" };
 static const char *const n_gain[] = { "Low", "High" };
@@ -2470,10 +2471,11 @@ static const set_t g_display[] = {
     { ICON_CLOCK, S_CYCLE, 2, 1, "Idle screen", &g_cfg.idle, n_offon },   /* (ui/idle.c: the clock while nothing plays) */
 #if PANEL_ECHO
     { ICON_SPECTRUM, S_CYCLE, 2, 0, "Live spectrum", &g_cfg.show[SH_LIVE], n_onoff, look_set },   /* (np_live()) */
+    { ICON_SUN, S_CYCLE, 4, 0, "Animations", &g_cfg.show[SH_ANIM], n_anim },   /* (ui/nav.c anim_tick) */
     { ICON_NOTE, S_CYCLE, 4, 0, "Now Playing shows", &g_cfg.show[SH_VIEW], n_view, ap_npx_first },
     { ICON_HOME, S_OPEN, 0, 0, "Home shows", 0, 0, 0, &pg_set, G_HOME },
 #endif
-    { ICON_ALBUM, S_CYCLE, 2, 0, "Album grid", &g_cfg.grid, n_grid },   /* (Library > Albums: ui/nav.c) */
+    { ICON_ALBUM, S_CYCLE, 2, PANEL_ECHO, "Album grid", &g_cfg.grid, n_grid },   /* (Library > Albums: ui/nav.c) */
 };
 #if PANEL_ECHO
 #define HOME(i, ic, nm) { ic, S_CYCLE, 2, 0, nm, &g_cfg.show[SH_HOME + (i) - H_LIB], n_onoff }

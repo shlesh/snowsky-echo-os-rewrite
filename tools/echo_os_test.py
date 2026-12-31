@@ -55,6 +55,9 @@ BAD = (("A noise.txt", NOISE), ("A empty.txt", b""), ("A huge.txt", b"text=#0000
         b"cover 470 210 900\nbar 1 1 9999 9999 kind=spectrum\n[list]\nrow 99\nlabel 9 9 9 font=\n"))
 
 
+LONG = "Several words more than fit in one row of this screen, however small the letters are made"
+
+
 def prepare(d):
     from echo_full import MUSIC, SECTORS
     songs = []
@@ -65,6 +68,7 @@ def prepare(d):
             "-ac", 2, "-sample_fmt", fmt, "-metadata", "title=Song " + name[:2], songs[-1])
         run("ffmpeg", "-loglevel", "error", "-y", "-i", songs[-1], "-f", "s32le", os.path.join(d, name[:2] + ".raw"))
     disk(os.path.join(d, "fast.img"), SECTORS - MUSIC, PART, "Music", songs[3:])
+    run("mmd", "-i", "%s@@%d" % (os.path.join(d, "fast.img"), PART * 512), "::/" + LONG)
     del songs[3:]
     disk(os.path.join(d, "music.img"), SECTORS - MUSIC, PART, "Music", songs)
     card = os.path.join(d, "card.img")
@@ -433,6 +437,91 @@ class Test:
         self.said("ui: sleep timer: power off")
         check(self.p.level(0, 14) == 0 and self.p.level(2, 0) == 0, "off without the supply switched off")
 
+    def moving(self):
+        """A name too long for its row runs to its end and starts again, the row left behind glows out, and nothing moves
+        with the screen off, in a list that stands still, or with Animations off."""
+        self.music_img = "fast.img"
+        self.start()
+        self.press("dn play play")
+
+        def state():
+            b = self.p.uc.mem_read(self.p.sym["s_anim"], self.p.size["s_anim"])
+            return struct.unpack_from("<hh", b, 4) + (max(b[9:]),)     # pixels too long, run so far, glow
+
+        def row(n):                              # its left half: the name
+            px = struct.unpack("<%dH" % (len(self.p.frame) // 2), self.p.frame)
+            return [px[480 * y + x] for y in range(28 + 32 * n, 56 + 32 * n) for x in range(8, 240)]
+
+        def flat(n):                             # the colour most of the row has
+            r = row(n)
+            return max(set(r), key=r.count)
+
+        still = flat(1)
+        check(state() == (0, 0, 0), "it moves already: %s" % (state(),))
+        sel = flat(0)
+        self.press("up", gap=0)
+        glow = [flat(0)]
+        for i in range(12):
+            self.wait(20)
+            glow += [flat(0)] if flat(0) != glow[-1] else []
+        glow = [c for c in glow if c != sel]     # (the cursor moves as the key comes up)
+        check(len(glow) == 5 and glow[-1] == still, "the row does not glow out: %x, then %s" % (sel, glow))
+        check(flat(1) == sel, "the cursor's row looks different")
+        first = row(1)
+        over = state()[0]
+        check(40 < over < 900, "the name is %d pixels too long" % over)
+        self.wait(500)
+        check(state()[1] == 0 and row(1) == first, "it runs too early")
+        self.wait(1000)
+        a = state()[1]
+        self.wait(400)
+        b = state()[1]
+        check(a > 0 and 14 <= b - a <= 26 and row(1) != first, "it does not run at 50 pixels a second: %d, %d" % (a, b))
+        self.shot("running")
+        self.wait(20 * (over - b) + 200)
+        check(state()[1] == over, "%d of %d: not at its end" % (state()[1], over))
+        self.shot("end")
+        self.wait(1000)
+        check(state()[1] < over, "it does not start again")
+        self.wait(1500)
+        self.press("power", gap=600)             # the screen off
+        a = state()[1]
+        self.wait(1300)
+        check(state()[1] == a, "it runs with the screen off")
+        self.press("power dn")
+        self.wait(500)
+        check(state() == (0, 0, 0) and flat(0) == sel and flat(1) == still, "it goes on: %s" % (state(),))
+        self.press("back back", gap=200)         # Home: quickly down all rows and around, a tail behind the cursor
+        self.press("up " * 5, gap=40)
+        self.shot("tail")
+        check(flat(5) == sel and flat(4) not in (sel, still), "no tail")
+        self.press("up", gap=400)
+        check([flat(n) for n in range(6)] == [sel] + [still] * 5, "a row still glows")
+        self.press("+power up up", gap=400)      # and a question's rows (the power menu)
+        check(state()[2] == 0, "a row of the power menu still glows")
+        self.shot("question")
+        self.press("back", gap=200)
+        self.press("dn play up play", gap=200)   # Settings, Display
+        self.press("up " * 9, gap=150)
+        self.shot("animations")
+        cfg = lambda: self.p.uc.mem_read(self.p.sym["g_cfg"], self.p.size["g_cfg"])
+        was = cfg()
+        for want in 1, 2, 3:                     # titles only, the cursor only, off
+            self.press("play")
+            new = [b for a, b in zip(was, cfg()) if a != b]
+            check(new == [want], "Animations: %s instead of %d" % (new, want))
+        self.press("back back up", gap=200)      # Home, from Settings around to Folders
+        self.press("play dn", gap=500)           # (the folder and the row of last time)
+        check(flat(0) == sel and flat(1) == still, "not in the folder")
+        self.press("up", gap=0)
+        for i in range(100):
+            self.wait(20)
+            check(state() == (0, 0, 0) and flat(0) in (sel, still), "Animations are off, and it moves: %s" % (state(),))
+        check(flat(1) == sel and row(1) == first, "not on the long name")
+        self.wait(5000)
+        text = subprocess.run(["mtype", "-i", self.after(), "::/GILB.TXT"], capture_output=True, text=True).stdout
+        check("show=" + "a" * 13 + "d" in text.split("\n"), "GILB.TXT: " + text)
+
     def cable(self):
         """A cable in and out: the question, no jump to 100 %, and music goes on."""
         self.start()
@@ -520,7 +609,7 @@ class Test:
         check(self.p.bt.link == a and self.p.get("s_vol_db") == -42, "not connected again after the start")
 
 
-TESTS = ["off_and_on", "music", "fast_clock", "keys_at_start", "card_change", "bluetooth", "headphones", "games", "new_looks", "every_look", "settings", "cable", "hang", "crash",
+TESTS = ["off_and_on", "music", "fast_clock", "keys_at_start", "card_change", "bluetooth", "headphones", "games", "new_looks", "every_look", "settings", "moving", "cable", "hang", "crash",
          "dead_storage"]
 
 

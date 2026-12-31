@@ -65,6 +65,7 @@ void config_defaults(void)
     g_cfg.resume = CFG_RESUME_FOLDER;
     g_cfg.strip = 0;
     g_cfg.idle = 1;
+    g_cfg.grid = PANEL_ECHO;                 /* (its cells have room for the albums' names) */
     memset(g_cfg.show, 0, sizeof g_cfg.show);
     g_cfg.keys_list = RECHORD_LISTS_REVERSED;   /* (make REVERSE_LISTS=, SWAP_VOLUME=) */
     g_cfg.keys_vol = RECHORD_VOLUME_SWAPPED;
@@ -135,7 +136,7 @@ OVL_TEXT(lay) static int mac_of(const char *v, uint8_t *m)
 #define TEXT_MAX (PANEL_ECHO ? 1344 : 1152)
 
 #if PANEL_ECHO
-OVL_RODATA(lay) static const uint8_t k_show[SH_N] = { 2, 2, 2, 2, 2, 2, 4, 3, 4, 2, 2, 5, 2 };
+OVL_RODATA(lay) static const uint8_t k_show[SH_N] = { 2, 2, 2, 2, 2, 2, 4, 3, 4, 2, 2, 5, 2, 4 };
 #endif
 
 OVL_TEXT(lay) static void set(const char *k, const char *v)
