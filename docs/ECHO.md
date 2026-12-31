@@ -14,7 +14,7 @@ code.
 | Audio chips | two on I2C at `0x60` and `0x66`, very likely CS43131 | the same | Read |
 | Pins | the same, except that GPIO2.0 and GPIO2.1 have swapped jobs: [below](#pins) | | Read |
 | Battery | the same measurement and levels | | Seen: 4184 to 4194 mV on a full one |
-| Bluetooth | a separate module on UART1 with the same messages | the same | Seen: connects to real headphones and plays in them ([more](BLUETOOTH.md)) |
+| Bluetooth | a separate module on UART1 with the same messages | the same | Seen: connects to real headphones. Sound in them: [not yet](BLUETOOTH.md) |
 | Internal storage | the same 8 GB size, other areas: [below](#storage-layout) | 8 GB or 512 MB | Read from a real one |
 | Update file | `ECHOV300.IMG`; the updater checks a marker and a repeated header, not a signature | `HIFIECnn.IMG`, `MINIVnnn.IMG` | Read; a modified stock image installs: seen |
 | USB rescue mode | `2207:262d`: player off, hold every button but Power while plugging in | similar | Entering it, reading and writing: seen |
@@ -85,11 +85,10 @@ One player, 2026-12-31, from its log (`ECHOLOG.TXT`) and its owner. Version facd
 | Card, 256 GB, exFAT | plays, but was taken for pulled out three times while it was in, each time around the making of a cover: the music stopped, and the card came back 2 s later |
 | New cover folder on that card | the player stood still for 1.3 s |
 | Covers after a USB session | made again although they were there |
-| Bluetooth | connected but silent in facdd71 ([why](BLUETOOTH.md)); music is heard in b809f60 |
+| Bluetooth | connected; **no sound in the headphones** ([why](BLUETOOTH.md)) |
 | Volume + | noticed 90 ms after the press, Volume - after 30 to 40 ms |
 
-The repairs below are in b809f60. That version is installed and its Bluetooth works; whether the other four are gone **has not
-been looked at on the player yet**:
+The last five have a repair that passes in software and **has not been on a player yet**:
 
 - **The card.** Every 2 s the card is asked whether it is still there. That was done with the bus clock of the card's
   controller switched off, so the question never went out, and what was read back was left over from something else. This is in

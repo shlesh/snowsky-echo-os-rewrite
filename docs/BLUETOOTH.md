@@ -3,15 +3,12 @@
 The sound goes to a separate Bluetooth module inside the player. The firmware talks to it with short text messages
 (`firmware/services/bt_proto.h`). Settings > Bluetooth, or Home > Bluetooth, has everything about it.
 
-**Works on a real ECHO since b809f60 (2026-12-31):** its owner hears music in their headphones.
-
-In the version before, the headphones connected but stayed silent. The player's log shows that the module answers every message with `CKKK` after about 110 ms, except when a song started: then "unmute" and
+**Tried once with real headphones on an ECHO (2026-12-31): they connected, but no sound was heard.** The player's log
+shows that the module answers every message with `CKKK` after about 110 ms, except when a song started: then "unmute" and
 "resumed" were sent in the same moment, and neither was answered. So the module most likely missed both and stayed muted.
 FiiO's firmware leaves 100 ms between the two. Now messages go out one at a time, 150 ms apart, in FiiO's order, and "unmute"
 is repeated until it is answered (`tx_step()` in `firmware/drivers/bt_jieli.c`). The volume was also very low, -42 dB; new
-headphones now start at -20 dB. Which of these changes was the one that mattered was not tried out one by one.
-
-Not tried on a player yet: two pairs, going out of reach and coming back, the headphones' buttons.
+headphones now start at -20 dB. **Nobody has listened to the repair on a player yet.**
 
 It is tested with a stand-in module that behaves like this (`Bluetooth` in `tools/echo_full.py`, tests `connect_then_play` and
 `headphones` in `tools/echo_os_test.py`).
