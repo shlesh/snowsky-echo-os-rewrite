@@ -957,13 +957,17 @@ uint32_t emmc_fw_sectors(void)
     return s_fw_sectors;
 }
 
-/* Firmware area only: [EMMC_FW_BASE, EMMC_FW_BASE + emmc_fw_sectors()). */
+/* Firmware area only: [EMMC_FW_BASE, EMMC_FW_BASE + emmc_fw_sectors()); on the ECHO its first half, copy 1. */
 int emmc_fw_write(uint32_t rel, uint32_t count, const void *buf)
 {
-    if (BOARD_FW_LOCKED || count == 0u || rel + count < rel || rel + count > s_fw_sectors)
+    if (count == 0u || rel + count < rel || rel + count > (BOARD_FW_LOCKED ? s_fw_sectors / 2u : s_fw_sectors))
         return -30;
     emmc_sync();
-    return raw_write(EMMC_FW_BASE + rel, count, buf);
+    if (!BOARD_FW_LOCKED)
+        return raw_write(EMMC_FW_BASE + rel, count, buf);
+    watchdog_feed();                     /* (raw_write refuses it: every other caller is kept out) */
+    select_mmc(0);
+    return block_write_once((EMMC_FW_BASE + rel) << s_shift, count, buf);
 }
 
 /* ---- SD card ----

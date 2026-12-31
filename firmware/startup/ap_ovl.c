@@ -35,6 +35,7 @@
 #include "services/lib.h"
 #include "services/fs_target.h"
 #include "services/cover.h"
+#include "services/echo_update.h"
 #include "drivers/emmc.h"
 #include "ui/np_extra.h"
 #include "ui/layout.h"
@@ -76,6 +77,7 @@ const ovl_desc_t ovl_desc[OVL_COUNT] = {
     [OVL_PRG]    = { "ov_prg", "Programs", NULL, 3 },
 #if PANEL_ECHO
     [OVL_COV]    = { "ov_cov", "Covers", NULL, 3 },
+    [OVL_UPD]    = { "ov_upd", "Firmware update", NULL, 3 },
 #endif
 };
 
@@ -362,6 +364,22 @@ void ap_cov_poll(void)
             a->step(g_lib.busy);
         s_on = !g_lib.busy && (g_cov_ask[0].on | g_cov_ask[1].on);
     }
+}
+
+/* ---- upd: a newer version from a file (services/echo_update.c), in the phase window -------------- */
+
+typedef struct {
+    void (*run)(int asked);
+} upd_api_t;
+static const upd_api_t k_upd OVL_API(upd) = { echo_update };
+OVL_HEADER(upd, OVL_UPD, &k_upd);
+
+void ap_upd(int asked)
+{
+    const upd_api_t *a = ovl_get(OVL_UPD);
+
+    if (a)
+        a->run(asked);
 }
 #endif
 

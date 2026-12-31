@@ -291,6 +291,15 @@ SECTIONS
             *(.text.ovl_cov .ovl_text_cov .rodata.ovl_cov .rodata.ovl_cov.*)
             . = ALIGN(4);
         }
+        /* a newer version from a file (services/echo_update.h; the ECHO only: empty on the others) */
+        .ovl_upd
+        {
+            KEEP(*(.ovl_hdr.upd))
+            *(.ovl.upd.*)
+            *echo_update.o(.text* .rodata*)
+            *(.text.ovl_upd .ovl_text_upd .rodata.ovl_upd .rodata.ovl_upd.*)
+            . = ALIGN(4);
+        }
     }
 
     /* the music library (services/lib.h, docs/LIBRARY.md): the index job, the views, the lists,
@@ -453,6 +462,12 @@ NOCROSSREFS(.ovl_cov .ovl_usbdac .ovl_usbout .ovl_dev .ovl_libtag .ovl_npx .ovl_
 NOCROSSREFS(.ovl_cov .ovl_lib)
 NOCROSSREFS(.ovl_cov .ovl_fsw)
 ASSERT(SIZEOF(.ovl_cov) <= LENGTH(OVL_LPH), "the cov overlay is over the phase window")
+/* upd too: while it writes the firmware no overlay can be loaded */
+NOCROSSREFS_TO(.ovl_upd .vectors .text .data .ovl_fsw .ovl_lib .ovl_usbdac .ovl_usbout .ovl_dev .ovl_libtag .ovl_npx .ovl_viz .ovl_lay)
+NOCROSSREFS(.ovl_upd .ovl_usbdac .ovl_usbout .ovl_dev .ovl_libtag .ovl_npx .ovl_viz .ovl_lay)
+NOCROSSREFS(.ovl_upd .ovl_lib)
+NOCROSSREFS(.ovl_upd .ovl_fsw)
+ASSERT(SIZEOF(.ovl_upd) <= LENGTH(OVL_LPH), "the upd overlay is over the phase window")
 /* (the library's window may end past 0x0304C000: a program writes over the part below; ovl_take evicts
    it first and programs.c loads it again after: services/ovl.c, programs.c) */
 ASSERT(ORIGIN(OVL_LPH) >= 0x0304C000 && ORIGIN(OVL_WIN) >= 0x03030000,

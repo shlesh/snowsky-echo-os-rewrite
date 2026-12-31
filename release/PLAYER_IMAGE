@@ -7,11 +7,14 @@ An early version, tried on one SNOWSKY ECHO so far. This very file passed its te
 tried it yet. **Only for the SNOWSKY ECHO, never for an Echo Mini.** FiiO's firmware stays on the player as a second copy, and one
 command brings it back.
 
-**How to install it, step by step: [INSTALL.md](https://github.com/@REPO@/blob/@TAG@/docs/INSTALL.md)**
+**Is 0.1.52 or newer on your player already?** Then copy `ECHO_OS.IMG` onto it, not into a folder, eject it, and it installs the new
+version by itself.
+
+**The first time, or from an older version, step by step: [INSTALL.md](https://github.com/@REPO@/blob/@TAG@/docs/INSTALL.md)**
 
 | File | What |
 |---|---|
 | `*-player.zip` | The firmware, the two install tools and the guide |
-| `ECHO_OS.IMG` | The firmware alone, for those who have the tools already |
+| `ECHO_OS.IMG` | The firmware alone, to copy onto the player |
 
 ## For a computer

@@ -158,6 +158,8 @@ class Medium:
     def __init__(self, sectors, path=None, start=0, floor=0):
         self.sectors, self.start, self.floor, self.new = sectors, start, floor, {}
         self.low = 0                          # sectors read below the floor: code and data of the firmware
+        self.open, self.log, self.lost = range(0), [], {}    # sectors below the floor that may be written as well; what
+                                              # was written there, in order; {sector: how many writes to it get lost}
         self.f = open(path, "rb") if path else None
 
     def put(self, lba, data):
@@ -178,7 +180,12 @@ class Medium:
 
     def write(self, lba, data):
         if lba < self.floor:
-            raise Harm("the firmware writes storage sector 0x%X, below the music storage" % lba)
+            if lba not in self.open:
+                raise Harm("the firmware writes storage sector 0x%X, below the music storage" % lba)
+            if self.lost.get(lba, 0):
+                self.lost[lba] -= 1
+                return
+            self.log.append((lba, data))
         self.new[lba] = data
 
 

@@ -132,7 +132,8 @@ int board_check(uint32_t emmc_sectors)
     return BOARD == BOARD_512M ? small : !small;
 }
 
-void board_reboot_rockusb(void)
+/* rescue: the marks for the ROM's USB loader; without them it starts the firmware */
+static void __attribute__((noreturn)) reboot(int rescue)
 {
     watchdog_stop();
     __asm__ volatile("cpsid i");
@@ -158,16 +159,20 @@ void board_reboot_rockusb(void)
     GPIO2->ddr = 0;
     REG32(0x500100C4u) = 0x01000000u;                /* GRF_INTER_CON0: boot ROM at 0 */
     REG32(0xE000ED08u) = 0;                          /* VTOR */
-    REG32(0x0309FFF0u) = 0x6F6E614Eu;                /* the SDK's RebootTag "NanoCRebootFlag" */
-    REG32(0x0309FFF4u) = 0x62655243u;                /* (stock seg09 pool 0x0307D620..0x0307D630) */
-    REG32(0x0309FFF8u) = 0x46746F6Fu;
-    REG32(0x0309FFFCu) = 0x0067616Cu;
-    REG32(0x5002004Cu) = 0xFFFF18AFu;                /* PMU_SYS_REG3: the loader flag */
+    if (rescue) {
+        REG32(0x0309FFF0u) = 0x6F6E614Eu;                /* the SDK's RebootTag "NanoCRebootFlag" */
+        REG32(0x0309FFF4u) = 0x62655243u;                /* (stock seg09 pool 0x0307D620..0x0307D630) */
+        REG32(0x0309FFF8u) = 0x46746F6Fu;
+        REG32(0x0309FFFCu) = 0x0067616Cu;
+        REG32(0x5002004Cu) = 0xFFFF18AFu;                /* PMU_SYS_REG3: the loader flag */
+    }
     __asm__ volatile("dsb");
     REG32(0xE000ED0Cu) = 0x05FA0007u;                /* AIRCR: system reset */
     for (;;)
         ;
 }
+
+void board_reboot_rockusb(void) { reboot(1); }
 
 #if BOARD == BOARD_ECHO
 /* The two marks board_reboot_rockusb() leaves for the ROM; seen to work on a real ECHO (the test program). */
@@ -193,6 +198,12 @@ void board_rescue_disarm(void)
 }
 
 int board_rescue_armed(void) { return s_reg3 != 0; }
+
+void board_restart(void)
+{
+    board_rescue_disarm();
+    reboot(0);
+}
 #endif
 
 const char *board_name(void)

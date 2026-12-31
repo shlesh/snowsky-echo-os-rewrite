@@ -11,7 +11,8 @@ animation or Bluetooth. Code that is not needed all the time is loaded only whil
 - [x] **A firmware file you can install**: in every release since 2026-12-31 ([INSTALL.md](INSTALL.md)), after it ran on one
       real ECHO
 - [ ] **Sound over Bluetooth.** Headphones connect, but nothing is heard ([BLUETOOTH.md](BLUETOOTH.md))
-- [ ] **Updating without the rescue mode**: copy the new file onto the player and restart it
+- [ ] **Updating without the rescue mode**: copy the new file onto the player and restart it. Made
+      ([ECHO.md](ECHO.md#updating-from-a-file)), tried in software only so far
 - [ ] **New look** (sketch: [ui-preview.html](../design/ui-preview.html)). Done: Now Playing, the album grid, the quick
       changes on MENU, long titles that run, the glow behind the cursor. Still to come: button hints, more animation
 - [x] **More to customize**: colours, layouts, every button, what Home and Now Playing show, volume step and limit,

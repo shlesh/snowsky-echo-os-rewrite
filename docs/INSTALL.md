@@ -16,7 +16,8 @@ Only for the **SNOWSKY ECHO**, the one with the 480 x 222 screen. **Never put it
 - `snowsky-echo-os-...-player.zip` from the [releases](https://github.com/shlesh/snowsky-echo-os-rewrite/releases), unpacked
   into a folder
 
-Your music, your card and FiiO's settings are not touched.
+Your music, your card and FiiO's settings are not touched. All of this is needed only once:
+[newer versions](#a-newer-version) are just copied onto the player.
 
 ## 1. Rescue mode
 
@@ -64,8 +65,24 @@ minute the firmware goes into rescue mode by itself when something hangs.
 
 ## A newer version
 
-With this firmware on the player there is a shorter way into rescue mode: switch it off, hold **Volume -** and **Power** for about
-4 seconds until it says so, then plug in the cable. Then step 4 again with the new file.
+From 0.1.52 on, without rescue mode, Zadig or Python:
+
+1. Download `ECHO_OS.IMG` from the [releases](https://github.com/shlesh/snowsky-echo-os-rewrite/releases).
+2. Copy it onto the player or its card, next to the folders, not into one. The name has to stay `ECHO_OS.IMG`.
+3. Eject the player on the computer, or switch it off and on again if the file came another way.
+
+The player checks the whole file, installs it with a bar on the screen, and restarts, or asks you to switch it on again. Then it
+says that the new version is installed and deletes the file. A damaged or wrong file is refused and nothing is changed. Below
+about a fifth of the battery it asks for the cable first.
+
+It only ever writes the first of the two firmware copies, never FiiO's. If the power fails in the second or two in which the first
+copy is written, the player should start with FiiO's firmware; then install as in step 4.
+
+**This was tried in software only so far**, with the power failing after every single write. If the screen stays black for more
+than 10 seconds after an update: press the reset button and hold Power.
+
+**From 0.1.51 or older** install once more as in step 4. There is a shorter way into rescue mode with this firmware on the player:
+switch it off, hold **Volume -** and **Power** for about 4 seconds until it says so, then plug in the cable.
 
 ## What works
 

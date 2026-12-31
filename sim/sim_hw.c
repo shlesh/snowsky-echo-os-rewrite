@@ -286,6 +286,7 @@ int fw_update_find(uint32_t vol_lba, fw_image_t *img, fwu_progress_t progress) {
 int fw_update_install(const fw_image_t *img, fwu_progress_t progress) { return FWU_EWRITE; }
 int fw_update_repair(fwu_progress_t progress) { return 0; }
 int fw_update_retire(const fw_image_t *img) { return 0; }
+void echo_update(int asked) { }          /* (the ECHO: services/echo_update.c; nothing to update here) */
 
 /* As services/fw_update.c (the library's index CRC uses it). */
 uint32_t fwu_crc(uint32_t crc, const uint8_t *p, uint32_t n)

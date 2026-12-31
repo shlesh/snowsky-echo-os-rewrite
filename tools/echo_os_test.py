@@ -6,7 +6,7 @@ compared with the files sample by sample, and what goes wrong on purpose ends in
 
 Needs make cfw-img BOARD=echo first, unicorn (pip), ffmpeg, dosfstools, exfatprogs and mtools. Every run checks as well, all the
 time: no pin is driven that is an input on the ECHO, nothing is driven before the way back to the rescue mode is set,
-nothing is written to the storage below the music, the watchdog is fed, no fault, the stack does not run over, and no
+nothing is written to the storage below the music (but copy 1 of the firmware by an update), the watchdog is fed, no fault, the stack does not run over, and no
 sound block is written to while it is played. It says nothing about speed: arithmetic takes no time here.
 """
 import argparse, os, re, struct, subprocess, sys, tempfile, time
@@ -200,6 +200,7 @@ class Test:
         with open(a.img, "rb") as f:
             self.image = f.read()
         self.new, self.music_img, self.near, self.locks, self.cable_in = {}, "music.img", None, True, False
+        self.open, self.lost, self.card_img = range(0), {}, "card.img"
 
     def player(self, storage=True, card=False):
         f = self.f
@@ -207,6 +208,7 @@ class Test:
         if m:
             m.put(f.FW1, self.image)
             m.new.update(self.new)
+            m.open, m.lost = self.open, self.lost
         self.p = p = f.Player(self.image, self.a.elf, m, self.card() if card else None)
         p.locks, p.cable = self.locks, self.cable_in
         if self.near is not None:
@@ -214,8 +216,8 @@ class Test:
         self.lines = {}
         return p
 
-    def card(self, name="card.img", sectors=16 * 2**21):
-        return self.f.Medium(sectors, os.path.join(self.d, name))
+    def card(self, name=None, sectors=16 * 2**21):
+        return self.f.Medium(sectors, os.path.join(self.d, name or self.card_img))
 
     def wait(self, ms, until=lambda: False):
         end = self.p.us + ms * 1000
@@ -852,6 +854,232 @@ class Test:
         self.said("usb: disk session ended: exit 1")
         check(self.p.usb.done and seen == [2, 1], "the second start: %s" % seen)
 
+    # ---- a new version from a file (services/echo_update.c)
+    def signed(self, b):
+        """b as a firmware file: the header's copy and the checksum made anew."""
+        import make_fw1
+        end = struct.unpack_from("<I", b, 0x1F4)[0]
+        if end + 512 < len(b):
+            b[end:end + 512] = b[:512]
+        b[-4:] = struct.pack("<I", make_fw1.rknano_crc32(bytes(b[:-4])))
+        return bytes(b)
+
+    def newer(self):
+        """The same firmware as another version: another build in its header, other bytes where nothing is."""
+        b = bytearray(self.image)
+        check(not any(b[0xE0000:0xF0000]), "there is something at 0xE0000")
+        b[0x30:0x38], b[0xE0000:0xF0000] = b"another\0", (NOISE * 8)[:0x10000]
+        return self.signed(b)
+
+    def official(self):
+        """Something in copy 2 with the marks of a firmware."""
+        h = bytearray(512)
+        h[0x10:0x18], h[0x1F4:0x200] = b"Rockchip", struct.pack("<I8s", 0x40000, b"RKnanoFW")
+        for i in range(0x201):
+            self.new[self.f.FW2 + i] = bytes(h) if i in (0, 0x200) else bytes([i & 255]) * 512
+
+    def with_file(self, data, card=False):
+        """The firmware file on the music storage or on the card."""
+        src, name = "card.img" if card else "music.img", self.a.one + (".card.img" if card else ".music.img")
+        run("cp", "--sparse=always", os.path.join(self.d, src), os.path.join(self.d, name))
+        with open(os.path.join(self.d, self.a.one + ".file"), "wb") as f:
+            f.write(data)
+        at = os.path.join(self.d, name) + ("" if card else "@@%d" % (PART * 512))
+        run("mcopy", "-i", at, os.path.join(self.d, self.a.one + ".file"), "::/ECHO_OS.IMG")
+        if card:
+            self.card_img = name
+        else:
+            self.music_img = name
+
+    def power(self, **k):
+        self.player(**k)
+        self.p.inputs[2, 5] = 1
+        self.wait(1800)
+        self.p.inputs[2, 5] = 0
+
+    def installed(self, new):
+        """Copy 1 is the new version, copy 2 as it was, and after no single write is there a damaged copy 1 with a start."""
+        m, f = self.p.emmc.m, self.f
+        n = struct.unpack_from("<I", new, 0x1F4)[0] // 512 + 1
+        old = [self.image[i * 512:i * 512 + 512] for i in range(n)]
+        want = [new[i * 512:i * 512 + 512] for i in range(n)]
+        now, not_old, not_new = list(old), set(), {i for i in range(n) if old[i] != want[i]}
+        for lba, data in m.log:
+            i = lba - f.FW1
+            check(0 <= i < 0x14000, "sector 0x%X is written" % lba)
+            if i < n:
+                now[i] = data
+                for s, v in (not_old, old), (not_new, want):
+                    (s.discard if v[i] == data else s.add)(i)
+                check(now[0][0x1F8:0x200] != b"RKnanoFW" or not not_old or not not_new,
+                      "the power failing after sector 0x%X leaves a damaged copy that starts" % lba)
+        check(not not_new and all(m.read(f.FW1 + i) == want[i] for i in range(n)), "copy 1 is not the new version")
+        for lba, data in self.new.items():
+            if lba >= f.FW2 and lba < f.MUSIC:
+                check(m.read(lba) == data, "copy 2 is changed at 0x%X" % lba)
+
+    def update(self):
+        """A new version copied onto the player is installed at the next start, into copy 1 only, and the player switches
+        off. Switched on again it is the new version, which deletes the file, says so and plays."""
+        new = self.newer()
+        self.with_file(new)
+        self.official()
+        self.open = range(self.f.FW1, self.f.FW1 + 0x14000)
+        self.power()
+        self.wait(20000, lambda: self.p.emmc.m.log)
+        self.shot("installing")
+        self.ends(self.f.Off, 20000)
+        self.shot("installed")
+        self.said("update: /Internal/ECHO_OS.IMG: to install", "update: copied 0")
+        self.installed(new)
+        self.image, self.new, self.open = new, self.p.emmc.m.new, range(0)
+        self.power()
+        self.wait(20000, lambda: "file is removed" in self.p.text())
+        self.wait(500)
+        self.shot("new")
+        self.said("update: /Internal/ECHO_OS.IMG: it is this version", "update: the file is removed: 0")
+        self.wait(20000, lambda: "ui: first frame" in self.p.text())
+        self.press("play play play play play")
+        check(self.plays(), "no music with the new version")
+        self.wait(1500)
+        self.no_gap()
+        listed = subprocess.run(["mdir", "-b", "-i", self.after(), "::/"], capture_output=True, text=True).stdout
+        check("ECHO_OS.IMG" not in listed, "the file is still there")
+
+    def update_card(self):
+        """The same from the card and on the cable, where the player restarts by itself; some writes get lost."""
+        new = self.newer()
+        self.with_file(new, card=True)
+        self.official()
+        f = self.f
+        self.open, self.cable_in = range(f.FW1, f.FW1 + 0x14000), True
+        self.lost = {f.FW1: 1, f.FW1 + 0x710: 2, f.FW1 + 0xA000 + 7: 1, f.FW1 + 0x2280: 1}
+        self.power(card=True)
+        self.ends(f.Reset, 30000, rescue=False)
+        check(not any(self.lost.values()), "not every write was tried: %s" % self.lost)
+        self.installed(new)
+        self.image, self.new, self.open = new, self.p.emmc.m.new, range(0)
+        card = self.p.card.m
+        self.card = lambda: card
+        self.player(card=True)                           # (nobody holds POWER)
+        self.wait(20000, lambda: "ui: first frame" in self.p.text())
+        self.wait(1500)
+        self.shot("new")
+        self.said("update: /SD/ECHO_OS.IMG: it is this version", "update: the file is removed: 0")
+
+    def refused(self, first, last):
+        new, f = self.newer(), self.f
+        self.open = range(f.FW1, f.FW1 + 0x14000)
+
+        def with_(at, b, sign=True):
+            d = bytearray(new)
+            d[at:at + len(b)] = b
+            return self.signed(d) if sign else bytes(d)
+
+        copy = bytearray(new)
+        end = struct.unpack_from("<I", copy, 0x1F4)[0]
+        copy[end + 20] ^= 1
+        import make_fw1
+        copy[-4:] = struct.pack("<I", make_fw1.rknano_crc32(bytes(copy[:-4])))
+        cases = (("a byte changed", with_(0x234567, b"\x5A\xA5\x5A", False), "damaged"),
+                 ("the checksum changed", new[:-1] + bytes([new[-1] ^ 1]), "damaged"),
+                 ("the header's copy changed", bytes(copy), "damaged"),
+                 ("cut off", new[:3 << 20], "not this player's"), ("one byte short", new[:-1], "not this player's"),
+                 ("empty", b"", "cannot be read"), ("text", b"hello\n" * 5000, "not this player's"),
+                 ("another player's", with_(0x10, b"Rockchip\0OS\0\0\0\0\0"), "not this player's"),
+                 ("too long", with_(0x1F4, struct.pack("<I", 0x4000000)), "not this player's"),
+                 ("no way back", new, "no way back"), ("battery", new, "Charge"), ("card out", new, "copied 4"),
+                 ("storage", new, "copied 7"))
+        for what, data, why in cases[first:last]:
+            card = what == "card out"
+            self.music_img, self.new, self.lost = "music.img", {}, {}
+            self.with_file(data, card)
+            if what != "no way back":
+                self.official()
+            if what == "storage":
+                self.lost = {f.FW1 + 0xA000 + 0x1000: 99}
+            self.player(card=card)
+            if what == "battery":
+                self.p.adc[0] = 3500 * 1024 // 5000
+            self.p.inputs[2, 5] = 1
+            self.wait(1800)
+            self.p.inputs[2, 5] = 0
+            m = self.p.emmc.m
+            if card:
+                self.wait(20000, lambda: len(m.log) > 3000)
+                self.p.inputs[0, 11] = 1
+            self.wait(20000, lambda: why in self.p.text())
+            self.wait(200)
+            check(why in self.p.text(), "%s: the player does not say %r" % (what, why))
+            self.shot(what.replace(" ", "-"))
+            check(all(lba >= f.FW1 + 0xA000 for lba, _ in m.log), "%s: copy 1 is written" % what)
+            check(what in ("card out", "storage") or not m.log, "%s: something is written" % what)
+        self.press("back")                               # the last one: the page goes, the player as always
+        self.wait(20000, lambda: "ui: first frame" in self.p.text())
+        self.press("play play play play play")
+        check(self.plays(), "no music afterwards")
+
+    def update_damaged(self):
+        """Files that are damaged, cut off or empty: nothing is written, the player says why and goes on."""
+        self.refused(0, 6)
+
+    def update_refused(self):
+        """Another player's file, no official firmware to go back to, an empty battery, a card pulled out, a storage that
+        takes nothing: copy 1 stays as it is, the player says why and goes on."""
+        self.refused(6, 13)
+
+    def update_stuck(self):
+        """The storage does not take the new copy 1: no start is left in it, the player says so, and PLAY tries again."""
+        new, f = self.newer(), self.f
+        self.with_file(new)
+        self.official()
+        self.open, self.lost = range(f.FW1, f.FW1 + 0x14000), {f.FW1 + 0x710: 9}
+        self.power()
+        self.wait(40000, lambda: not self.lost[f.FW1 + 0x710])
+        self.wait(300)
+        self.shot("stuck")
+        check(self.p.emmc.m.read(f.FW1)[0x1F8:0x200] != b"RKnanoFW", "a damaged copy 1 with a start")
+        self.p.adc[1] = KEYS["play"]
+        self.wait(90)
+        self.p.adc[1] = 1023
+        self.ends(f.Off, 20000)
+        self.installed(new)
+
+    def update_usb(self):
+        """Settings > System > Firmware update says so when there is no file. One that comes over the cable is installed as
+        soon as the computer lets go of the player."""
+        new, f = self.newer(), self.f
+        self.official()
+        self.start()
+        self.press("dn dn play dn play play")
+        self.said("update: none")
+        self.shot("none")
+        self.press("back +back")
+
+        def work(pc):
+            yield from pc.find()
+            ok, b = yield from pc.load(0, PART, 1)
+            check(ok and (yield from pc.store(0, PART, b)), "the disk does not work")
+            for at, d in runs:                           # (by hand: 5 MB take too long here)
+                for i in range(0, len(d), 512):
+                    self.p.emmc.m.new[f.MUSIC + PART + at + i // 512] = bytes(d[i:i + 512])
+            check((yield from pc.eject(0)), "eject")
+
+        was = self.after()
+        now = was + ".pc"
+        run("cp", "--sparse=always", was, now)
+        with open(os.path.join(self.d, "usb.file"), "wb") as g:
+            g.write(new)
+        run("mcopy", "-i", now, os.path.join(self.d, "usb.file"), "::/ECHO_OS.IMG")
+        runs = self.changed(was, now)
+        self.p.emmc.m.open = range(f.FW1, f.FW1 + 0x14000)
+        self.p.usb.work, self.p.cable = work, True
+        self.wait(1500)
+        self.press("dn dn play", gap=250)
+        self.ends(f.Reset, 60000, rescue=False)
+        self.said("usb: disk session ended: exit 1", "update: /Internal/ECHO_OS.IMG: to install")
+        self.installed(new)
+
     def bluetooth(self):
         """Bluetooth on and off with a module that never answers, while music plays."""
         self.start()
@@ -957,8 +1185,8 @@ class Test:
         check(self.p.bt.link == a and self.p.get("s_vol_db") == -22, "not connected again after the start")
 
 
-TESTS = ["off_and_on", "music", "fast_clock", "keys_at_start", "card_change", "card_covers", "bluetooth", "connect_then_play", "headphones", "games", "new_looks", "every_look", "fonts", "settings", "moving", "covers", "cable", "usb_disk", "hang", "crash",
-         "dead_storage"]
+TESTS = ["off_and_on", "music", "fast_clock", "keys_at_start", "card_change", "card_covers", "bluetooth", "connect_then_play", "headphones", "games", "new_looks", "every_look", "fonts", "settings", "moving", "covers", "cable", "usb_disk", "update", "update_card",
+         "update_damaged", "update_refused", "update_stuck", "update_usb", "hang", "crash", "dead_storage"]
 
 
 def main():

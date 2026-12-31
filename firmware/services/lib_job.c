@@ -433,7 +433,7 @@ int lib_step(void)
         if (r == 1)
             r = 0;
     } else {
-        g_lib.pct = (uint8_t)(60u + (unsigned)j->bph * 40u / 15u);
+        g_lib.pct = (uint8_t)(j->bph < 15 ? 60 + (j->bph + 1) * 40 / 16 : 99);     /* (the merges after them: nearly done) */
     }
     us = lib_now_us() - t0;
     j->t_busy += us;

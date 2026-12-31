@@ -72,7 +72,7 @@ build/sim/rechord_sim_echo build/sim/internal.img
 - [x] A tested release for every commit, for Windows and Linux ([docs/ECHO.md](docs/ECHO.md#releases))
 - [x] A firmware file for the player in every release, and a proven way back ([docs/INSTALL.md](docs/INSTALL.md))
 - [ ] Sound over Bluetooth
-- [ ] Updating by copying the new file onto the player
+- [ ] Updating by copying the new file onto the player: made, tried in software only so far
 
 What comes next: [docs/ROADMAP.md](docs/ROADMAP.md).
 

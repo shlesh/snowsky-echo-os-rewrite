@@ -12,6 +12,7 @@
 #include "drivers/display.h"
 #include "drivers/emmc.h"
 #include "services/cover.h"
+#include "services/echo_update.h"
 #include "drivers/panel_io.h"
 #include "drivers/usb_msc.h"
 #include "services/sdcard.h"
@@ -193,16 +194,11 @@ static int ask(int any_key)
 static void power_off(const char *why);
 
 /* After a USB session: offer an update image (fw_update.c names) if present. */
+#if BOARD_FW_LOCKED
+static void update_prompt(void) { ap_upd(1); }            /* (the ECHO's own: services/echo_update.c) */
+#else
 static void update_prompt(void)
 {
-#if BOARD_FW_LOCKED
-    screen("Firmware update");
-    line(2, "from a computer, for now:");
-    line(3, "hold VOL- at power-on (USB recovery)");
-    line(5, "press any key");
-    display_flush_rows(0, DISPLAY_H - 1);
-    ask(1);
-#else
     static fw_image_t img;
     char buf[40];
     int r;
@@ -257,8 +253,8 @@ static void update_prompt(void)
     display_flush_rows(0, DISPLAY_H - 1);
     ask(1);                              /* no working warm reboot yet */
     power_off(NULL);
-#endif
 }
+#endif
 
 /* Before anything that ends the session (power off, USB disk): the settings and
  * where the browser and player were, then the log. */
@@ -573,7 +569,10 @@ static void usb_session(void)
      * says "eject on the PC or press power", and the reference updater
      * scans after "usb: exit key pressed" too (ECHOLOG). With no image
      * present fw_update_find returns FWU_NONE and we return seamlessly. */
-    if (!BOARD_FW_LOCKED && (r == USB_EXIT_EJECT || r == USB_EXIT_UNPLUG || r == USB_EXIT_USER))
+    if (BOARD_FW_LOCKED) {
+        if (wr)
+            ap_upd(0);
+    } else if (r == USB_EXIT_EJECT || r == USB_EXIT_UNPLUG || r == USB_EXIT_USER)
         update_prompt();
     ui_invalidate_all();
 }
@@ -1371,8 +1370,17 @@ void ap_power_off(void) { power_off(NULL); }
 
 void ap_update(void)
 {
-    if (s_user)
-        update_prompt();
+    if (!s_user)
+        return;
+    if (BOARD_FW_LOCKED) {               /* (as before a USB disk session: the storage in peace) */
+        ap_npx_queue(0);
+        player_stop();
+        ap_lib_volume(0, LIB_EV_SUSPEND);
+        save_state("update");
+    }
+    update_prompt();
+    if (BOARD_FW_LOCKED)
+        ap_lib_volume(0, LIB_EV_RESUME);
 }
 
 /* Screen off while playing: the settings and QUEUE.BIN wait for the pause (or power off, USB). Saving
@@ -1500,7 +1508,7 @@ void ap_ui_loop(void)
     bootcrumb(BC_UPDATE);
     /* No update check at boot (the user, 2026-10-18: boot straight to where you were): an image
      * on the disk is offered when a USB disk session ends, and in Settings > System > Firmware
-     * update. Recovery (VOL+ at power-on) still installs one. */
+     * update. Recovery (VOL+ at power-on) still installs one. The ECHO looks further down, with the card in. */
     bootcrumb(BC_PLAYER);
     player_init();       /* register wav/mp3/flac codecs (registry) */
     bootcrumb(BC_CONFIG);
@@ -1538,8 +1546,10 @@ void ap_ui_loop(void)
      * 24/192 track found I2S0 still on the PLL and the FLAC point was refused for the whole boot.
      * Everything after waits on the tick or the storage, which feed it (5.6 s). */
     watchdog_start();
-    if (s_user && g_cfg.resume != CFG_RESUME_OFF)
+    if (s_user && (BOARD_FW_LOCKED || g_cfg.resume != CFG_RESUME_OFF))
         (void)sdcard_tick();
+    if (BOARD_FW_LOCKED && s_user)
+        ap_upd(0);                       /* a new version copied onto the player (services/echo_update.c) */
     if (s_user && g_cfg.resume == CFG_RESUME_TRACK &&
         ((s_resume_ms = ap_npx_queue(1)) >= 0 ? (audio_start_at((uint32_t)s_resume_ms), 1)
                                       : g_cfg.track[0] && player_resume(g_cfg.track) == 0) &&

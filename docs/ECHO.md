@@ -39,8 +39,8 @@ not `ECHOVnnn.IMG` on purpose: the player's own updater would write that into bo
 
 - First of all it sets the marks that make the next reset end in the USB rescue mode, and starts the watchdog. A hang
   or a fault in the first minute leads there by itself. After a minute of running the marks are taken back.
-- It never writes the firmware area: no repair of a copy, no update from the player, and the storage driver refuses every
-  sector below the music (`BOARD_FW_LOCKED` in `firmware/drivers/board.h`). Copy 2 stays the official firmware.
+- It never writes copy 2, the official firmware, and copy 1 only for an update: the storage driver refuses every other sector
+  below the music (`BOARD_FW_LOCKED` in `firmware/drivers/board.h`).
 - Volume - held at power-on leads to the rescue mode before the storage is touched, and so does a storage that does not
   answer. Volume + held opens Recovery.
 - The storage's layout is taken as known when the chip has exactly the ECHO's size, so two different firmware copies do
@@ -57,6 +57,7 @@ USB cable (`tools/echo_usb.py`). It takes a few minutes and runs for every relea
 | moving | a name too long for its row runs to its end and starts again, the row that the cursor leaves glows out, nothing moves with the screen off or with Settings > Display > Animations off |
 | covers | the picture inside a song, the folder's, a damaged one: made while the music plays without a gap, in Now Playing and in the album grid, kept for the next start |
 | fonts | every font from the list while music plays without a gap, broken font files, the chosen one after a restart |
+| update ... | a new version from a file: [Updating from a file](#updating-from-a-file) |
 | card_change | a card is put in, plays, is pulled out in the middle of the song, and put back |
 | card_covers | a 256 GB exFAT card: a cover is made on it, the card is not taken for pulled out, nothing stands still, and after a USB session the cover is not made again |
 | off_and_on | a setting is kept, the storage passes `fsck`, the library is not read again |
@@ -169,6 +170,7 @@ Sectors of 512 bytes; the chip's loader counts from storage sector `0x2000`.
 |---|---|---|
 | not readable | `0x40` ... | the boot ROM's own blocks |
 | `0x00000` | `0x02000` | firmware copy 1: 75,360 sectors, then a copy of its header |
+| `0x0A000` | `0x0C000` | with our firmware in copy 1, an update is put together here first ([below](#updating-from-a-file)) |
 | `0x12800` | `0x14800` | up to `0x14000`: remains of older images; unused |
 | `0x14000` | `0x16000` | firmware copy 2, the same header |
 | `0x28000` | `0x2A000` | `SAVE`: the player's settings, and small tables up to `0x28C00` |
@@ -186,6 +188,29 @@ Sectors of 512 bytes; the chip's loader counts from storage sector `0x2000`.
 
 To read your own player: `python tools/rescue_read.py report.txt backup.bin`, on Windows with the WinUSB driver
 for USB `2207:262D` (Zadig). The backup is for restoring that player; it holds FiiO's firmware, so do not publish it.
+
+## Updating from a file
+
+`ECHO_OS.IMG` on the music storage or the card is looked for at the start, when a USB disk session ends, and from Settings >
+System > Firmware update (`firmware/services/echo_update.c`):
+
+1. The whole file is read: its marks, its length, the header's copy, the checksum. Copy 2 has to have the marks of a firmware too,
+   and without a cable the battery at least 3.6 V. Nothing has been written yet.
+2. It is copied behind copy 1, to loader sector `0xA000`, every block read back, up to three tries each. The header stays out, so
+   nothing takes this for a firmware. From here on neither the file system nor the card matters.
+3. Copy 1's header is cleared, the rest is copied from there and read back, the checksum compared, and the header written last.
+4. On the cable the player restarts: the reset of the rescue mode without its marks. On battery it switches off, because a reset
+   lets go of the power hold.
+5. The new version finds itself in the file and deletes it.
+
+The code is a part loaded on demand like the others, but everything it uses while copy 1 is written is in memory already.
+
+**Checked in software** (`update`, `update_card`, `update_damaged`, `update_refused`, `update_stuck`, `update_usb` in
+`tools/echo_os_test.py`): after no single write is there a copy 1 that has a header and is not whole, whichever moment the power
+fails; no sector but copy 1's half is written; lost writes are repeated; damaged, cut off and other players' files change nothing.
+
+**Not seen on a player yet:** the update itself, a normal start after such a reset, and the boot ROM taking copy 2 when copy 1 has no
+header.
 
 ## Writing through the rescue mode
 

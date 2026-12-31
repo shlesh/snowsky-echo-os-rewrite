@@ -31,9 +31,9 @@
 #define PIN2_SUPPLY 1u
 #endif
 
-/* 1: this firmware never writes the firmware area. On the ECHO copy 2 is the official firmware, the way back, until our
- * storage driver has shown on a real one that it reads and writes what it should: no slot repair, no update from the
- * player, and the driver itself refuses every sector below the music storage (docs/ECHO.md, Storage layout). */
+/* 1: copy 2 of the firmware is never written: on the ECHO it is the official firmware, the way back. No slot repair, and
+ * the driver refuses every sector below the music storage but copy 1's, and those only through emmc_fw_write(), which
+ * only services/echo_update.c calls (docs/ECHO.md, Storage layout). */
 #define BOARD_FW_LOCKED (BOARD == BOARD_ECHO)
 #define ECHO_MUSIC_LBA  0x8E000u
 #define ECHO_FW_SECTORS 0x28000u
@@ -45,6 +45,7 @@
 void board_rescue_arm(void);
 void board_rescue_disarm(void);
 int board_rescue_armed(void);
+void board_restart(void) __attribute__((noreturn));   /* a normal start; only on the cable, as board_reboot_rockusb() */
 #else
 #define board_rescue_arm()    ((void)0)
 #define board_rescue_disarm() ((void)0)
