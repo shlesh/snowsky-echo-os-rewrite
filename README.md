@@ -10,7 +10,7 @@ clearer controls, themes, smoother screens and a few small games.
 
 ## What works and what does not
 
-On one real ECHO with version 0.1.53, as of 2026-12-31. Each version also passes its tests on a player in software first.
+On one real ECHO, with the versions up to 0.1.53, as of 2026-12-31. Each version also passes its tests on a player in software first.
 
 | | Seen on the real player |
 |---|---|
