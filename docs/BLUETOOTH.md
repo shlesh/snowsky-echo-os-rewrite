@@ -17,7 +17,17 @@ The sound goes to a separate Bluetooth module inside the player. The firmware ta
   GPIO2.14 = 0, are the ones FiiO's firmware uses. The sound chips are set up as for the socket, in both firmwares.
 - Compared once more with FiiO's firmware, a song started differently in two ways. FiiO's says "resumed" only after a pause,
   ours said it before the first song too. FiiO's says "unmute" again once the sound runs, ours said it once, before that.
-  Since 0.1.53 ours does both as FiiO's does. **Not tried with headphones yet**, and it is a guess that this was the reason.
+  Since 0.1.53 ours does both as FiiO's does. **It did not help**: still silent, also at full volume.
+- The same headphones play music with FiiO's firmware on the same player, so the hardware is fine.
+- Steps 1 and 2 of the sound test gave no music. Step 2 gave a hiss, so the module does send something. Steps 3 to 7 have not
+  been tried yet.
+- FiiO's firmware compared with ours once more, part by part: every message and its length, the serial port, how the module is
+  switched on, every pin, every register of the sound chips. All the same for a playing song. Two differences are left, and
+  that either is the reason is a guess:
+  - When the headphones send the key message `CC` during a song, FiiO's Bluetooth screen answers `CH00` and "unmute", ours
+    only "unmute" (step 3).
+  - FiiO's Bluetooth screen pauses the song when it opens and starts it again once the headphones are connected, so the sound
+    chips start after the module. Ours can have either order (step 4).
 
 ## Sound test
 
