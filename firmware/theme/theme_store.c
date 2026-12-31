@@ -17,6 +17,7 @@
 
 #include "theme.h"
 #include "theme_priv.h"
+#include "services/log.h"
 #include "services/fs.h"
 
 static struct {
@@ -99,7 +100,7 @@ int theme_store_load(int retro, int i, const char *name, theme_t *out)
         const theme_retro_t *b = theme_retro_get(i);
 
         theme_retro_derive(b->glass, b->ink, b->highlight, out);
-        snprintf(out->name, sizeof out->name, "%s", b->name);
+        str_put(out->name, sizeof out->name, b->name);
         return 0;
     }
     if (!retro && i < theme_builtin_count()) {
@@ -110,7 +111,7 @@ int theme_store_load(int retro, int i, const char *name, theme_t *out)
         const theme_seed_t *b = theme_seed_get(i - theme_builtin_count());
 
         theme_seed_derive(b, out);
-        snprintf(out->name, sizeof out->name, "%s", b->name);
+        str_put(out->name, sizeof out->name, b->name);
         return 0;
     }
     snprintf(path, sizeof path, "%s/%s.txt", retro ? THEME_RETRO_DIR : THEME_DIR, name);
@@ -134,6 +135,6 @@ int theme_store_load(int retro, int i, const char *name, theme_t *out)
         theme_builtin_load(0, out);
     }
     (void)theme_file_parse(text, out);
-    snprintf(out->name, sizeof out->name, "%s", name);
+    str_put(out->name, sizeof out->name, name);
     return 0;
 }

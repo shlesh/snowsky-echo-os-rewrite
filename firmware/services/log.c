@@ -53,6 +53,16 @@ unsigned log_bytes(void)
     return (unsigned)s_unwritten;
 }
 
+void str_put(char *d, unsigned long cap, const char *s)
+{
+    while (cap > 1 && s && *s) {
+        *d++ = *s++;
+        cap--;
+    }
+    if (cap)
+        *d = 0;
+}
+
 void log_printf(const char *fmt, ...)
 {
     char line[LOG_LINE_MAX];

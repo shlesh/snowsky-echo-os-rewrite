@@ -77,4 +77,7 @@ unsigned long log_dropped(void);
 /* Number of lines currently buffered. */
 unsigned log_pending(void);
 
+/* A copy of the text s (NULL: none) that always ends within cap bytes: snprintf(d, cap, "%s", s) in less code. */
+void str_put(char *d, unsigned long cap, const char *s);
+
 #endif /* RECHORD_SERVICES_LOG_H */

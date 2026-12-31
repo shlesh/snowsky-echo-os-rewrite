@@ -39,13 +39,13 @@ void player_note_track(uint32_t clus)
 /* The saved queue's source (services/queue.c QUEUE.BIN; both in the npx overlay, firmware_ap.ld). */
 OVL_TEXT(npx) int player_src_get(char *out, unsigned long n)
 {
-    snprintf(out, n, "%s", s_src);
+    str_put(out, n, s_src);
     return s_tree;
 }
 
 OVL_TEXT(npx) void player_src_set(const char *src, int tree)
 {
-    snprintf(s_src, sizeof s_src, "%s", src);
+    str_put(s_src, sizeof s_src, src);
     s_tree = tree;
     s_open = 1;
     s_lib = 0;
@@ -81,7 +81,7 @@ int player_open(const char *path)
 
                 if (queue_from_folder(dir, NULL, &start, skip, &incomplete) != 0 || !queue_count())
                     return PLAYER_ERR;
-                snprintf(s_src, sizeof s_src, "%s", dir);
+                str_put(s_src, sizeof s_src, dir);
                 s_tree = 0;
                 s_open = 1;
                 s_lib = 0;
@@ -101,7 +101,7 @@ int player_open_tree(const char *path)
         return PLAYER_ERR_EMPTY;
     if (incomplete)
         log_printf("player: '%s' queued in part: %d tracks", path, queue_count());
-    snprintf(s_src, sizeof s_src, "%s", path);
+    str_put(s_src, sizeof s_src, path);
     s_tree = 1;
     s_open = 1;
     s_lib = 0;
@@ -115,7 +115,7 @@ OVL_TEXT(lib) int player_open_list(int n, int start, int (*get)(int i, fs_ref_t 
     s_open = 0;
     if (queue_from_list(n, start, get) != 0)
         return PLAYER_ERR_EMPTY;
-    snprintf(s_src, sizeof s_src, "%s", src ? src : "");
+    str_put(s_src, sizeof s_src, src ? src : "");
     s_tree = 0;
     s_open = 1;
     s_lib = 1;
@@ -235,7 +235,7 @@ int player_resume(const char *track)
             queue_seek(i);
             break;
         }
-    snprintf(s_src, sizeof s_src, "%s", p);
+    str_put(s_src, sizeof s_src, p);
     s_tree = kind == 't';
     s_open = 1;
     s_lib = 0;

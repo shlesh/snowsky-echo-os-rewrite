@@ -69,7 +69,7 @@ static void dev_label(char *out, int cap, const uint8_t *mac, const char *name)
     char m[18];
 
     bt_mac_text(mac, m);
-    snprintf(out, (unsigned)cap, "%s", name && name[0] ? name : m);
+    str_put(out, (unsigned)cap, name && name[0] ? name : m);
 }
 
 static int here(const uint8_t *mac)
@@ -161,7 +161,7 @@ OVL_TEXT(libtag) void bt_row(int i, row_t *r)
     case ROW_POWER:
         r->icon = ICON_BT;
         snprintf(r->text, sizeof r->text, "Bluetooth");
-        snprintf(r->value, sizeof r->value, "%s", bt_state_text(st));
+        str_put(r->value, sizeof r->value, bt_state_text(st));
         break;
     case ROW_PAIRED: {
         const uint8_t *mac = g_cfg.bt_mac;
@@ -176,7 +176,7 @@ OVL_TEXT(libtag) void bt_row(int i, row_t *r)
 #endif
         r->icon = ICON_HEADPHONES;
         dev_label(r->text, sizeof r->text, mac, name);
-        snprintf(r->value, sizeof r->value, "%s", here(mac) ? bt_state_text(st) : "Paired");
+        str_put(r->value, sizeof r->value, here(mac) ? bt_state_text(st) : "Paired");
         break;
     }
 #if PANEL_ECHO
@@ -201,7 +201,7 @@ OVL_TEXT(libtag) void bt_row(int i, row_t *r)
             r->id = DEV_ID(d->mac);
 #endif
             if (here(d->mac))
-                snprintf(r->value, sizeof r->value, "%s", bt_state_text(st));
+                str_put(r->value, sizeof r->value, bt_state_text(st));
         }
         break;
     }
@@ -250,7 +250,7 @@ OVL_TEXT(libtag) static void change_to(const uint8_t *mac, const char *name)
     bt_state_t st = bt_state();
 
     memcpy(s_to.mac, mac, BT_MAC_LEN);
-    snprintf(s_to.name, sizeof s_to.name, "%s", name);
+    str_put(s_to.name, sizeof s_to.name, name);
     s_to_in = 1;
     if (st == BT_OFF || st == BT_NO_MODULE) {
         power_on();
@@ -399,7 +399,7 @@ static void remember(const bt_dev_t *dev)
     }
     memcpy(g_cfg.bt_mac, dev->mac, BT_MAC_LEN);
     if (dev->name[0])
-        snprintf(g_cfg.bt_name, sizeof g_cfg.bt_name, "%s", dev->name);
+        str_put(g_cfg.bt_name, sizeof g_cfg.bt_name, dev->name);
     g_cfg.bt_paired = 1;
     config_save_later();
 }
@@ -441,7 +441,7 @@ void bt_event(int ev, const bt_dev_t *dev)
 #else
     case BT_EV_PAIRED:                  /* CLOK: stock copies it to a settings slot (+0x349) */
         memcpy(g_cfg.bt_mac, dev->mac, BT_MAC_LEN);
-        snprintf(g_cfg.bt_name, sizeof g_cfg.bt_name, "%s", dev->name);
+        str_put(g_cfg.bt_name, sizeof g_cfg.bt_name, dev->name);
         g_cfg.bt_paired = 1;
         config_save_later();
         break;
@@ -449,7 +449,7 @@ void bt_event(int ev, const bt_dev_t *dev)
         if (!g_cfg.bt_paired || !same_mac(g_cfg.bt_mac, dev->mac) || strcmp(g_cfg.bt_name, dev->name)) {
             memcpy(g_cfg.bt_mac, dev->mac, BT_MAC_LEN);   /* (stock: CQO updates +0x23e/+0x328) */
             if (dev->name[0])
-                snprintf(g_cfg.bt_name, sizeof g_cfg.bt_name, "%s", dev->name);
+                str_put(g_cfg.bt_name, sizeof g_cfg.bt_name, dev->name);
             g_cfg.bt_paired = 1;
             config_save_later();
         }

@@ -22,6 +22,7 @@
 #include "audio/audio.h"
 #include "drivers/clock.h"
 #include "player.h"
+#include "services/log.h"
 #include "services/dirlist.h"
 #include "services/lib_int.h"
 #include "services/lib_m3u.h"
@@ -72,7 +73,7 @@ static ctx_t *ctx_new(int kind, int vol, int sec, uint32_t first, uint32_t n, co
     c->sec = (uint8_t)sec;
     c->first = first;
     c->n = n;
-    snprintf(c->name, sizeof c->name, "%s", name ? name : "");
+    str_put(c->name, sizeof c->name, name ? name : "");
     return c;
 }
 
@@ -110,7 +111,7 @@ static void fmt_time(char *o, int cap, uint32_t s)
 
 static void put(char *o, int cap, const char *s, const char *dflt)
 {
-    snprintf(o, (unsigned)cap, "%s", s && s[0] ? s : dflt);
+    str_put(o, (unsigned)cap, s && s[0] ? s : dflt);
 }
 
 static int rd(int vol, int sec, uint32_t i, lib_row_t *r)
@@ -262,7 +263,7 @@ static int start_play(void)
             return PLAYER_ERR_EMPTY;
         if (m3u_entry((int)(P.first + P.start), &s_e) == 0 && (s = strrchr(s_e.path, '/')) != 0) {
             *s = 0;
-            snprintf(s_src, sizeof s_src, "%s", s_e.path);
+            str_put(s_src, sizeof s_src, s_e.path);
         }
         rc = player_open_list((int)P.n, (int)P.start, get_entry, s_src);
         if (s_missing)
@@ -433,8 +434,8 @@ static int add_track(int k, const lib_row_t *r)
         return -1;
     if (g_lists[k].fav && m3u_has(k, e->path))
         return 1;
-    snprintf(e->title, sizeof e->title, "%s", r->s1);
-    snprintf(e->artist, sizeof e->artist, "%s", r->s2);
+    str_put(e->title, sizeof e->title, r->s1);
+    str_put(e->artist, sizeof e->artist, r->s2);
     e->dur = r->dur ? r->dur : -1;
     return m3u_append(k, e, 1);
 }
@@ -552,14 +553,14 @@ static void root_row(int i, row_t *r)
     r->id = (uint16_t)id;
     r->icon = icons[id];
     r->flags = id == R_SHUFFLE || id == R_REFRESH || id == R_SOURCE || id == R_STATUS ? 0 : R_CHEV;
-    snprintf(r->text, sizeof r->text, "%s", names[id]);
+    str_put(r->text, sizeof r->text, names[id]);
     switch (id) {
     case R_STATUS:
         if (lib_busy(&bv, &pct)) {
             snprintf(r->text, sizeof r->text, "Indexing %s", vol_title(bv));
             snprintf(r->value, sizeof r->value, "%d %%", pct);
         } else {
-            snprintf(r->text, sizeof r->text, "%s", !g_lib.mounted[s_vol] ? "No SD card" : "No music found yet");
+            str_put(r->text, sizeof r->text, !g_lib.mounted[s_vol] ? "No SD card" : "No music found yet");
             r->flags = R_OFF;
         }
         break;
@@ -570,10 +571,10 @@ static void root_row(int i, row_t *r)
     case R_YEARS:   snprintf(r->value, sizeof r->value, "%u", (unsigned)idx_rows(s_vol, LS_YEARS)); break;
     case R_FAVS:
         if (g_nlists)
-            snprintf(r->value, sizeof r->value, "%s", g_lists[0].size ? "" : "none yet");
+            str_put(r->value, sizeof r->value, g_lists[0].size ? "" : "none yet");
         break;
     case R_LISTS:   snprintf(r->value, sizeof r->value, "%d", g_nlists > 0 ? g_nlists - 1 : 0); break;
-    case R_SOURCE:  snprintf(r->value, sizeof r->value, "%s", vol_title(s_vol)); break;
+    case R_SOURCE:  str_put(r->value, sizeof r->value, vol_title(s_vol)); break;
     }
 }
 
@@ -739,7 +740,7 @@ static void view_row(int i, row_t *r)
                 r->num = x.trk;
             }
             fmt_time(v, sizeof v, x.dur);
-            snprintf(r->value, sizeof r->value, "%s", x.dur ? v : "");
+            str_put(r->value, sizeof r->value, x.dur ? v : "");
         } else {
             r->icon = ICON_NOTE;
             put(r->value, sizeof r->value, x.s2, "");
@@ -783,7 +784,7 @@ static void view_row(int i, row_t *r)
 
 static void view_title(char *o, int cap)
 {
-    snprintf(o, (unsigned)cap, "%s", C()->name);
+    str_put(o, (unsigned)cap, C()->name);
 }
 
 static void open_row(ctx_t *c, int i, int hold)
@@ -805,7 +806,7 @@ static void open_row(ctx_t *c, int i, int hold)
     }
     if (rc)
         return;
-    snprintf(nm, sizeof nm, "%s", x.s1[0] ? x.s1 : sec == LS_ARTISTS ? "Unknown artist" : sec == LS_GENRES ?
+    str_put(nm, sizeof nm, x.s1[0] ? x.s1 : sec == LS_ARTISTS ? "Unknown artist" : sec == LS_GENRES ?
              "Unknown genre" : "Unknown album");
     switch (sec) {
     case LS_ALBTRK:
@@ -911,14 +912,14 @@ static void lists_row(int i, row_t *r)
     if (i == 0) {
         r->icon = ICON_LIBRARY;
         snprintf(r->text, sizeof r->text, "New playlist");
-        snprintf(r->value, sizeof r->value, "%s", g_lib.writable[lib_lists_vol()] ? "" : "read-only");
+        str_put(r->value, sizeof r->value, g_lib.writable[lib_lists_vol()] ? "" : "read-only");
         if (!g_lib.writable[lib_lists_vol()])
             r->flags = R_OFF;
         return;
     }
     r->icon = ICON_QUEUE;
     r->flags = R_CHEV;
-    snprintf(r->text, sizeof r->text, "%s", g_lists[i].name);
+    str_put(r->text, sizeof r->text, g_lists[i].name);
 }
 
 static void list_open(int k)
@@ -1005,7 +1006,7 @@ static int subject(void)
     if (b->kind == V_LISTS) {
         if (i <= 0 || i >= g_nlists)
             return 0;
-        snprintf(B.name, sizeof B.name, "%s", g_lists[i].name);
+        str_put(B.name, sizeof B.name, g_lists[i].name);
         return 1;
     }
     if (b->kind == V_LIST) {
@@ -1022,7 +1023,7 @@ static int subject(void)
         B.vol = b->vol;
         B.first = b->a_first;
         B.n = b->d;
-        snprintf(B.name, sizeof B.name, "%s", b->name);
+        str_put(B.name, sizeof B.name, b->name);
         s_osec = LS_ARTISTS;
         return 1;
     }
@@ -1035,7 +1036,7 @@ static int subject(void)
     case LS_SONGS:
         B.first = s_orow.a;
         B.n = 1;
-        snprintf(B.name, sizeof B.name, "%s", s_orow.s1);
+        str_put(B.name, sizeof B.name, s_orow.s1);
         break;
     case LS_ALBUMS:
     case LS_ARTALB:
@@ -1044,7 +1045,7 @@ static int subject(void)
     case LS_ARTISTS:
         B.first = s_orow.a;
         B.n = s_orow.b;
-        snprintf(B.name, sizeof B.name, "%s", s_orow.s1);
+        str_put(B.name, sizeof B.name, s_orow.s1);
         break;
     default:
         B.what = AB_NONE;
@@ -1124,7 +1125,7 @@ static void opt_row(int i, row_t *r)
 
     r->id = (uint16_t)id;
     r->icon = icons[id];
-    snprintf(r->text, sizeof r->text, "%s", names[id]);
+    str_put(r->text, sizeof r->text, names[id]);
     if (id == O_ADDPL || id == O_RENAME || id == O_LETTER)
         r->flags = R_CHEV;
     if (id == O_FAV && B.what == AB_ROWS && B.n > 1)
@@ -1141,7 +1142,7 @@ static int fav_index(const char *path)   /* its entry in the favourites, -1 */
     char want[M3U_PATH];
     int n = m3u_open(0);
 
-    snprintf(want, sizeof want, "%s", path);
+    str_put(want, sizeof want, path);
     for (int i = 0; i < n; i++)
         if (m3u_entry(i, &s_e) == 0 && !strcmp(s_e.path, want))
             return i;
@@ -1250,9 +1251,9 @@ static void pick_row(int i, row_t *r)
 {
     r->id = (uint16_t)i;
     r->icon = i ? ICON_QUEUE : ICON_LIBRARY;
-    snprintf(r->text, sizeof r->text, "%s", i ? g_lists[i].name : "New playlist");
+    str_put(r->text, sizeof r->text, i ? g_lists[i].name : "New playlist");
     if (!i && B.name[0] && B.what == AB_ROWS && B.n > 1)
-        snprintf(r->value, sizeof r->value, "%s", B.name);
+        str_put(r->value, sizeof r->value, B.name);
 }
 
 static void pick_act(int a, int i)
@@ -1421,7 +1422,7 @@ static void txt_act(int a, int i)
 
         while (n && X.s[n - 1] == ' ')
             X.s[--n] = 0;
-        snprintf(nm, sizeof nm, "%s", X.s);
+        str_put(nm, sizeof nm, X.s);
         nav_pop_to(nav_depth() - 2);    /* the entry and the options */
         if (!nm[0])
             return;
@@ -1443,7 +1444,7 @@ static void txt_act(int a, int i)
 static void txt_enter(int first)
 {
     if (first) {
-        snprintf(X.s, sizeof X.s, "%s", C()->name);
+        str_put(X.s, sizeof X.s, C()->name);
         X.ch = 1;
         X.lower = X.s[0] != 0;
     }
@@ -1463,7 +1464,7 @@ static void ask_row(int i, row_t *r)
 {
     r->id = (uint16_t)i;
     r->icon = i ? ICON_CHECK : ICON_WARN;
-    snprintf(r->text, sizeof r->text, "%s", i ? "Keep it" : "Delete it");
+    str_put(r->text, sizeof r->text, i ? "Keep it" : "Delete it");
 }
 static void ask_draw(void)
 {
@@ -1544,8 +1545,8 @@ static int np_entry(m3u_ent_t *e)
         }
     }
     player_get_track(&ti);
-    snprintf(e->title, sizeof e->title, "%s", ti.title);
-    snprintf(e->artist, sizeof e->artist, "%s", ti.artist);
+    str_put(e->title, sizeof e->title, ti.title);
+    str_put(e->artist, sizeof e->artist, ti.artist);
     e->dur = ti.duration_ms > 0 ? (int)(ti.duration_ms / 1000) : -1;
     return 0;
 }
@@ -1587,7 +1588,7 @@ static void np_album(void)
             if (!rd(v, LS_ALBTRK, x.a + k, &t) && playing(&t.ref)) {
                 char nm[48];
 
-                snprintf(nm, sizeof nm, "%s", x.s1[0] ? x.s1 : "Unknown album");
+                str_put(nm, sizeof nm, x.s1[0] ? x.s1 : "Unknown album");
                 nav_pop();               /* (Now Playing) */
                 lib_ui_open();
                 s_vol = v;

@@ -535,8 +535,8 @@ static void usb_session(void)
                                           * found again by name (else the Look's first) */
         char nm[2][THEME_NAME_MAX];
 
-        snprintf(nm[0], sizeof nm[0], "%s", theme_name_look(0, g_cfg.theme) ? theme_name_look(0, g_cfg.theme) : "");
-        snprintf(nm[1], sizeof nm[1], "%s", theme_name_look(1, g_cfg.retro_theme) ? theme_name_look(1, g_cfg.retro_theme) : "");
+        str_put(nm[0], sizeof nm[0], theme_name_look(0, g_cfg.theme) ? theme_name_look(0, g_cfg.theme) : "");
+        str_put(nm[1], sizeof nm[1], theme_name_look(1, g_cfg.retro_theme) ? theme_name_look(1, g_cfg.retro_theme) : "");
         if (theme_relist() == 0) {
             int i = theme_index_look(0, nm[0]), j = theme_index_look(1, nm[1]);
 
@@ -1429,22 +1429,22 @@ OVL_TEXT(dev) void diag_row(int i, row_t *r)
     char *v = r->value;
     int n = sizeof r->value;
 
-    snprintf(r->text, sizeof r->text, "%s", l[i]);
+    str_put(r->text, sizeof r->text, l[i]);
     switch (i) {
-    case 0: snprintf(v, n, "%s", cpu_text()); break;
+    case 0: str_put(v, n, cpu_text()); break;
     case 1: snprintf(v, n, "%u MHz", (unsigned)(clock_core_b_hz() / 1000000u)); break;
-    case 2: snprintf(v, n, "%s", power_battery_text()); break;
-    case 3: snprintf(v, n, "%s", s_emmc); break;
-    case 4: snprintf(v, n, "%s", sdcard_text()); break;
-    case 5: snprintf(v, n, "%s", s_usb); break;
-    case 6: snprintf(v, n, "%s", usbd_text()); break;
+    case 2: str_put(v, n, power_battery_text()); break;
+    case 3: str_put(v, n, s_emmc); break;
+    case 4: str_put(v, n, sdcard_text()); break;
+    case 5: str_put(v, n, s_usb); break;
+    case 6: str_put(v, n, usbd_text()); break;
     case 7: snprintf(v, n, "%u, %u slow", (unsigned)d->frames, (unsigned)d->slow); break;
     case 8: snprintf(v, n, "%u.%u ms, %u rows", (unsigned)(d->last_us / 1000u), (unsigned)(d->last_us / 100u % 10u),
                      (unsigned)d->last_rows); break;
     case 9: snprintf(v, n, "%u ms (worst %u)", (unsigned)d->key_last_ms, (unsigned)d->key_worst_ms); break;
-    case 10: snprintf(v, n, "%s", panel_io_path()); break;
+    case 10: str_put(v, n, panel_io_path()); break;
     case 11: snprintf(v, n, "%u, %u dropped", display_op_count(), display_ops_dropped); break;
-    case 12: snprintf(v, n, "%s", keys_text()); break;
+    case 12: str_put(v, n, keys_text()); break;
     case 13: snprintf(v, n, "%u lost", input_dropped()); break;
     }
 }

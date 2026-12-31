@@ -29,6 +29,9 @@
 #include "../theme_priv.h"
 #include "services/fs.h"
 
+/* services/log.c's, which is not in this test (its own is services/tests/test_log.c) */
+void str_put(char *d, unsigned long cap, const char *t) { snprintf(d, cap, "%s", t ? t : ""); }
+
 /* The device asks theme_store.c through an overlay (startup/ap_ovl.c); here it is linked in, on a made-up folder. */
 static const char *const *g_files;       /* the folder's files, NULL at the end */
 

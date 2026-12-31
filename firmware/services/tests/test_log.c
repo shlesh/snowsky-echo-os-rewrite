@@ -212,6 +212,30 @@ static void test_history(void)
     CHECK(ring_has("0.000 after 9\n"));
 }
 
+/* str_put(d, cap, s) leaves what snprintf(d, cap, "%s", s) does, and nothing past cap. */
+static void test_str_put(void)
+{
+    static const char *const text[] = { "", "a", "seven b", "eight by", "nine byte", "a much longer text than the room for it" };
+
+    for (unsigned i = 0; i < sizeof text / sizeof text[0]; i++)
+        for (unsigned long cap = 0; cap <= 12; cap++) {
+            char a[16], b[16];
+
+            memset(a, '#', sizeof a);
+            memset(b, '#', sizeof b);
+            str_put(a, cap, text[i]);
+            if (cap)
+                snprintf(b, cap, "%s", text[i]);
+            CHECK(!strcmp(cap ? a : "", cap ? b : "") && !memcmp(a + cap, "################", sizeof a - cap));
+        }
+    {
+        char a[4] = "xyz";
+
+        str_put(a, sizeof a, 0);
+        CHECK(!a[0]);
+    }
+}
+
 int main(void)
 {
     if (mkdir(".work", 0777) != 0 && errno != EEXIST) {
@@ -225,6 +249,7 @@ int main(void)
     test_overflow();
     test_flush_error_keeps_buffer();
     test_args();
+    test_str_put();
     test_history();
 
     printf("test_log: %d checks, %d failures\n", s_checks, s_failures);

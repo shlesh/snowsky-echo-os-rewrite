@@ -237,7 +237,7 @@ void nav_header(hdr_t *h)
         if (p->title_fn)
             p->title_fn(h->title, sizeof h->title);
         else
-            snprintf(h->title, sizeof h->title, "%s", p->title ? p->title : "");
+            str_put(h->title, sizeof h->title, p->title ? p->title : "");
         if (st.seq && (ps == PLAYER_PLAYING || ps == PLAYER_PAUSED) && p != g_dac_page) {
             h->play = ps == PLAYER_PLAYING ? 1 : 2;
             fmt_time(h->elapsed, sizeof h->elapsed, (uint32_t)(player_get_position_ms() / 1000));
@@ -301,7 +301,7 @@ static void home_row(int i, row_t *r)
     r->id = (uint16_t)id;
     r->icon = icons[id];
     r->flags = R_CHEV;
-    snprintf(r->text, sizeof r->text, "%s", names[id]);
+    str_put(r->text, sizeof r->text, names[id]);
     switch (id) {
     case H_NP:
         np_title(r->value, sizeof r->value);
@@ -318,12 +318,12 @@ static void home_row(int i, row_t *r)
     }
     case H_BT:
         if (bt_state() == BT_CONNECTED)
-            snprintf(r->value, sizeof r->value, "%s", bt_peer()->name[0] ? bt_peer()->name : "Connected");
+            str_put(r->value, sizeof r->value, bt_peer()->name[0] ? bt_peer()->name : "Connected");
         else
-            snprintf(r->value, sizeof r->value, "%s", bt_state_text(bt_state()));
+            str_put(r->value, sizeof r->value, bt_state_text(bt_state()));
         break;
     case H_USB:
-        snprintf(r->value, sizeof r->value, "%s", audio_output_usb() ? "USB-C earphones" : ap_cable() ? "cable in" :
+        str_put(r->value, sizeof r->value, audio_output_usb() ? "USB-C earphones" : ap_cable() ? "cable in" :
                  "no cable");
         break;
     }
@@ -377,7 +377,7 @@ static void vols_scan(void)
     s_nvols = 0;
     for (uint32_t i = 0; i < 2; i++)
         if (fs_list_dir("/", i, &e, 1, &got, &total) == 0 && got)
-            snprintf(s_vols[s_nvols++], sizeof s_vols[0], "%s", e.name);
+            str_put(s_vols[s_nvols++], sizeof s_vols[0], e.name);
 }
 
 static int vols_count(void)
@@ -393,7 +393,7 @@ static void vols_row(int i, row_t *r)
     r->id = (uint16_t)sd;
     r->icon = sd ? ICON_SD : ICON_CHIP;
     r->flags = R_CHEV;
-    snprintf(r->text, sizeof r->text, "%s", sd ? "SD card" : "Internal");
+    str_put(r->text, sizeof r->text, sd ? "SD card" : "Internal");
     if (i >= s_nvols) {
         r->flags = R_OFF;
         snprintf(r->value, sizeof r->value, "no card");
@@ -466,7 +466,7 @@ static void play_later(int kind, const char *path, const char *name)
     audio_status_t st;
 
     audio_status(&st);
-    snprintf(s_pend.path, sizeof s_pend.path, "%s", path);
+    str_put(s_pend.path, sizeof s_pend.path, path);
     s_pend.kind = (uint8_t)kind;
     s_pend.later = 0;
     s_pend.old_seq = st.seq;
@@ -536,7 +536,7 @@ static void vols_act(int a, int i)
     }
     snprintf(path, sizeof path, "/%s", s_vols[i]);
     if (a == A_OPEN) {
-        snprintf(s_path, sizeof s_path, "%s", path);
+        str_put(s_path, sizeof s_path, path);
         nav_push(&pg_br, 1);
     } else if (a == A_OPEN_HOLD) {
         play_later(PEND_TREE, path, s_vols[i]);
@@ -601,7 +601,7 @@ static void br_title(char *o, int cap)
 {
     const char *s = strrchr(s_path, '/');
 
-    snprintf(o, (unsigned)cap, "%s", nav_arg() == 1 && !strcmp(s_path, "/SD") ? "SD card" : s ? s + 1 : s_path);
+    str_put(o, (unsigned)cap, nav_arg() == 1 && !strcmp(s_path, "/SD") ? "SD card" : s ? s + 1 : s_path);
 }
 
 /* The playing track's row in this folder, -1. */
@@ -626,7 +626,7 @@ static void br_enter(int first)
     br_load();                            /* (again on return: a play queue reuses the listing) */
     if ((k = br_playing()) >= 0 && (first || nav_below() != &pg_br))
         nav_set_cursor(k);                /* the library opens at the playing track */
-    snprintf(g_cfg.browse, sizeof g_cfg.browse, "%s", s_path);
+    str_put(g_cfg.browse, sizeof g_cfg.browse, s_path);
 }
 
 static void br_leave(void)
@@ -708,7 +708,7 @@ void np_library(void)
     if (!src || src[0] != '/')
         return;
     nav_pop();
-    snprintf(g_cfg.browse, sizeof g_cfg.browse, "%s", src);
+    str_put(g_cfg.browse, sizeof g_cfg.browse, src);
     g_cfg.cursor = 0;
     nav_push(&pg_vols, 0);
 }
@@ -999,15 +999,15 @@ static void np_load(const audio_status_t *st)
     N.cover = (uint8_t)cover_load(&st->track.ref);
     player_get_track(&ti);
     split_name(ti.title, !ti.artist[0], N.title, sizeof N.title);
-    snprintf(N.artist, sizeof N.artist, "%s", ti.artist);
-    snprintf(N.album, sizeof N.album, "%s", ti.album);
+    str_put(N.artist, sizeof N.artist, ti.artist);
+    str_put(N.album, sizeof N.album, ti.album);
     N.dur = ti.duration_ms > 0 ? (uint32_t)(ti.duration_ms / 1000) : 0;
     album = N.album[0] ? N.album : N.title;
     initials(album, N.init);
     for (const char *p = album; *p; p++)
         h += (uint8_t)*p;
     N.hue = (uint8_t)(h % 8u);
-    snprintf(N.codec, sizeof N.codec, "%s", st->track.codec < 17u ? codecs[st->track.codec] : "?");
+    str_put(N.codec, sizeof N.codec, st->track.codec < 17u ? codecs[st->track.codec] : "?");
     if (r % 1000u)
         snprintf(N.fmt, sizeof N.fmt, "%u/%u.%u", (unsigned)st->track.bits, r / 1000u, r % 1000u / 100u);
     else
@@ -1872,11 +1872,11 @@ static void opt_row(int i, row_t *r)
 
     r->id = (uint16_t)id;
     r->icon = icons[id];
-    snprintf(r->text, sizeof r->text, "%s", id == O_LFAV && ap_lib_np_fav() ? "Remove from favourites" : names[id]);
+    str_put(r->text, sizeof r->text, id == O_LFAV && ap_lib_np_fav() ? "Remove from favourites" : names[id]);
     if (id == O_QUEUE || id == O_INFO || id == O_FOLDER || id == O_LADD)
         r->flags = R_CHEV;
     if (id == O_MODE)
-        snprintf(r->value, sizeof r->value, "%s", k_modes[queue_mode() % 4]);
+        str_put(r->value, sizeof r->value, k_modes[queue_mode() % 4]);
     if (id == O_QUEUE)
         snprintf(r->value, sizeof r->value, "%u", (unsigned)queue_count());
 }
@@ -1915,7 +1915,7 @@ static void opt_act(int a, int i)
     case O_FOLDER:
         nav_pop_to(1);
         if (player_source() && player_source()[0] == '/') {
-            snprintf(g_cfg.browse, sizeof g_cfg.browse, "%s", player_source());
+            str_put(g_cfg.browse, sizeof g_cfg.browse, player_source());
             nav_push(&pg_vols, 0);
         }
         break;
@@ -2099,7 +2099,7 @@ static void view_title(char *o, int cap, const char *name)
     if (view_pages() > 1)
         snprintf(o, (unsigned)cap, "%s  %d / %d", name, nav_arg() + 1, view_pages());
     else
-        snprintf(o, (unsigned)cap, "%s", name);
+        str_put(o, (unsigned)cap, name);
 }
 
 #define VIEWER(nm, ttl, ic, cnt, rw) \
@@ -2107,7 +2107,7 @@ static void view_title(char *o, int cap, const char *name)
     const page_t pg_##nm = { .name = #nm, .kind = PK_CUSTOM, .icon = ic, .keys = k_view, .title_fn = nm##_title, \
         .count = cnt, .row = rw, .act = view_act, .enter = view_enter, .draw = view_draw, .tick = view_tick }
 
-static void pair(row_t *r, const char *l, const char *v) { snprintf(r->text, sizeof r->text, "%s", l); snprintf(r->value, sizeof r->value, "%s", v); }
+static void pair(row_t *r, const char *l, const char *v) { str_put(r->text, sizeof r->text, l); str_put(r->value, sizeof r->value, v); }
 
 /* Track info */
 static int info_count(void) { return 7; }
@@ -2122,10 +2122,10 @@ static void info_row(int i, row_t *r)
     player_get_track(&ti);
     v[0] = 0;
     switch (i) {
-    case 0: snprintf(v, sizeof v, "%s", N.seq ? N.title : ti.title); break;
-    case 1: snprintf(v, sizeof v, "%s", ti.artist[0] ? ti.artist : MINUS); break;
-    case 2: snprintf(v, sizeof v, "%s", ti.album[0] ? ti.album : MINUS); break;
-    case 3: snprintf(v, sizeof v, "%s", st.track.name); break;
+    case 0: str_put(v, sizeof v, N.seq ? N.title : ti.title); break;
+    case 1: str_put(v, sizeof v, ti.artist[0] ? ti.artist : MINUS); break;
+    case 2: str_put(v, sizeof v, ti.album[0] ? ti.album : MINUS); break;
+    case 3: str_put(v, sizeof v, st.track.name); break;
     case 4: snprintf(v, sizeof v, "%s" DOT "%u bit" DOT "%u.%u kHz" DOT "%u ch", N.codec, (unsigned)st.track.bits,
                      (unsigned)(st.track.rate / 1000u), (unsigned)(st.track.rate % 1000u / 100u), (unsigned)st.track.channels); break;
     case 5: fmt_time(v, sizeof v, (uint32_t)(ti.duration_ms / 1000)); break;
@@ -2373,7 +2373,7 @@ static void theme_refresh(void)
     int got = fs_exists("/SD/GILB") > 0 ? ap_lay_import() : 0;   /* (GILB/ on the card: copied to Internal) */
 #endif
 
-    snprintf(nm, sizeof nm, "%s", theme_name(*theme_sel()) ? theme_name(*theme_sel()) : "");
+    str_put(nm, sizeof nm, theme_name(*theme_sel()) ? theme_name(*theme_sel()) : "");
     n = theme_rescan();
     g_lay_key = -1, g_lscr_id = 0;                       /* (and the layout file: read again at the next draw) */
     i = theme_index(nm);
@@ -2640,8 +2640,8 @@ static void set_row(int i, row_t *r)
 
     r->id = (uint16_t)i;
     r->icon = s->icon;
-    snprintf(r->text, sizeof r->text, "%s", set_label(s));
-    snprintf(r->value, sizeof r->value, "%s", set_value(s, b, sizeof b));
+    str_put(r->text, sizeof r->text, set_label(s));
+    str_put(r->value, sizeof r->value, set_value(s, b, sizeof b));
     if (s->kind != S_CYCLE && s->kind != S_INFO)
         r->flags = R_CHEV;
     if (s->cable && !ap_cable()) {
@@ -2650,7 +2650,7 @@ static void set_row(int i, row_t *r)
     }
 }
 
-static void set_title(char *o, int cap) { snprintf(o, (unsigned)cap, "%s", GRP.title); }
+static void set_title(char *o, int cap) { str_put(o, (unsigned)cap, GRP.title); }
 
 extern const page_t pg_choice, pg_slider;
 
@@ -2740,12 +2740,12 @@ static void ch_row(int i, row_t *r)
 {
     r->id = (uint16_t)i;
     r->flags = R_RADIO | (i == s_orig ? R_ON : 0);
-    snprintf(r->text, sizeof r->text, "%s", s_edit->kind == S_THEME ? theme_name(i) :
+    str_put(r->text, sizeof r->text, s_edit->kind == S_THEME ? theme_name(i) :
              s_edit->kind == S_LAYOUT ? g_lay_names[i] :
              s_edit->kind == S_LOOK && i >= 2 ? theme_name_look(s_bun[i - 2] >> 7, s_bun[i - 2] & 0x7F) : s_edit->names[i]);
 }
 
-static void ch_title(char *o, int cap) { snprintf(o, (unsigned)cap, "%s", set_label(s_edit)); }
+static void ch_title(char *o, int cap) { str_put(o, (unsigned)cap, set_label(s_edit)); }
 
 static void ch_enter(int first)
 {
@@ -2866,7 +2866,7 @@ static void sl_act(int a, int i)
     }
 }
 
-static void sl_title(char *o, int cap) { snprintf(o, (unsigned)cap, "%s", s_edit->label); }
+static void sl_title(char *o, int cap) { str_put(o, (unsigned)cap, s_edit->label); }
 
 const page_t pg_slider = {
     .name = "slider", .kind = PK_CUSTOM, .icon = ICON_SUN, .keys = k_slider, .title_fn = sl_title,
@@ -2927,11 +2927,11 @@ static void cq_row(int i, row_t *r)
 
     r->id = (uint16_t)i;
     r->icon = ic[i];
-    snprintf(r->text, sizeof r->text, "%s", l[i][0]);
+    str_put(r->text, sizeof r->text, l[i][0]);
     if (i == 2)
         snprintf(r->value, sizeof r->value, "keep playing  %d s", s_q_left);
     else
-        snprintf(r->value, sizeof r->value, "%s", l[i][1]);
+        str_put(r->value, sizeof r->value, l[i][1]);
 }
 static void cq_draw(void) { q_prompt(ICON_USB, T->accent, "Cable connected", "What should the player do?"); }
 static void cq_enter(int first)
@@ -2986,7 +2986,7 @@ static void pm_row(int i, row_t *r)
 
     r->id = (uint16_t)i;
     r->icon = ic[i];
-    snprintf(r->text, sizeof r->text, "%s", l[i]);
+    str_put(r->text, sizeof r->text, l[i]);
 #if PANEL_ECHO
     if (i == 3)
         sleep_text(r->value, sizeof r->value);
@@ -3034,7 +3034,7 @@ static void rq_row(int i, row_t *r)
 {
     r->id = (uint16_t)i;
     r->icon = i ? ICON_CHECK : ICON_WARN;
-    snprintf(r->text, sizeof r->text, "%s", i ? "Keep my settings" : "Restore defaults");
+    str_put(r->text, sizeof r->text, i ? "Keep my settings" : "Restore defaults");
 }
 static void rq_draw(void)
 {

@@ -8,6 +8,7 @@
 
 #include "frame.h"
 #include "ui.h"
+#include "services/log.h"
 #include "services/input.h"
 #include "services/config.h"
 #include "ui/layout.h"
@@ -194,7 +195,7 @@ void frame_toast(int icon, int tone, const char *text)
 {
     s_toast.icon = (uint8_t)icon;
     s_toast.tone = (uint8_t)tone;
-    snprintf(s_toast.text, sizeof s_toast.text, "%s", text);
+    str_put(s_toast.text, sizeof s_toast.text, text);
     s_toast.until = time_ms() + 1500u;
     s_toast.on = 1;
     inval_line();
