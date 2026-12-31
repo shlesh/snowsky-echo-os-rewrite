@@ -31,8 +31,12 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: version
+        run: echo "version=0.1.$(git rev-list --count HEAD)" >> "$GITHUB_OUTPUT"
       - name: Install tools
-        run: sh .github/install.sh gcc-arm-none-eabi libnewlib-arm-none-eabi ffmpeg mtools dosfstools exfatprogs
+        run: sh .github/install.sh gcc-arm-none-eabi libnewlib-arm-none-eabi ffmpeg mtools dosfstools exfatprogs zip
       - name: Compile, link, measure
         # The Echo Mini's board: the shared code has to go on fitting there too.
         run: |
@@ -47,11 +51,19 @@ jobs:
           python3 tools/probe_test.py build/probe pictures
           echo "::notice title=ECHO_TEST.IMG::$(sha256sum < build/probe/ECHO_TEST.IMG)"
       - name: The full firmware, run on an ECHO in software
-        # Not published: docs/ECHO.md, "Before the first image".
+        # What passes here is what gets published: this very file, not another build of it.
         run: |
-          make -j"$(nproc)" cfw-img BOARD=echo AP_MIN_FREE=512 > firmware.log || { tail -40 firmware.log; exit 1; }
+          make -j"$(nproc)" cfw-img BOARD=echo AP_MIN_FREE=512 VERSION=${{ steps.version.outputs.version }} > firmware.log ||
+            { tail -40 firmware.log; exit 1; }
           grep '^core A' firmware.log >> "$GITHUB_STEP_SUMMARY"
           python3 tools/echo_os_test.py --pictures pictures/firmware
+          sh tools/make_player.sh ${{ steps.version.outputs.version }} player
+      - uses: actions/upload-artifact@v7
+        with:
+          name: player
+          path: player/
+          if-no-files-found: error
+          retention-days: 7
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -84,13 +96,6 @@ jobs:
         run: >-
           sh tools/make_release.sh ${{ steps.version.outputs.version }} dist
           "$RUNNER_TEMP/SDL2-$SDL_VERSION/x86_64-w64-mingw32"
-      - name: The firmware file for the player
-        # Off until release/PLAYER_IMAGE exists: docs/ECHO.md, "Before the first image".
-        if: hashFiles('release/PLAYER_IMAGE') != ''
-        run: |
-          sh .github/install.sh gcc-arm-none-eabi libnewlib-arm-none-eabi
-          make -j"$(nproc)" cfw-img BOARD=echo
-          cp build/ECHOV*.IMG dist/
       - name: Try the Linux package
         run: |
           mkdir try
@@ -105,8 +110,8 @@ jobs:
           retention-days: 7
 
   windows:
-    name: Try the Windows package
-    needs: package
+    name: Try the Windows packages
+    needs: [package, chip]
     runs-on: windows-latest
     timeout-minutes: 20
     defaults:
@@ -118,6 +123,20 @@ jobs:
         with:
           name: dist
           path: dist
+      - uses: actions/download-artifact@v8
+        with:
+          name: player
+          path: player
+      - name: The install tools, without a player
+        run: |
+          python -m zipfile -e player/*player.zip install
+          cd install/*
+          python rescue_read.py --test
+          python rescue_write.py --test
+          cmp ECHO_OS.IMG ../../player/ECHO_OS.IMG
+          echo TRY | python rescue_write.py try ECHO_OS.IMG report.txt && exit 1
+          cat report.txt
+          grep -q '^file: ' report.txt
       - name: Install ffmpeg
         run: for i in 1 2 3; do choco install ffmpeg -y --no-progress && break; sleep 20; done; ffmpeg -version | head -1
       - name: Start it, play, press buttons, read its log
@@ -144,6 +163,10 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: dist
+          path: dist
+      - uses: actions/download-artifact@v8
+        with:
+          name: player
           path: dist
       - name: Publish
         run: |

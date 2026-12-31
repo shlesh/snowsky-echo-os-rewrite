@@ -3,12 +3,20 @@
 The sound goes to a separate Bluetooth module inside the player. The firmware talks to it with short text messages
 (`firmware/services/bt_proto.h`). Settings > Bluetooth, or Home > Bluetooth, has everything about it.
 
-**Tried once with real headphones on an ECHO (2026-12-31): they connected, but no sound was heard.** The player's log
-shows that the module answers every message with `CKKK` after about 110 ms, except when a song started: then "unmute" and
-"resumed" were sent in the same moment, and neither was answered. So the module most likely missed both and stayed muted.
-FiiO's firmware leaves 100 ms between the two. Now messages go out one at a time, 150 ms apart, in FiiO's order, and "unmute"
-is repeated until it is answered (`tx_step()` in `firmware/drivers/bt_jieli.c`). The volume was also very low, -42 dB; new
-headphones now start at -20 dB. **Nobody has listened to the repair on a player yet.**
+> **Currently broken on a real ECHO:** headphones connect, but there is no sound in them. The rest of this page is how it is
+> meant to work.
+
+**What is known** (a real ECHO with real headphones, 2026-12-31, from its log and its owner):
+
+- Up to facdd71 "unmute" and "resumed" were sent in the same moment when a song started, and the module answered neither. It
+  answers every other message with `CKKK` after about 110 ms.
+- Since b809f60 messages go out one at a time, 150 ms apart and in the order of FiiO's firmware, and "unmute" is repeated until
+  it is answered (`tx_step()` in `firmware/drivers/bt_jieli.c`). The module now answers both. **Still nothing is heard**, also
+  with the volume turned up.
+- So the sound itself does not get there. The two pins that send it to the module instead of the socket, GPIO2.1 = 1 and
+  GPIO2.14 = 0, are the ones FiiO's firmware uses. What else it does is being looked for.
+
+New headphones start at -20 dB.
 
 It is tested with a stand-in module that behaves like this (`Bluetooth` in `tools/echo_full.py`, tests `connect_then_play` and
 `headphones` in `tools/echo_os_test.py`).

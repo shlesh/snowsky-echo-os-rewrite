@@ -1,0 +1,17 @@
+
+## For the player
+
+**Bluetooth is currently broken:** headphones connect, but there is no sound in them. Use the headphone socket.
+
+An early version, tried on one SNOWSKY ECHO so far. This very file passed its tests on a player in software, but no person has
+tried it yet. **Only for the SNOWSKY ECHO, never for an Echo Mini.** FiiO's firmware stays on the player as a second copy, and one
+command brings it back.
+
+**How to install it, step by step: [INSTALL.md](https://github.com/@REPO@/blob/@TAG@/docs/INSTALL.md)**
+
+| File | What |
+|---|---|
+| `*-player.zip` | The firmware, the two install tools and the guide |
+| `ECHO_OS.IMG` | The firmware alone, for those who have the tools already |
+
+## For a computer

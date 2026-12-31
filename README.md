@@ -3,8 +3,10 @@
 Open-source firmware for the **FiiO SNOWSKY ECHO** music player (the 480 x 222 one, not the Echo Mini):
 clearer controls, themes, smoother screens and a few small games.
 
-> **Not ready to install yet.** The firmware ran on a real ECHO for the first time on 2026-12-31 and works well there, but
-> that is one player on one day. Until more of it has been tried, the firmware file is not in the releases.
+> **An early version you can install: [docs/INSTALL.md](docs/INSTALL.md).** It runs on one real ECHO since 2026-12-31, music
+> plays without gaps there. FiiO's firmware stays on the player as a second copy, and one command brings it back.
+>
+> **Bluetooth is currently broken:** headphones connect, but there is no sound in them. The headphone socket works.
 
 For fixes to the official firmware that already work today, such as the skipping FLAC songs, see
 [snowsky-echo-fw](https://github.com/shlesh/snowsky-echo-fw).
@@ -25,7 +27,12 @@ For fixes to the official firmware that already work today, such as the skipping
 
 ![Home with Games, Rowfall and Wallop in the simulator](docs/images/games.png)
 
-## Try it
+## Install it
+
+**[docs/INSTALL.md](docs/INSTALL.md)**, step by step, for Windows. The file is in every
+[release](https://github.com/shlesh/snowsky-echo-os-rewrite/releases). Only for the SNOWSKY ECHO, never for an Echo Mini.
+
+## Try it without a player
 
 The planned interface, in a browser: download [`design/ui-preview.html`](design/ui-preview.html) and open it. Click or
 hold its buttons. Every button and most of the look can be changed in its Settings.
@@ -56,14 +63,16 @@ build/sim/rechord_sim_echo build/sim/internal.img
 - [x] The covers inside your songs, in Now Playing and in the album grid, without preparing anything on a PC
       ([docs/COVERS.md](docs/COVERS.md))
 - [x] Bluetooth: four remembered headphones with a volume each, changed over with one press; music pauses when they go
-      and plays on when they are back ([docs/BLUETOOTH.md](docs/BLUETOOTH.md)). Tested in software only
+      and plays on when they are back ([docs/BLUETOOTH.md](docs/BLUETOOTH.md)). **Currently broken on a real ECHO: they connect, but without sound**
 - [x] 26 themes (Settings, Display, Theme; the screen shows each one while you scroll), Cyberpunk first
 - [x] Looks as files: colours and whole screens in one text file, copied from a card to the player
       ([docs/MAKE_A_LOOK.md](docs/MAKE_A_LOOK.md))
 - [x] Seven fonts, and your own from a TTF file (Settings, Display, Font; [docs/FONTS.md](docs/FONTS.md))
 - [x] Three small games (Home, Games; [docs/GAMES.md](docs/GAMES.md))
 - [x] A tested release for every commit, for Windows and Linux ([docs/ECHO.md](docs/ECHO.md#releases))
-- [ ] A firmware file for the player: its screen, storage, battery, sockets and Bluetooth, and a proven way back
+- [x] A firmware file for the player in every release, and a proven way back ([docs/INSTALL.md](docs/INSTALL.md))
+- [ ] Sound over Bluetooth
+- [ ] Updating by copying the new file onto the player
 
 What comes next: [docs/ROADMAP.md](docs/ROADMAP.md).
 

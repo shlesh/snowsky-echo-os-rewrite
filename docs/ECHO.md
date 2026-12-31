@@ -85,10 +85,13 @@ One player, 2026-12-31, from its log (`ECHOLOG.TXT`) and its owner. Version facd
 | Card, 256 GB, exFAT | plays, but was taken for pulled out three times while it was in, each time around the making of a cover: the music stopped, and the card came back 2 s later |
 | New cover folder on that card | the player stood still for 1.3 s |
 | Covers after a USB session | made again although they were there |
-| Bluetooth | connected; **no sound in the headphones** ([why](BLUETOOTH.md)) |
-| Volume + | noticed 90 ms after the press, Volume - after 30 to 40 ms |
+| Bluetooth | connects; **no sound in the headphones**, also in b809f60, which sends its messages differently ([more](BLUETOOTH.md)) |
+| Volume + | noticed 90 ms after the press. In b809f60: 30 ms |
 
-The last five have a repair that passes in software and **has not been on a player yet**:
+Repairs for the card, the folder, the covers and Volume + are in b809f60, which runs on the player. In its first log, 105 s long with a
+minute of music and one new cover, the card stayed in, nothing stood still for longer than 0.2 s, and Volume + is quick. That is too
+short to call the first three confirmed.
+
 
 - **The card.** Every 2 s the card is asked whether it is still there. That was done with the bus clock of the card's
   controller switched off, so the question never went out, and what was read back was left over from something else. This is in
@@ -306,17 +309,17 @@ Check after a change to shared code: the Echo Mini simulator (`make sim BOARD=8g
 Windows and Linux simulators, each started and played with before anything is published. The version is
 `0.1.<number of commits>`, also shown in Settings > System > About. If a test fails, no release appears.
 
-**The firmware file for the player** is part of the workflow but switched off. It turns on when the file
-`release/PLAYER_IMAGE` exists; its text goes into the release notes (how to install, what has been tried on a real
-ECHO). Add it only when the steps at the top are done, `make cfw-img BOARD=echo` builds an `ECHOVnnn.IMG` without
-any file of FiiO's, and that image has run on a real ECHO.
+**The firmware file for the player**, `ECHO_OS.IMG`, is in every release, alone and in `*-player.zip` with the install tools and
+[INSTALL.md](INSTALL.md). It is the very file that passed `tools/echo_os_test.py`, not a second build, and has no file of FiiO's
+in it. The Windows check also runs the install tools. `release/PLAYER_IMAGE` is its part of the release notes: keep the known
+faults in it up to date.
 
 To build the same packages by hand: `sh tools/make_release.sh 0.1.0 dist DIR` (`DIR`: SDL's mingw folder, see
 `sim/Makefile`).
 
 ## The chip's memory
 
-Code that stays loaded has 162,048 bytes. Free (arm-none-eabi-gcc 13.2.1): 640 bytes in the Echo Mini's build for 8 GB, 528
+Code that stays loaded has 162,048 bytes. Free (arm-none-eabi-gcc 13.2.1): 640 bytes in the Echo Mini's build for 8 GB, 688
 in the ECHO's. The release build stops below 512, so new features belong in overlays, loaded only
 while they are used ([MEMORY_MAP.md](MEMORY_MAP.md)). `make` prints the numbers.
 

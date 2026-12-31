@@ -2,16 +2,17 @@
 # notes.sh TAG DIST_DIR -- the text of a release (.github/workflows/release.yml)
 set -eu
 git log -1 --format='%B'
-if ls "$2"/ECHOV*.IMG > /dev/null 2>&1; then
-    cat release/PLAYER_IMAGE
+if [ -f "$2/ECHO_OS.IMG" ]; then
+    sed "s|@REPO@|$GH_REPO|g; s|@TAG@|$1|g" release/PLAYER_IMAGE
 else
     cat <<T
 
-**This release runs on a computer, not on the player yet.** Do not copy anything from here to a SNOWSKY ECHO: what
-still has to be checked first is in [docs/ECHO.md](https://github.com/$GH_REPO/blob/$1/docs/ECHO.md#before-the-first-image).
+**This release runs on a computer, not on the player.**
 T
 fi
 cat <<T
+
+The same firmware in a window, to try it without a player:
 
 | File | What |
 |---|---|

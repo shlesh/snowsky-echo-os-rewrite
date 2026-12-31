@@ -201,7 +201,8 @@ SWAP_VOLUME ?= 0
 # tested, and nobody should get them by accident.
 PROGRAMS ?= $(if $(filter echo,$(BOARD)),1,0)
 
-AP_CFLAGS := $(AP_ARCH_FLAGS) -Os -Wall \
+# VERSION=1.2.3 (a release): shown in Settings > System > About
+AP_CFLAGS := $(AP_ARCH_FLAGS) -Os -Wall $(if $(VERSION),-DOS_VERSION='"$(VERSION)"') \
   -Wno-unused-parameter -Wno-unused-variable \
   -Wno-implicit-function-declaration -Wno-implicit-int \
   -Wno-builtin-declaration-mismatch -Wno-incompatible-pointer-types \

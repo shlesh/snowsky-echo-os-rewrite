@@ -1609,7 +1609,7 @@ void ap_ui_loop(void)
         case SD_EV_CHANGED:  ap_lib_volume(1, LIB_EV_WROTE); break;
         }
 
-        {                                /* what the cable reading depends on, when it changes */
+        if (!PANEL_ECHO) {               /* what the cable reading depends on, when it changes (no longer needed there) */
             static uint32_t s_st[3];
             static unsigned s_st_lines;
             uint32_t st[3];
