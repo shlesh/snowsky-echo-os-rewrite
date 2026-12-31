@@ -12,6 +12,7 @@ from unicorn.arm_const import (UC_ARM_REG_IPSR, UC_ARM_REG_LR, UC_ARM_REG_MSP, U
                                UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3, UC_ARM_REG_R12,
                                UC_ARM_REG_SP, UC_ARM_REG_XPSR)
 
+from echo_usb import Computer
 from echo_emu import CRU, GPIO, GRF, PMU, RAM, RAM_SIZE, SCS, WDT, Echo, Harm, Reset
 
 SECTORS, FW1, FW2, MUSIC = 15269888, 0x2000, 0x16000, 0x8E000     # docs/ECHO.md, Storage layout
@@ -443,7 +444,7 @@ class Player(Echo):
         self.locks = True                    # False: the PLL locks at 96 MHz only
         self.bt, self.irqs = None, 0         # a Bluetooth module (None: it never answers); interrupts let through
         self.i2c = {I2C0: I2C({0x60: {}, 0x66: {}}, True), I2C1: I2C({0xA2: clock}, False)}
-        self.misc = {}
+        self.misc, self.usb = {}, Computer(self)             # (nobody there until it is given some work)
         self.t = Timer()
         self.b, self.b_next, self.block, self.block_end = None, NEVER, None, NEVER
         self.sound, self.played, self.rates = [], 0, []      # what the sound chips got: (rate, bytes); blocks; rates
@@ -698,12 +699,24 @@ class Player(Echo):
     def misc_read(self, uc, o, size, page):
         if page == UART1 and self.bt:
             return self.bt.read(o)
-        if page == USB and o == 0x10:
-            return 0x80000000                # the bus is idle, no reset or flush under way
+        if USB <= page <= USB + 0x10000:
+            try:
+                return self.usb.read(page - USB + o)
+            except Exception as e:
+                self.fail(Harm("USB: %s" % e))
+                return 0
+            finally:
+                if self.us >= self.due():
+                    self.stopnow("time")
         return self.misc.get((page, o), 0)
 
     def misc_write(self, uc, o, size, v, page):
         self.spin = self.stuck = 0
+        if USB <= page <= USB + 0x10000:
+            try:
+                return self.usb.write(page - USB + o, v)
+            except Exception as e:
+                return self.fail(Harm("USB: %s" % e))
         if page == DMA and o == 0x3A0:       # the upper half says which channels change
             v = self.misc.get((DMA, o), 0) & ~(v >> 8) & 63 | v & v >> 8 & 63
         elif page == I2S and o == 0x20:
@@ -779,6 +792,8 @@ class Player(Echo):
             super().write(uc, o, size, v, page)
             if self.bt and GPIO.get(page) == 2:
                 self.bt.power(self.level(2, 7) == 1)
+            if page == CRU and o == 0xC0 and v >> 16 & v & 7:   # the USB block is put into reset
+                self.usb.reset()
             if page == CRU and o == 0xCC and v >> 16 & 4:       # the decoders' core: into reset, or let go
                 self.b = None if v & 4 else Decoder(self)
                 self.b_next = self.us if self.b else NEVER

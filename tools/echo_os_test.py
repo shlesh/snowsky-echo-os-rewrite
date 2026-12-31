@@ -149,7 +149,7 @@ class Test:
         self.a, self.f, self.d, self.lines, self.shots = a, echo_full, a.work, {}, 0
         with open(a.img, "rb") as f:
             self.image = f.read()
-        self.new, self.music_img, self.near, self.locks = {}, "music.img", None, True
+        self.new, self.music_img, self.near, self.locks, self.cable_in = {}, "music.img", None, True, False
 
     def player(self, storage=True, card=False):
         f = self.f
@@ -158,7 +158,7 @@ class Test:
             m.put(f.FW1, self.image)
             m.new.update(self.new)
         self.p = p = f.Player(self.image, self.a.elf, m, self.card() if card else None)
-        p.locks = self.locks
+        p.locks, p.cable = self.locks, self.cable_in
         if self.near is not None:
             p.bt = f.Bluetooth(p, self.near)
         self.lines = {}
@@ -673,6 +673,112 @@ class Test:
         got = self.same(0, self.p.sound[0])[0]
         check(got > 80000, "the music stopped: %d samples" % got)
 
+    def changed(self, was, now):
+        """The sectors that differ between two files, as (first, bytes) in runs of up to 200."""
+        runs, at = [], 0
+        with open(was, "rb") as f, open(now, "rb") as g:
+            end = os.fstat(g.fileno()).st_size
+            while at < end:
+                try:
+                    at = os.lseek(g.fileno(), at, os.SEEK_DATA) // 512 * 512
+                except OSError:
+                    break
+                f.seek(at), g.seek(at)
+                a, b = f.read(512), g.read(512)
+                if a != b:
+                    if runs and (runs[-1][0] * 512 + len(runs[-1][1]) == at) and len(runs[-1][1]) < 200 * 512:
+                        runs[-1][1].extend(b)
+                    else:
+                        runs.append((at // 512, bytearray(b)))
+                at += 512
+        return runs
+
+    def usb_disk(self):
+        """A computer on the cable finds the player as a disk after a start without a cable, and after one with it; it
+        reads and changes the music storage, never anything outside of it, and the player takes over what it changed.
+        Nobody at the other end: the player says so and goes on."""
+        size, card = self.f.SECTORS - self.f.MUSIC, 16 * 2**21
+        seen = []
+
+        def work(pc):
+            seen.append((yield from pc.find()))
+            check(pc.who[8:12] == b"\x1B\x07\x03\x32", "who it is: " + pc.who.hex())
+            ok, b = yield from pc.disk(0, bytes((0x12, 0, 0, 0, 36, 0)), 36)
+            check(ok and b[16:32] == b"SNOWSKY ECHO    ", "its name: %s" % b)
+            sizes = []
+            for i in range(seen[-1]):
+                sizes.append((yield from pc.size(i)))
+            check(sizes == [size, card][:len(sizes)], "sizes: %s" % sizes)
+            for lun, m, base in ((0, self.p.emmc.m, self.f.MUSIC), (1, self.p.card.m, 0))[:len(sizes)]:
+                for at, n in ((0, 1), (PART, 150), (sizes[lun] - 3, 3)):
+                    ok, b = yield from pc.load(lun, at, n)
+                    check(ok and b == b"".join(m.read(base + at + i) for i in range(n)), "disk %d, sector %d" % (lun, at))
+                before = len(m.new)
+                for at, n in ((sizes[lun], 1), (sizes[lun] - 1, 2), (0xFFFFFFFF, 2), (0xFFFFFFF0, 64)):
+                    ok, _ = yield from pc.load(lun, at, n)
+                    check(not ok, "disk %d: %d sectors from %d are read" % (lun, n, at))
+                    check(not (yield from pc.store(lun, at, b"\xEE" * 512 * n)), "disk %d is written at %d" % (lun, at))
+                check(len(m.new) == before, "something was written")
+            if len(seen) == 1:                   # as a person would: a changed setting and a new song
+                was = self.after()
+                now = was + ".pc"
+                run("cp", "--sparse=always", was, now)
+                text = subprocess.run(["mtype", "-i", now, "::/GILB.TXT"], capture_output=True, text=True).stdout
+                with open(os.path.join(self.d, "pc.txt"), "w") as f:
+                    f.write(re.sub("volume=.*", "volume=-33", text, count=1) if "volume=" in text else "volume=-33\n" + text)
+                run("mcopy", "-o", "-i", now, os.path.join(self.d, "pc.txt"), "::/GILB.TXT")
+                run("mcopy", "-i", now, os.path.join(self.d, SONGS[2][0]), "::/Music/05 from the computer.wav")
+                runs = self.changed(was, now)
+                check(sum(len(b) for _, b in runs) > 300_000, "nothing to write")
+                for at, b in runs:
+                    check((yield from pc.store(0, PART + at, bytes(b))), "a write at %d fails" % at)
+                ok, b = yield from pc.load(0, PART + runs[-1][0], len(runs[-1][1]) // 512)
+                check(ok and b == runs[-1][1], "it reads back something else")
+            for i in range(seen[-1]):
+                check((yield from pc.eject(i)), "eject")
+
+        def disk():
+            self.wait(1500)
+            self.said("usb: cable in (ask)")
+            self.press("dn dn play", gap=250)
+            self.shot("disk")
+
+        self.start(card=True)
+        self.said("usb: comparators woken")
+        check(not self.p.usb.host(), "the player is a host after its start: no computer will ever see it")
+        self.p.usb.work, self.p.cable = work, True
+        disk()
+        self.wait(60000, lambda: "usb: disk session ended" in self.p.text())
+        self.said("usb: disk session ended: exit 1")
+        check(self.p.usb.done and seen == [2], "the computer found the player %d times: %s" % (self.p.usb.found, seen))
+        self.wait(15000, lambda: "2 folders" in self.p.text().split("disk session ended")[-1])     # (the library is up to date)
+        self.wait(500)
+        self.said("cfg: changed on the PC, read again", "volume -33")
+        self.shot("changed")
+        listed = subprocess.run(["mdir", "-b", "-i", self.after(), "::/Music"], capture_output=True, text=True).stdout
+        check("05 from the computer.wav" in listed, "the new song is not there: " + listed)
+
+        self.p.cable, self.p.usb.work = False, None      # a charger that says nothing
+        self.wait(5000)
+        self.p.cable = True
+        disk()
+        self.wait(6000, lambda: "exit 4" in self.p.text())
+        self.said("usb: disk session ended: exit 4")
+        self.wait(300)
+        self.shot("nobody")
+        self.press("play play play play")
+        check(self.plays(), "no music afterwards")
+
+        self.cable_in = True                             # a start on the cable; and whatever ran before: still a device
+        self.start()
+        self.p.regs[0x50010000][0xB4] = self.p.regs[0x50010000].get(0xB4, 0) | 0x200
+        self.p.usb.r[0x0C] = self.p.usb.r.get(0x0C, 0) | 1 << 29
+        self.p.usb.work = work
+        disk()
+        self.wait(20000, lambda: "usb: disk session ended" in self.p.text())
+        self.said("usb: disk session ended: exit 1")
+        check(self.p.usb.done and seen == [2, 1], "the second start: %s" % seen)
+
     def bluetooth(self):
         """Bluetooth on and off with a module that never answers, while music plays."""
         self.start()
@@ -745,7 +851,7 @@ class Test:
         check(self.p.bt.link == a and self.p.get("s_vol_db") == -42, "not connected again after the start")
 
 
-TESTS = ["off_and_on", "music", "fast_clock", "keys_at_start", "card_change", "bluetooth", "headphones", "games", "new_looks", "every_look", "fonts", "settings", "moving", "covers", "cable", "hang", "crash",
+TESTS = ["off_and_on", "music", "fast_clock", "keys_at_start", "card_change", "bluetooth", "headphones", "games", "new_looks", "every_look", "fonts", "settings", "moving", "covers", "cable", "usb_disk", "hang", "crash",
          "dead_storage"]
 
 

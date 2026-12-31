@@ -93,11 +93,17 @@ static struct {
     uint8_t g21, g20, g014, k, phase, polls;
 } W;
 
+#if BOARD == BOARD_ECHO                  /* "-": a step that touches nothing here (act) */
+static const char k_echo[USB_PROBE_STEPS][9] = { "baseline", "GPIO2.1", "-", "-", "DRVVBUS", "host", "-", "CHRGBUS" };
+#define NAME(k, level) k_echo[k]
+#else
+#define NAME(k, level) k_name[k][level]
 static const char *const k_name[USB_PROBE_STEPS][2] = {   /* [step][the pin's level as found] */
     { "baseline", "baseline" }, { "GPIO2.1 1", "GPIO2.1 0" }, { "GPIO2.0 1", "GPIO2.0 0" },
     { "GPIO0.14 1", "GPIO0.14 0" }, { "DRVVBUS", "DRVVBUS" }, { "host+port power", "host+port power" },
     { "all", "all" }, { "CHRGBUS (ref)", "CHRGBUS (ref)" },
 };
+#endif
 
 /* Step k's pin state (on) or the state before it (off). */
 static void act(unsigned k, int on)
@@ -111,7 +117,12 @@ static void act(unsigned k, int on)
     case 2: gpio_set(2, 0, on ? !W.g20 : W.g20); break;
     case 3: gpio_set(0, 14, on ? !W.g014 : W.g014); break;
     case 4: RK_GRF[UOC2] = on ? 0x00100010u : 0x00100000u; break;
-    case 5: if (on) host_on(); break;
+    case 5:
+        if (on)
+            host_on();
+        else if (BOARD == BOARD_ECHO)
+            host_off();                              /* (here: step 6, which does it on the others, is skipped) */
+        break;
     case 6:
         if (on) {
             gpio_set(2, 1, 1);
@@ -163,7 +174,7 @@ int usb_probe_step(uint32_t *wait_ms)
 {
     unsigned k = W.k;
     usb_probe_step_t *s = W.out ? &W.out[k] : &W.one;
-    const char *name = k_name[k][k == 1 ? W.g21 : k == 2 ? W.g20 : k == 3 ? W.g014 : 0];
+    const char *name = NAME(k, k == 1 ? W.g21 : k == 2 ? W.g20 : k == 3 ? W.g014 : 0);
 
     *wait_ms = 0;
     if (W.phase == 0) {                              /* the step's pin state, then VBUS settles */

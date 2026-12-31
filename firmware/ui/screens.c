@@ -2988,6 +2988,7 @@ void q_prompt(int icon, uint16_t c, const char *l1, const char *l2)
 }
 
 /* The cable question (ap_ui.c pushes it on a cable plugged in with usb=ask). */
+#define CABLE_ASK_S (PANEL_ECHO ? 20 : 10)
 static uint32_t s_q_t0;
 static int s_q_left;
 
@@ -3011,7 +3012,7 @@ static void cq_enter(int first)
 {
     if (first) {
         s_q_t0 = time_ms();
-        s_q_left = 10;
+        s_q_left = CABLE_ASK_S;
         nav_set_cursor(2);                /* the safe choice */
     }
 }
@@ -3023,7 +3024,7 @@ static void cq_choose(int c)
 }
 static void cq_tick(void)
 {
-    int left = 10 - (int)((time_ms() - s_q_t0) / 1000u);
+    int left = CABLE_ASK_S - (int)((time_ms() - s_q_t0) / 1000u);
 
     if (!ap_cable()) {
         cq_choose(2);
@@ -3032,7 +3033,7 @@ static void cq_tick(void)
     if (left != s_q_left) {
         s_q_left = left;
         if (left <= 0)
-            cq_choose(2);                 /* 10 s: charge only */
+            cq_choose(2);                 /* no answer: charge only */
         else
             list_row_changed(2);
     }

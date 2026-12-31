@@ -29,7 +29,9 @@ code.
 5. Done once: [the full firmware](#the-full-firmware) ran on a real ECHO on 2026-12-31, version 2ea18a9, put into copy 1 with
    `rescue_write.py try` and read back the same. It started at the first attempt, and its owner says it works well. **Not
    yet confirmed one by one:** heavy FLACs, a card and headphones in and out, Bluetooth, USB, covers, how long the battery
-   lasts, and more than one player.
+   lasts, and more than one player. **Seen to fail in that version:** USB disk. The computer never noticed the player, which
+   went back to the music after a few seconds ([why](#usb-a-device-never-a-host)). The repair passes in software and has
+   not been on a player yet.
 
 ## The full firmware
 
@@ -48,8 +50,8 @@ not `ECHOVnnn.IMG` on purpose: the player's own updater would write that into bo
   not confuse it.
 
 **Checked in software:** `tools/echo_os_test.py` runs the finished file on `tools/echo_full.py`, a player with both cores,
-the timer, the storage, a card, the clock chip, the sound chips' buses, the DMA and a Bluetooth module. It takes a few minutes and runs for every
-release:
+the timer, the storage, a card, the clock chip, the sound chips' buses, the DMA, a Bluetooth module and a computer on the
+USB cable (`tools/echo_usb.py`). It takes a few minutes and runs for every release:
 
 | Test | What must happen |
 |---|---|
@@ -62,6 +64,7 @@ release:
 | off_and_on | a setting is kept, the storage passes `fsck`, the library is not read again |
 | headphones | a stand-in Bluetooth module with two headphones: connect, change over, one goes and comes back, their buttons, a volume for each, all kept over a switch-off |
 | settings, new_looks, every_look | the sleep timer, the volume's step and limit, gain and filter, Home's rows; looks from a card, good and broken ones |
+| usb_disk | a stand-in computer finds the internal storage and the card as two disks, reads them, changes a setting, adds a song and ejects; nothing outside the disks can be read or written; a charger that never answers; a start with the cable in |
 | games, cable, bluetooth | each game starts and ends; a cable and a Bluetooth module that never answers do not stop the music |
 | keys_at_start | the rescue mode, Recovery, and off again when Power is let go at once |
 | hang, crash, dead_storage | the rescue mode |
@@ -71,7 +74,7 @@ watchdog is not fed, or a sound block is written to while it is played.
 
 **What this cannot show:** whether it is fast enough (arithmetic takes no time there; [Clocks](#clocks) has what was
 measured on Echo Minis), how it sounds, a real card's and a
-real Bluetooth module's timing, the USB disk and the USB DAC, and how long the battery lasts.
+real Bluetooth module's timing, a real computer's USB timing, the USB DAC, and how long the battery lasts.
 
 **The first start on a player** (its owner has to say yes first): `python tools/rescue_write.py try ECHO_OS.IMG report.txt`,
 as with the test program below. It changes 8,833 sectors of copy 1 and nothing else. Then:
@@ -248,6 +251,17 @@ On the Echo Mini the lowest range is Volume -. `firmware/services/input.c` has b
   offer it on a button and fall back to it when it does not get through its start.
 - **Files over Bluetooth** look impossible: the module has no message for them and none for being visible to a phone.
 
+## USB: a device, never a host
+
+Two settings can make the chip's USB block a host, which waits for a gadget: bit 29 of `GUSBCFG` (`0x6008000C`), and bit 9 of
+`UOC_CON1` (`0x500100B4`) with bit 10 clear. The second one is outside the USB block, so resetting the block does not
+clear it. In 2ea18a9 the player was left like that, and a computer did **not see it at all**: Windows listed nothing, not
+even a failed attempt. (The cause is read from the code; trying the repair on a player will confirm it.)
+
+A start without a cable makes the block a host for a moment, to wake the part that notices a cable (`usb_probe_rknanoc.c`).
+On the ECHO the step that ended this was left out together with the supply pins it also moves. Now every start ends it, and
+every USB session (`core_init()` in `usb_msc_rknanoc.c`) sets both back first.
+
 ## How the screen size works
 
 `BOARD=echo` sets `PANEL_ECHO`, which changes `DISPLAY_W`, `DISPLAY_H` and `PANEL_ROW_OFFSET` in
@@ -272,7 +286,7 @@ To build the same packages by hand: `sh tools/make_release.sh 0.1.0 dist DIR` (`
 
 ## The chip's memory
 
-Code that stays loaded has 162,048 bytes. Free (arm-none-eabi-gcc 13.2.1): 676 bytes in the Echo Mini's build for 8 GB, 1,108
+Code that stays loaded has 162,048 bytes. Free (arm-none-eabi-gcc 13.2.1): 640 bytes in the Echo Mini's build for 8 GB, 556
 in the ECHO's. The release build stops below 512, so new features belong in overlays, loaded only
 while they are used ([MEMORY_MAP.md](MEMORY_MAP.md)). `make` prints the numbers.
 

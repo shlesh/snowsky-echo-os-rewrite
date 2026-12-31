@@ -525,6 +525,8 @@ static void usb_session(void)
     log_printf("usb: writes %u, receiving %u ms, storing %u ms", (unsigned)g_msc_wstat[2],
                (unsigned)(g_msc_wstat[0] / 1000u), (unsigned)(g_msc_wstat[1] / 1000u));
     memset(g_msc_wstat, 0, sizeof g_msc_wstat);
+    if (PANEL_ECHO && r == USB_EXIT_NO_HOST && s_ui_up)
+        nav_toast(ICON_USB, TOAST_WARN, "No computer answered");
     log_printf("usb: disk session ended: exit %d, read %u MB, written %u MB, cable %d", r,
                (unsigned)(rd >> 11), (unsigned)(wr >> 11), usb_cable());
     ap_npx_clock();                      /* Echo Library may have left the PC's time (TIME.TXT) */

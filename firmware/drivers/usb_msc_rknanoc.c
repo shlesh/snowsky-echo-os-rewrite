@@ -33,7 +33,7 @@
 #define EPFIFO(n)   (*(volatile uint32_t *)(0x60081000u + (n) * 0x1000u))
 
 enum {
-    GOTGINT = 0x04, GAHBCFG = 0x08, GRSTCTL = 0x10, GINTSTS = 0x14,
+    GOTGINT = 0x04, GAHBCFG = 0x08, GUSBCFG = 0x0C, GRSTCTL = 0x10, GINTSTS = 0x14,
     GINTMSK = 0x18, GRXSTSP = 0x20, GRXFSIZ = 0x24, GNPTXFSIZ = 0x28,
     GNPTXSTS = 0x2C, GHWCFG3 = 0x4C, GHWCFG4 = 0x50, DIEPTXF1 = 0x104,
     DCFG = 0x800, DCTL = 0x804, DSTS = 0x808, DIEPMSK = 0x810,
@@ -82,7 +82,11 @@ static uint8_t s_cfg[32] = {
 static const uint8_t k_inquiry[36] = {
     0x00, 0x80, 0x02, 0x02, 31, 0, 0, 0,
     'R', 'e', 'C', 'h', 'o', 'r', 'd', ' ',
+#if BOARD == BOARD_ECHO
+    'S', 'N', 'O', 'W', 'S', 'K', 'Y', ' ', 'E', 'C', 'H', 'O', ' ', ' ', ' ', ' ',
+#else
     'E', 'C', 'H', 'O', ' ', 'M', 'I', 'N', 'I', ' ', ' ', ' ', ' ', ' ', ' ', ' ',
+#endif
     '0', '.', '1', ' ',
 };
 static const uint8_t k_mode6[4] = { 3, 0, 0, 0 };
@@ -192,6 +196,8 @@ static void rx_drain(void)
     }
 }
 
+static void handle_setup(void);
+
 /* Synchronous IN transfer (also the EP0 data/status stage). 0 = done. */
 static int ep_in(unsigned ep, const void *buf, uint32_t len)
 {
@@ -220,6 +226,10 @@ static int ep_in(unsigned ep, const void *buf, uint32_t len)
             return 0;
         }
         rx_drain();
+        if (ep && s.setup_pending) {                 /* a computer whose write was refused clears the halt */
+            s.setup_pending = 0;                     /* before it reads the answer waiting here */
+            handle_setup();
+        }
         if ((OTG(GINTSTS) & INT_RESET) || !usb_cable() || --tries == 0u)
             return -1;
         rk_delay_us(1);
@@ -702,6 +712,10 @@ static void core_init(void)
 {
     uint32_t depth;
 
+    /* Whatever ran before: a device, not a host (both survive the core's reset). A player that stays a host
+     * is never seen by a computer. */
+    RK_GRF[0xB4 / 4] = 0x06000000u;                  /* UOC_CON1: IDDIG from the PHY */
+    OTG(GUSBCFG) &= ~(1u << 29);                     /* ForceHstMode off */
     OTG(DCTL) |= 2u;                                 /* soft disconnect */
     for (int i = 10000; i && !(OTG(GRSTCTL) & 0x80000000u); i--)   /* AHB idle */
         rk_delay_us(1);
