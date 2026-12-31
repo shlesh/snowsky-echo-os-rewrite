@@ -29,4 +29,5 @@ $CC $CFLAGS -I.. -I../.. -o .work/test_lyrics  test_lyrics.c  ../lyrics.c
 .work/test_keyseq
 .work/test_lyrics
 sh ./run_tags.sh
+sh ./run_cover.sh
 echo "ALL SERVICES TESTS PASSED"
