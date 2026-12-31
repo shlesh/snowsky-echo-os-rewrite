@@ -81,8 +81,7 @@ copy is written, the player should start with FiiO's firmware; then install as i
 **This was tried in software only so far**, with the power failing after every single write. If the screen stays black for more
 than 10 seconds after an update: press the reset button and hold Power.
 
-**From 0.1.51 or older** install once more as in step 4. There is a shorter way into rescue mode with this firmware on the player:
-switch it off, hold **Volume -** and **Power** for about 4 seconds until it says so, then plug in the cable.
+**From 0.1.51 or older** install once more, steps 1 and 4.
 
 ## What works
 

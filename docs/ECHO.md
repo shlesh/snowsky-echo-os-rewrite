@@ -41,8 +41,9 @@ not `ECHOVnnn.IMG` on purpose: the player's own updater would write that into bo
   or a fault in the first minute leads there by itself. After a minute of running the marks are taken back.
 - It never writes copy 2, the official firmware, and copy 1 only for an update: the storage driver refuses every other sector
   below the music (`BOARD_FW_LOCKED` in `firmware/drivers/board.h`).
-- Volume - held at power-on leads to the rescue mode before the storage is touched, and so does a storage that does not
-  answer. Volume + held opens Recovery.
+- Volume - held at power-on is meant to lead to the rescue mode before the storage is touched. It works in software, but did not
+  on a real ECHO with b809f60 (2026-12-31, not explained yet). Holding every button but Power while plugging in does. A storage
+  that does not answer leads there too. Volume + held opens Recovery.
 - The storage's layout is taken as known when the chip has exactly the ECHO's size, so two different firmware copies do
   not confuse it.
 
