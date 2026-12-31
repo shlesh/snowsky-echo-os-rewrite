@@ -12,14 +12,34 @@ The sound goes to a separate Bluetooth module inside the player. The firmware ta
   answers every other message with `CKKK` after about 110 ms.
 - Since b809f60 messages go out one at a time, 150 ms apart and in the order of FiiO's firmware, and "unmute" is repeated until
   it is answered (`tx_step()` in `firmware/drivers/bt_jieli.c`). The module now answers both. **Still nothing is heard**, also
-  with the volume turned up.
+  with the volume turned up by some 30 dB.
 - So the sound itself does not get there. The two pins that send it to the module instead of the socket, GPIO2.1 = 1 and
-  GPIO2.14 = 0, are the ones FiiO's firmware uses. What else it does is being looked for.
+  GPIO2.14 = 0, are the ones FiiO's firmware uses. The sound chips are set up as for the socket, in both firmwares.
+- Compared once more with FiiO's firmware, a song started differently in two ways. FiiO's says "resumed" only after a pause,
+  ours said it before the first song too. FiiO's says "unmute" again once the sound runs, ours said it once, before that.
+  Since 0.1.53 ours does both as FiiO's does. **Not tried with headphones yet**, and it is a guess that this was the reason.
+
+## Sound test
+
+Settings > Bluetooth > Sound test, shown while headphones are connected. Start a song first. The test tries one way after
+another to get the music into the headphones. Volume + or - goes on to the next, or wait 7 seconds; PLAY says that you hear
+it. The screen then shows the number of the step, and it is in `ECHOLOG.TXT` too.
+
+| Step | What it tries |
+|---|---|
+| 1 | "unmute" once more |
+| 2 | "paused", "resumed", "unmute" |
+| 3 | the message `CH00`, which FiiO's Bluetooth screen sends, then "unmute" |
+| 4 | the module switched off and on and connected again while the song plays |
+| 5, 6 | the two pins at 0 and 0, then at 0 and 1 |
+| 7 | the pins at 1 and 0 again, now switched while the song plays |
+
+What the step that helped has set stays until the headphones are connected again.
 
 New headphones start at -20 dB.
 
-It is tested with a stand-in module that behaves like this (`Bluetooth` in `tools/echo_full.py`, tests `connect_then_play` and
-`headphones` in `tools/echo_os_test.py`).
+It is tested with a stand-in module that behaves like this (`Bluetooth` in `tools/echo_full.py`, tests `connect_then_play`,
+`sound_test` and `headphones` in `tools/echo_os_test.py`).
 
 ## What it does
 
@@ -32,6 +52,7 @@ It is tested with a stand-in module that behaves like this (`Bluetooth` in `tool
 | Volume | Player, or fixed at -6 or 0 dB: the headphones then get the full signal and set the volume themselves |
 | If they disconnect | Pause (and play on when they are back), or Play on |
 | Their buttons | On, or Off for headphones that press them by themselves |
+| Sound test | see above |
 | Disconnect, Forget | Forget names the headphones it means |
 
 - Each pair keeps its own volume. The headphone socket has another one. New headphones start at -20 dB, as they

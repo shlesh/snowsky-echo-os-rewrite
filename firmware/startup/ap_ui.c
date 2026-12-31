@@ -389,6 +389,69 @@ OVL_TEXT(dev) void usb_detect_test(void)   /* in the Developer tests overlay (st
     ui_invalidate_all();
 }
 
+#if PANEL_ECHO
+/* Settings > Bluetooth > Sound test: bt_try()'s ways one after another, until PLAY says that the music is heard. */
+#define TRY_MS 7000u
+
+OVL_TEXT(libtag) static int try_wait(void)  /* the button, or 0 */
+{
+    uint32_t t0 = time_ms(), t = t0;
+    input_event_t ev;
+
+    while (time_ms() - t < TRY_MS && time_ms() - t0 < 4 * TRY_MS) {
+        input_scan(keys_adc(), keys_power());
+        if (input_poll(&ev) > 0 && ev.type >= KEY_UP && ev.type <= KEY_POWER)   /* (not its release) */
+            return ev.type;
+        if (bt_state() != BT_CONNECTED)      /* (connecting again: its time does not count) */
+            t = time_ms();
+        ap_pump();
+        cpu_wait_tick();
+    }
+    return 0;
+}
+
+OVL_TEXT(libtag) void bt_sound_test(void)   /* in the Bluetooth page's overlay */
+{
+    static const int8_t k_way[] = { BT_TRY_PLAIN, BT_TRY_RESUME, BT_TRY_HOLD, BT_TRY_LINK, BT_TRY_PINS, BT_TRY_PINS + 1,
+                                    BT_TRY_PINS + 2 };   /* (the last: as step 1, but switched while the sound runs) */
+    const int all = sizeof k_way;
+    int ready = bt_state() == BT_CONNECTED && player_get_state() == PLAYER_PLAYING, n = 0, key = 0;
+    char buf[40];
+
+    while (ready && !key && n < all) {
+        screen("Bluetooth sound test");
+        snprintf(buf, sizeof buf, "Step %d of %d", n + 1, all);
+        line(2, buf);
+        line(4, "Do you hear the music?");
+        line(5, "PLAY: yes");
+        line(6, "Volume + or -: no, next step");
+        line(7, "BACK: stop");
+        display_flush_rows(0, DISPLAY_H - 1);
+        log_printf("bt: sound test: step %d of %d", n + 1, all);
+        bt_try(k_way[n++]);
+        key = try_wait();
+        if (key == KEY_UP || key == KEY_DOWN)
+            key = 0;
+    }
+    screen("Bluetooth sound test");
+    if (!ready)
+        snprintf(buf, sizeof buf, "First connect, then play a song.");
+    else if (key == KEY_SELECT)
+        snprintf(buf, sizeof buf, "Heard at step %d", n);
+    else
+        snprintf(buf, sizeof buf, "Not heard, %d steps tried", n);
+    line(2, buf);
+    line(4, "Press any button.");
+    display_flush_rows(0, DISPLAY_H - 1);
+    log_printf("bt: sound test: %s", buf);
+    if (key != KEY_SELECT)
+        bt_try(BT_TRY_END);
+    log_flush("bttest");
+    ask(1);
+    ui_invalidate_all();
+}
+#endif
+
 /* Developer > BT listen (test): the module's own output, sending it nothing (bt_listen() in
  * drivers/bt_jieli.h), kept in /BTLISTEN.TXT for tools/bt_listen_decode.py. */
 #define LISTEN_MS   4000u

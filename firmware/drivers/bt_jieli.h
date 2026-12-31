@@ -127,4 +127,9 @@ typedef struct {
 } bt_listen_t;
 int bt_listen(bt_listen_t *r, uint32_t *buf, unsigned words, uint32_t ms);
 
+/* [ours] The ECHO, Settings > Bluetooth > Sound test: one way after another to get sound out of the module, while a
+ * song plays and headphones are connected. BT_TRY_PINS + n: GPIO2.1 = n >> 1, GPIO2.14 = n & 1. */
+enum { BT_TRY_PLAIN, BT_TRY_RESUME, BT_TRY_HOLD, BT_TRY_LINK, BT_TRY_PINS, BT_TRY_END = -1 };
+void bt_try(int way);
+
 #endif

@@ -62,9 +62,10 @@ USB cable (`tools/echo_usb.py`). It takes a few minutes and runs for every relea
 | card_covers | a 256 GB exFAT card: a cover is made on it, the card is not taken for pulled out, nothing stands still, and after a USB session the cover is not made again |
 | off_and_on | a setting is kept, the storage passes `fsck`, the library is not read again |
 | connect_then_play | headphones are connected, then a song starts: the module is told so and understands it, also after a pause and after very quick presses |
-| headphones | a stand-in Bluetooth module with two headphones: connect, change over, one goes and comes back, their buttons, a volume for each, all kept over a switch-off |
+| headphones | a stand-in Bluetooth module with two headphones: connect, change over, one goes and comes back, their buttons, a volume for each, all kept over a switch-off; every step of the sound test |
 | settings, new_looks, every_look | the sleep timer, the volume's step and limit, gain and filter, Home's rows; looks from a card, good and broken ones |
 | usb_disk | a stand-in computer finds the internal storage and the card as two disks, reads them, changes a setting, adds a song and ejects; nothing outside the disks can be read or written; a charger that never answers; a start with the cable in |
+| volume | pressed and held while a song plays: both sound chips follow, and no code is loaded for it |
 | games, cable, bluetooth | each game starts and ends; a cable and a Bluetooth module that never answers do not stop the music |
 | keys_at_start | the rescue mode, Recovery, and off again when Power is let go at once |
 | hang, crash, dead_storage | the rescue mode |
@@ -83,10 +84,10 @@ One player, 2026-12-31, from its log (`ECHOLOG.TXT`) and its owner. Version facd
 | Storage | no error, nothing stuck |
 | Battery | 4194 to 4160 mV in 7.5 minutes of music with the screen off. Too short to say how long it lasts |
 | USB disk | failed in 2ea18a9 ([why](#usb-a-device-never-a-host)); works in facdd71: Windows shows the internal storage and the card |
-| Card, 256 GB, exFAT | plays, but was taken for pulled out three times while it was in, each time around the making of a cover: the music stopped, and the card came back 2 s later |
+| Card, 256 GB, exFAT | plays, but was taken for pulled out three times while it was in, each time around the making of a cover: the music stopped, and the card came back 2 s later. In b809f60 a cover was made while a song played: not pulled out, longest pause 0.18 s (one session of 100 s) |
 | New cover folder on that card | the player stood still for 1.3 s |
 | Covers after a USB session | made again although they were there |
-| Bluetooth | connects; **no sound in the headphones**, also in b809f60, which sends its messages differently ([more](BLUETOOTH.md)) |
+| Bluetooth | connects; **no sound in the headphones**, also in b809f60. 0.1.53 starts songs as FiiO's firmware does and has a sound test: not tried yet ([more](BLUETOOTH.md)) |
 | Volume + | noticed 90 ms after the press. In b809f60: 30 ms |
 
 Repairs for the card, the folder, the covers and Volume + are in b809f60, which runs on the player. In its first log, 105 s long with a

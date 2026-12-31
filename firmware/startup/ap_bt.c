@@ -38,14 +38,14 @@
 #include "ui/nav.h"
 #include "services/ovl.h"              /* OVL_TEXT: functions in overlays */
 
-enum { ROW_POWER, ROW_PAIRED, ROW_SCAN, ROW_DEV, ROW_DISCONNECT, ROW_FORGET, ROW_LEVEL, ROW_LOST, ROW_KEYS };
+enum { ROW_POWER, ROW_PAIRED, ROW_SCAN, ROW_DEV, ROW_DISCONNECT, ROW_FORGET, ROW_LEVEL, ROW_LOST, ROW_KEYS, ROW_TEST };
 
 typedef struct {
     uint8_t kind, idx;
 } bt_row_t;
 
-#define ROWS (PANEL_ECHO ? 7 + BT_MORE + BT_SCAN_MAX : 5 + BT_SCAN_MAX)
-#define ROWS_AFTER (PANEL_ECHO ? 6 : 4)     /* the rows below the devices */
+#define ROWS (PANEL_ECHO ? 8 + BT_MORE + BT_SCAN_MAX : 5 + BT_SCAN_MAX)
+#define ROWS_AFTER (PANEL_ECHO ? 7 : 4)     /* the rows below the devices */
 static bt_row_t s_rows[ROWS];
 static int s_nrows;
 static uint32_t s_shown_seq;
@@ -63,6 +63,7 @@ static uint8_t s_held;                  /* paused because the headphones went */
 
 extern const page_t pg_bt;
 void ap_bt_row(int i, row_t *r), ap_bt_act(int a, int i);   /* startup/ap_ovl.c */
+void bt_sound_test(void);                /* startup/ap_ui.c */
 
 static int same_mac(const uint8_t *a, const uint8_t *b) { return !memcmp(a, b, BT_MAC_LEN); }
 
@@ -137,6 +138,10 @@ static int build(void)
     s_rows[s_nrows++].kind = ROW_LOST;
     s_rows[s_nrows++].kind = ROW_KEYS;
 #endif
+#if PANEL_ECHO
+    if (st == BT_CONNECTED)
+        s_rows[s_nrows++].kind = ROW_TEST;
+#endif
     if (st == BT_CONNECTED || st == BT_CONNECTING)
         s_rows[s_nrows++].kind = ROW_DISCONNECT;
     if (g_cfg.bt_paired)
@@ -191,6 +196,10 @@ OVL_TEXT(libtag) void bt_row(int i, row_t *r)
         r->icon = ICON_CHIP;
         snprintf(r->text, sizeof r->text, "Their buttons");
         snprintf(r->value, sizeof r->value, g_cfg.show[SH_BTKEYS] ? "Off" : "On");
+        break;
+    case ROW_TEST:
+        r->icon = ICON_CHECK;
+        snprintf(r->text, sizeof r->text, "Sound test");
         break;
 #endif
     case ROW_DEV: {
@@ -309,6 +318,9 @@ OVL_TEXT(libtag) void bt_act(int a, int i)
     case ROW_KEYS:
         g_cfg.show[r->kind == ROW_LOST ? SH_LOST : SH_BTKEYS] ^= 1;
         config_save_later();
+        break;
+    case ROW_TEST:
+        bt_sound_test();
         break;
 #else
     case ROW_PAIRED:

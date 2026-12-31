@@ -841,7 +841,7 @@ static int np_light(void)
     if (!live || ap_npx_view())
         return 0;
     for (int i = 0; ui_dirty_rect(i, &d[0], &d[1], &d[2], &d[3]); i++) {
-        int ok = d[3] < BODY_Y || (N.band && d[1] >= BAND_Y);
+        int ok = d[3] < g_hdr_h || (N.band && d[1] >= BAND_Y);   /* (the header's rows: frame_draw's, after this) */
 
         for (int j = 0; j < g_lay_n && !ok; j++) {
             const lay_el_t *e = &g_lay[j];

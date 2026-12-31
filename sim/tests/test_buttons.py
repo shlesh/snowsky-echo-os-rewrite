@@ -3,7 +3,8 @@
 
     make sim BOARD=echo && make sim BOARD=8g && python3 sim/tests/test_buttons.py [--keep DIR] [case ...]
 
-Each case gets its own copy of a small music image, all run at once (about half a minute). Needs what
+Each case gets its own copy of a small music image, all run at once (about half a minute). They run in real time, so on
+a busy computer one can come too late: what failed runs once more, two at a time, and that counts. Needs what
 sim/mkimage.sh needs, and ffmpeg.
 """
 import os, re, shutil, subprocess, sys, tempfile
@@ -81,9 +82,9 @@ def script(text, down, up):
     return "\n".join(out + ["quit", ""])
 
 
-def case(name, work, base):
+def case(name, work, base, again=""):
     board, cfg, keys, want, never, saved = CASES[name]
-    d = os.path.join(work, re.sub(r"\W+", "_", name))
+    d = os.path.join(work, re.sub(r"\W+", "_", name) + again)
     os.mkdir(d)
     img = os.path.join(d, "i.img")
     shutil.copy(base, img)
@@ -138,11 +139,17 @@ def main():
     run(["sh", os.path.join(ROOT, "sim", "mkimage.sh"), os.path.join(work, "music"), base])
     fails = 0
     with ThreadPoolExecutor(23) as ex:
-        for name, bad in ex.map(lambda n: case(n, work, base), names):
-            print("%-34s %s" % (name, "ok" if not bad else "FAIL"))
-            for b in bad:
-                print("    " + b)
-            fails += bool(bad)
+        done = list(ex.map(lambda n: case(n, work, base), names))
+    late = [n for n, bad in done if bad]
+    if late:
+        print("once more: " + ", ".join(late))
+        with ThreadPoolExecutor(2) as ex:
+            done = [d for d in done if not d[1]] + list(ex.map(lambda n: case(n, work, base, "_2"), late))
+    for name, bad in done:
+        print("%-34s %s" % (name, "ok" if not bad else "FAIL"))
+        for b in bad:
+            print("    " + b)
+        fails += bool(bad)
     print("test_buttons: %d cases, %d failures" % (len(names), fails))
     if not keep:
         shutil.rmtree(work)

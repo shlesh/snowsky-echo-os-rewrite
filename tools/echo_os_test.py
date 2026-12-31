@@ -228,9 +228,9 @@ class Test:
                 self.lines[l] = None
 
     def press(self, keys, gap=400):
-        """Short presses with gap ms after each; +key: held for 1.15 s."""
+        """Short presses with gap ms after each; -key: held for 0.3 s, +key: for 1.15 s."""
         for k in keys.split():
-            ms, k = (1150, k[1:]) if k[0] == "+" else (90, k)
+            ms, k = ({"+": 1150, "-": 300}[k[0]], k[1:]) if k[0] in "+-" else (90, k)
             if k == "power":
                 self.p.inputs[2, 5] = 1
             else:
@@ -325,6 +325,28 @@ class Test:
         for i in range(3):
             got, want = self.same(i, self.p.sound[i])
             check(got == want, "song %d: %d samples of %d" % (i + 1, got, want))
+        self.no_gap()
+
+    def volume(self):
+        """The volume while a song plays: heard by both sound chips, no code loaded for the bar or the line of a held
+        button, one look at the layout when the bar goes; a hold that skips a song leaves the volume as it was."""
+        self.start()
+        self.press("dn play play play play")
+        self.wait(1500)
+        chips = lambda: [self.p.i2c[self.f.I2C0].chips[c][r] for c in (0x60, 0x66) for r in (0x090001, 0x090002)]
+        was, low, looks = chips(), self.p.emmc.m.low, self.log().count("ovl: ov_lay ")
+        self.press("-up")
+        check(chips() == [was[0] - 2] * 4, "one step up: %s after %s" % (chips(), was))
+        self.press("-dn")
+        check(chips() == was, "one step up and down: %s after %s" % (chips(), was))
+        check(self.p.emmc.m.low == low, "%d sectors of code loaded for the volume" % (self.p.emmc.m.low - low))
+        self.wait(2000)
+        looks = self.log().count("ovl: ov_lay ") - looks
+        check(looks <= 1, "the layout was loaded %d times" % looks)
+        self.press("+dn")
+        self.wait(500)
+        self.said("ui: button: Next track")
+        check(chips() == was and self.plays(), "after a hold: %s, before %s" % (chips(), was))
         self.no_gap()
 
     def fast_clock(self):
@@ -1110,6 +1132,12 @@ class Test:
         bt = self.p.bt
         check(not bt.loud and self.p.block is None, "something plays already")
         self.press("back dn play play play play")
+        began = self.p.us
+        self.wait(2500)                          # as FiiO's firmware starts a song: unmuted again once it sounds,
+        said = [f for f in bt.sent if f[1:2] != b"Q"]           # and nothing resumed that was not paused
+        check(b"C\x86" not in [f[:2] for f in said], "the first song is announced as resumed")
+        late = [t for t, f in zip(bt.at, bt.sent) if f == b"CY0\x1e\0" and t > began]
+        check(len(late) == 3, "unmuted %d times after the sound began" % len(late))
         for k in range(3):
             self.wait(1000)
             check(bt.loud and self.plays(), "round %d: the headphones are silent; not understood: %s" % (k, bt.lost))
@@ -1126,6 +1154,41 @@ class Test:
             self.press("play")
             self.wait(1500)
         check(bt.loud and self.plays(), "silent after quick presses")
+        check(not bt.lost, "not understood: %s" % bt.lost)
+
+    def sound_test(self):
+        """Settings > Bluetooth > Sound test: every step does what it says while the song plays on; PLAY ends it at the
+        step that is heard, and with none the sound goes where it went before."""
+        self.near, self.music_img = {b"\x10\x20\x30\x40\x50\x60": "Alpha"}, "bt.img"
+        self.start()
+        self.press("dn play play play play +back dn dn play play")
+        self.wait(6000, lambda: "CSEN" in self.p.text())
+        self.press("dn play")
+        self.wait(6000, lambda: "bt: connected to 'Alpha'" in self.p.text())
+        self.wait(3000)
+        bt, pins = self.p.bt, lambda: (self.p.level(2, 1), self.p.level(2, 14))
+        want = [([], (1, 0)), ([b"C\x87", b"C\x86"], (1, 0)), ([b"CH"], (1, 0)), ([b"CL"], (1, 0)), ([], (0, 0)),
+                ([], (0, 1)), ([], (1, 0))]
+        got = lambda: [f for f in bt.sent[n:] if f[1:2] != b"Q"]
+        for end in "none", "heard":
+            n = len(bt.sent)
+            self.press("dn dn dn dn dn play" if end == "none" else "play")
+            for k, (first, there) in enumerate(want):
+                self.said("bt: sound test: step %d of 7" % (k + 1))
+                self.wait(6000, lambda: bt.link and got() and got()[-1] == b"CY0\x1e\0" and pins() == there)
+                self.wait(300)
+                check([f[:2] for f in got() if f[1:2] != b"Y"] == first and got()[-1] == b"CY0\x1e\0",
+                      "step %d: %s" % (k + 1, got()))
+                check(pins() == there and bt.loud and self.plays(), "step %d: pins %s" % (k + 1, pins()))
+                n = len(bt.sent)
+                if end == "heard" and k == 1:
+                    self.press("play")
+                    break
+                self.press("up" if k & 1 else "dn")
+            self.said("bt: sound test: " + ("Heard at step 2" if end == "heard" else "Not heard, 7 steps tried"))
+            check(pins() == (1, 0) and bt.loud and self.plays(), "afterwards the sound is gone")
+            self.press("play")
+            self.wait(300)
         check(not bt.lost, "not understood: %s" % bt.lost)
 
     def headphones(self):
@@ -1185,7 +1248,7 @@ class Test:
         check(self.p.bt.link == a and self.p.get("s_vol_db") == -22, "not connected again after the start")
 
 
-TESTS = ["off_and_on", "music", "fast_clock", "keys_at_start", "card_change", "card_covers", "bluetooth", "connect_then_play", "headphones", "games", "new_looks", "every_look", "fonts", "settings", "moving", "covers", "cable", "usb_disk", "update", "update_card",
+TESTS = ["off_and_on", "music", "volume", "fast_clock", "keys_at_start", "card_change", "card_covers", "bluetooth", "connect_then_play", "sound_test", "headphones", "games", "new_looks", "every_look", "fonts", "settings", "moving", "covers", "cable", "usb_disk", "update", "update_card",
          "update_damaged", "update_refused", "update_stuck", "update_usb", "hang", "crash", "dead_storage"]
 
 

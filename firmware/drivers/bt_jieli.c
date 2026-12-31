@@ -214,6 +214,12 @@ static int powered(void)
  * 100 ms after C\x86 (ECHO 3.0.0, module 27 0x03083f4e). CY0, without which the module stays muted, is sent again until
  * it is answered, three times at most. */
 #define T_TX_MS 150u
+#if PANEL_ECHO
+/* CY0+30 again while a song starts: the ECHO's V3.0.0 sends it once the sound runs and with every step of its fade-in
+ * (0x0308DDD0, 0x0308F550); the first one here goes out before the sound chips are up. */
+#define AGAIN 192u                      /* in ticks (10 ms and more): three times, after 0.64 s each */
+static uint8_t s_again;
+#endif
 static uint8_t s_out[4 * (1 + BT_TX_MAX)];   /* each message after its length */
 static uint8_t s_out_n, s_tries;
 static uint32_t s_out_t;
@@ -269,6 +275,13 @@ static int tx_mac(char c, const uint8_t *mac)
     uint8_t b[BT_TX_MAX];
 
     return tx(b, bt_enc_mac(b, c, mac));
+}
+
+static void level(int on)                /* CY0+30, or CY0+0: silent */
+{
+    uint8_t b[BT_TX_MAX];
+
+    tx(b, bt_enc_level(b, on ? 0x1Eu : 0u));
 }
 
 static void route(int bt)
@@ -381,6 +394,7 @@ int bt_power(int on)
         module_off();                   /* seg84:0307a13e: off, pins low, 100 ms */
         s_used = 1;
         bt_rx_init(&s_rx);
+        s_tail = s_head;                /* (a CQO from before would count as connected, with the module off) */
         s_ver = -1;
         s_n = 0;
         s_idle = 0;
@@ -418,10 +432,8 @@ void bt_wake(const uint8_t mac[6], const char *name)
     if (s_user_off || !mac || s_state == BT_CONNECTED || s_state == BT_CONNECTING ||
         s_state == BT_SCANNING || s_state == BT_NO_MODULE || (s_state == BT_ON && s_rc))
         return;
-    if (s_state == BT_OFF) {
-        log_printf("bt: on for the music");
+    if (s_state == BT_OFF)
         bt_power(1);
-    }
     if (!s_rc) {
         memcpy(s_peer.mac, mac, BT_MAC_LEN);
         snprintf(s_peer.name, sizeof s_peer.name, "%s", name ? name : "");
@@ -666,11 +678,8 @@ static void frame(const bt_frame_t *f, uint32_t now)
             s_hold = T_HOLD_POLLS;      /* (outside the screen) the next 10 polls skipped */
             s_avrcp = f->cmd == 'P' ? 1 : 2;   /* seg84 0307b67c: CP -> 1, CC -> 2 */
         }
-        if (f->cmd == 'C' && s_state == BT_CONNECTED && s_playing == 1) {
-            uint8_t b[BT_TX_MAX];       /* seg84 0307b736: CC while not paused -> 0x1D5: CY0+30 again */
-
-            tx(b, bt_enc_level(b, 0x1Eu));
-        }
+        if (f->cmd == 'C' && s_state == BT_CONNECTED && s_playing == 1)
+            level(1);                   /* seg84 0307b736: CC while not paused -> 0x1D5: CY0+30 again */
         bt_keys_event((uint8_t)f->cmd, now);
         break;
     case BT_RX_SKIP:                    /* CKKK: the last message was understood */
@@ -706,6 +715,10 @@ void bt_poll(void)
     }
     if (bt_rx_idle(&s_rx, now, &f))
         frame(&f, now);
+#if PANEL_ECHO
+    if (s_again && !(--s_again & 63u))
+        level(1);
+#endif
     tx_step(now);
 
     if (s_disc_t && now - s_disc_t >= T_DISC_MS) {
@@ -824,8 +837,6 @@ void bt_poll(void)
 
 void bt_set_playing(int playing)
 {
-    uint8_t b[BT_TX_MAX];
-
     playing = !!playing;
     s_want = playing;
     if (s_state != BT_CONNECTED) {
@@ -854,9 +865,15 @@ void bt_set_playing(int playing)
     /* the AVRCP-like status (seg27 0307de7e..0307e102, state 0x0301D8AC): a play/pause here (not
      * the connect itself) tells the module when its state differs: resume while it is < 2 ->
      * C\x86 and 2; pause or the end while it is 0 or 2 -> C\x87 and 1. CP/CC from the module set
-     * it to 1/2 (so its own keys are not echoed). Only to a version-5 module (gate ram:0306765c). */
+     * it to 1/2 (so its own keys are not echoed). Only to a version-5 module (gate ram:0306765c).
+     * The ECHO: resume only after a pause. Its V3.0.0 starts a song with CY0 alone (0x0308DDCA), and with a C\x86
+     * before the first one a real ECHO's headphones stayed silent (2026-12-31; whether that is why is not known). */
     if (s_playing >= 0) {
+#if PANEL_ECHO
+        if (playing && s_avrcp == 1) {
+#else
         if (playing && s_avrcp < 2) {
+#endif
             if (s_ver == 5)
                 tx_cmd((char)0x86);
             s_avrcp = 2;
@@ -866,8 +883,11 @@ void bt_set_playing(int playing)
             s_avrcp = 1;
         }
     }
-    tx(b, bt_enc_level(b, playing ? 0x1Eu : 0u));   /* CY0+30 / CY0+0, after C\x86 / C\x87 as stock does */
+    level(playing);                     /* after C\x86 / C\x87 as stock does */
     s_playing = playing;
+#if PANEL_ECHO
+    s_again = playing ? AGAIN : 0;
+#endif
 }
 
 void bt_ui_active(int on)
@@ -902,6 +922,32 @@ void bt_stats(uint32_t *rx_frames, uint32_t *rx_dropped, uint32_t *tx_fail)
     *rx_dropped = s_rx.dropped + s_overrun;
     *tx_fail = s_tx_fail;
 }
+
+#if PANEL_ECHO
+/* ---- [ours] Settings > Bluetooth > Sound test (bt_jieli.h) ------------------------- */
+OVL_TEXT(libtag) void bt_try(int way)
+{
+    bt_dev_t to = s_peer;
+    int pins = way < BT_TRY_PINS ? -1 : way - BT_TRY_PINS;
+
+    pin_out(PIN_BT, pins < 0 ? s_routed : pins >> 1);
+    pin_out(PIN_JACK, pins < 0 ? !s_routed : pins & 1);
+    if (way == BT_TRY_END)
+        return;
+    if (way == BT_TRY_LINK) {           /* the module off and on, connected again while the sound runs */
+        bt_power(0);
+        bt_autostart(to.mac, to.name);
+        return;
+    }
+    if (way == BT_TRY_RESUME) {
+        tx_cmd((char)0x87);
+        tx_cmd((char)0x86);
+    }
+    if (way == BT_TRY_HOLD)             /* what V3.0.0's Bluetooth screen answers a CC with (0x030801C6) */
+        tx_cmd('H');
+    level(1);
+}
+#endif
 
 /* ---- [ours] listen only: Developer > BT listen (test) (bt_jieli.h) ---------------- *
  * Nothing goes to the module: THR is never written, no break, GPIO2.16 (our TX, the module's

@@ -246,6 +246,7 @@ class Bluetooth:
         self.on, self.link, self.line, self.loud, self.shut = False, None, 0, False, 0
         self.out, self.fifo, self.got = [], [], bytearray()      # to come: (when, byte); come; what is being taken in
         self.sent, self.lost = [], []                            # commands understood; not understood
+        self.at = []                                             # and when they came, in us
 
     def due(self):
         return min(self.out[0][0] if self.out else NEVER, self.shut if self.got else NEVER)
@@ -255,6 +256,7 @@ class Bluetooth:
             f, self.got = bytes(self.got), bytearray()
             if len(f) == (10 if f[1:2] in (b"L", b"H") and f[2:4] == b"06" else 5):
                 self.sent.append(f)
+                self.at.append(self.p.us)
                 if f[1:2] != b"Q":
                     self.say(10, b"CKKK")
                 self.frame(f[1:2], f[4:], f[3])
