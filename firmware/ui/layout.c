@@ -791,7 +791,7 @@ int lay_np(int mode)
 
 /* ---- the folder -------------------------------------------------------------------------------- */
 
-static struct { char (*names)[LAY_NAME]; int n, max; } S;
+static struct { char (*names)[LAY_NAME]; int n, max, fonts; } S;
 
 static int found(void *u, const char *name, const fs_ref_t *ref)
 {
@@ -799,9 +799,9 @@ static int found(void *u, const char *name, const fs_ref_t *ref)
     int at;
 
     (void)u, (void)ref;
-    if (fs_scan_stat()->is_dir || len < 5 || name[0] == '.' || (strcmp(name + len - 4, ".txt") && strcmp(name + len - 4, ".TXT")))
+    if (fs_scan_stat()->is_dir || len < 5 || name[0] == '.' || (strcmp(name + len - 4, S.fonts ? ".fnt" : ".txt") && strcmp(name + len - 4, S.fonts ? ".FNT" : ".TXT")))
         return 0;
-    if (S.n >= S.max || len - 4 >= LAY_NAME)
+    if (S.n >= S.max || len - 4 >= (S.fonts ? 16u : LAY_NAME))
         return 0;
     for (at = S.n; at > 0 && strcmp(S.names[at - 1], name) > 0; at--)
         memcpy(S.names[at], S.names[at - 1], LAY_NAME);
@@ -816,18 +816,29 @@ static int found(void *u, const char *name, const fs_ref_t *ref)
 int lay_scan(char (*names)[LAY_NAME], int max)
 {
     const char *cur = g_cfg.layout[g_cfg.look ? 1 : 0];
-    int pick = 0;
+    int pick = 0, first = 1;
 
     memcpy(names[0], "Built-in", 9);
-    S.names = names + 1;
+#if PANEL_ECHO
+    if ((S.fonts = max & LAY_FONTS) != 0) {   /* the image's (drivers/text_load.c), then the files */
+        static const char k_font[][9] = { "Standard", "Tech", "Round", "Clear", "Serif", "Code", "Slim" };
+
+        cur = g_cfg.font;
+        max -= LAY_FONTS;
+        for (first = 0; first < (int)(sizeof k_font / sizeof k_font[0]); first++)
+            memcpy(names[first], k_font[first], 9);
+    }
+#endif
+    S.names = names + first;
     S.n = 0;
-    S.max = max - 1;
-    (void)fs_scan(LAY_DIR, found, 0);
-    for (int i = 0; i < S.n; i++)
-        if (!strcmp(S.names[i], cur))
-            pick = i + 1;
+    S.max = max - first;
+    (void)fs_scan(S.fonts ? "/Internal/GILB/FONTS" : LAY_DIR, found, 0);
+    first += S.n;
+    for (int i = 1; i < first; i++)
+        if (!strcmp(names[i], cur))
+            pick = i;
     g_lay_key = -1;                      /* (a file may have changed: parsed again at the next draw) */
-    return (S.n + 1) | pick << 8;
+    return first | pick << 8;
 }
 
 #if PANEL_ECHO
@@ -844,6 +855,7 @@ static int pick_file(void *u, const char *name, const fs_ref_t *ref)
     (void)u, (void)ref;
     if (fs_scan_stat()->is_dir || n < 5 || n >= sizeof s_name || name[0] == '.' || e[0] != '.' ||
         !((lower(e[1]) == 't' && lower(e[2]) == 'x' && lower(e[3]) == 't') ||
+          (lower(e[1]) == 'f' && lower(e[2]) == 'n' && lower(e[3]) == 't') ||
           (lower(e[1]) == 'a' && lower(e[2]) == 'p' && lower(e[3]) == 'p')) || s_seen++ < s_skip)
         return 0;
     memcpy(s_name, name, n + 1);
@@ -851,7 +863,7 @@ static int pick_file(void *u, const char *name, const fs_ref_t *ref)
 }
 
 /* from over to, when they differ: 1, 0 (the same already), < 0 (not copied; to is as it was) */
-static int copy_new(const char *from, const char *to, const char *tmp)
+static int copy_new(const char *from, const char *to, const char *tmp, long most)
 {
     char x[128], y[128];
     fs_file_t *f = fs_open_read(from), *g;
@@ -861,7 +873,7 @@ static int copy_new(const char *from, const char *to, const char *tmp)
     if (!f)
         return -1;
     size = fs_file_size(f);
-    if (size <= 0 || size > 65536) {
+    if (size <= 0 || size > most) {
         fs_close(f);
         return -1;
     }
@@ -889,11 +901,11 @@ static int copy_new(const char *from, const char *to, const char *tmp)
  * they stay when the card goes. How many were new or changed | how many could not be copied << 8. */
 int lay_import(void)
 {
-    static const char *const k_dirs[] = { "GILB", "GILB/THEMES", "GILB/THEMES/RETRO", "GILB/LAYOUTS", "GILB/APPS" };
+    static const char *const k_dirs[] = { "GILB", "GILB/THEMES", "GILB/THEMES/RETRO", "GILB/LAYOUTS", "GILB/APPS", "GILB/FONTS" };
     char from[96], to[96], tmp[40];
     int got = 0, bad = 0;
 
-    for (int d = 1; d < 5; d++)
+    for (int d = 1; d < 6; d++)
         for (s_skip = 0; s_skip < 64; s_skip++) {
             int r;
 
@@ -909,7 +921,7 @@ int lay_import(void)
             snprintf(from, sizeof from, "/SD/%s/%s", k_dirs[d], s_name);
             snprintf(to, sizeof to, "/Internal/%s/%s", k_dirs[d], s_name);
             snprintf(tmp, sizeof tmp, "/Internal/%s/NEW.TMP", k_dirs[d]);
-            r = copy_new(from, to, tmp);
+            r = copy_new(from, to, tmp, d == 5 ? 96256 : 65536);   /* (tools/make_font.py's most) */
             watchdog_feed();
             log_printf("looks: %s: %d", to + 10, r);
             got += r > 0;

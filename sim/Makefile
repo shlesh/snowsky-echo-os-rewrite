@@ -64,7 +64,7 @@ FW_SRCS := \
   ui/ui.c ui/frame.c ui/nav.c ui/screens.c ui/eq_page.c ui/lib_ui.c ui/np_extra.c ui/spectrum.c ui/idle.c \
   drivers/display.c drivers/font.c drivers/font8x8.c drivers/panel_init_rknanoc.c \
   drivers/text.c drivers/icons.c drivers/fonts/fonts_s8.c drivers/fonts/icons_data.c \
-  drivers/fonts/fonts_blob.c \
+  drivers/fonts/fonts_blob.c $(if $(filter echo,$(BOARD)),drivers/text_load.c) \
   services/log.c services/input.c services/scratch.c services/fs_target.c services/fs_write_ext.c \
   services/sdcard.c services/cjk_font.c services/screenshot.c services/tags.c services/dirlist.c services/queue.c \
   services/config.c services/keyseq.c services/prg_api.c services/prg_list.c \
@@ -91,7 +91,7 @@ SIM_OBJS := $(patsubst %.c,$(OBJ)/sim/%.o,$(SIM_SRCS))
 #   drivers/panel_io_sim.c -- its keys, clock and delay are fixed values for the tests; renamed
 #                        here so sim_hw.c gives the live ones (the keyboard, the real clock)
 GAME_OBJS := $(patsubst $(GAMES)/%.c,$(OBJ)/games/%.o,$(GAME_SRCS))
-GEN_OBJS := $(OBJ)/gen/ap_ovl.o $(OBJ)/gen/panel_io_sim.o
+GEN_OBJS := $(OBJ)/gen/ap_ovl.o $(OBJ)/gen/panel_io_sim.o $(if $(filter echo,$(BOARD)),$(OBJ)/sim_fonts.o)
 
 BIN := $(OUT)/rechord_sim$(if $(filter 512m,$(BOARD)),,_$(BOARD))$(EXE)
 
@@ -108,6 +108,10 @@ $(OBJ)/fw/%.o: $(FW)/%.c Makefile
 $(OBJ)/sim/%.o: %.c Makefile
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c $< -o $@
+
+$(OBJ)/sim_fonts.o: sim_fonts.S $(wildcard $(FW)/drivers/fonts/echo/*.fnt) Makefile
+	@mkdir -p $(dir $@)
+	$(CC) -c -Wa,-I$(FW)/drivers/fonts/echo $< -o $@
 
 $(OBJ)/games/%.o: $(GAMES)/%.c Makefile
 	@mkdir -p $(dir $@)

@@ -38,6 +38,7 @@ copied to the player's own storage, so it stays when you take the card out.
 |---|---|
 | colours, with or without screens | `GILB/THEMES` |
 | screens only, no colours (it works with every theme: Settings > Display > Layout) | `GILB/LAYOUTS` |
+| letters, made from a TTF file with `tools/make_font.py` ([FONTS.md](FONTS.md)) | `GILB/FONTS` |
 | the three colours of the Retro look (`glass`, `ink`, `highlight`) | `GILB/THEMES/RETRO` |
 
 With the player connected as a USB disk you can also copy the file straight into the same folder there. To remove a look,

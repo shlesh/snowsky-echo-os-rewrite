@@ -9,7 +9,7 @@ time: no pin is driven that is an input on the ECHO, nothing is driven before th
 nothing is written to the storage below the music, the watchdog is fed, no fault, the stack does not run over, and no
 sound block is written to while it is played. It says nothing about speed: arithmetic takes no time here.
 """
-import argparse, os, struct, subprocess, sys, tempfile, time
+import argparse, os, re, struct, subprocess, sys, tempfile, time
 from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -49,6 +49,7 @@ def looks(folder):
 
 
 NOISE = bytes((i * i * 31 + i * 7 + (i >> 5)) & 255 for i in range(9000))
+FONTS = ["Tech", "Round", "Clear", "Serif", "Code", "Slim"]
 BAD = (("A noise.txt", NOISE), ("A empty.txt", b""), ("A huge.txt", b"text=#000000\n" * 6000),
        ("A same.txt", b"background=#000000\ntext=#000000\nsel_bg=#101010\nsel_text=#101010\n[np]\n[list]\n[header]\n"),
        ("A numbers.txt", b"text=#1\n[np]\n" + b"text -99999 99999999999 -1 field=title font=t17 wrap=2 seg=99x99x99\n" * 40 +
@@ -120,16 +121,26 @@ def prepare(d):
     with open(os.path.join(d, "GILB.TXT"), "w") as f:
         f.write("play=repeat_all\nvolume=-40\nshow=abbabb\n")      # (Home: Folders, Bluetooth, Settings)
     run("mcopy", "-i", "%s@@%d" % (os.path.join(d, "bt.img"), PART * 512), os.path.join(d, "GILB.TXT"), "::/")
-    for at in os.path.join(d, "looks.img"), "%s@@%d" % (os.path.join(d, "looks_in.img"), PART * 512):
-        # every look we give away, and files that are none
-        run("mmd", "-i", at, "::/GILB", "::/GILB/THEMES", "::/GILB/LAYOUTS", "::/GILB/APPS")
-        run("mcopy", "-i", at, *looks("themes"), "::/GILB/THEMES/")
-        run("mcopy", "-i", at, *looks("themes/layouts"), "::/GILB/LAYOUTS/")
-        for name, b in BAD:
-            with open(os.path.join(d, "bad"), "wb") as f:
-                f.write(b)
-            run("mcopy", "-i", at, os.path.join(d, "bad"), "::/GILB/THEMES/" + name)
-            run("mcopy", "-i", at, os.path.join(d, "bad"), "::/GILB/LAYOUTS/" + name)
+    def put(at, b, name):
+        with open(os.path.join(d, "bad"), "wb") as f:
+            f.write(b)
+        run("mcopy", "-i", at, os.path.join(d, "bad"), "::/GILB/" + name)
+
+    run("cp", "--sparse=always", os.path.join(d, "music.img"), os.path.join(d, "fonts.img"))
+    with open(os.path.join(os.path.dirname(HERE), "firmware/drivers/fonts/echo/Serif.fnt"), "rb") as f:
+        serif = f.read()
+    run("mmd", "-i", "%s@@%d" % (os.path.join(d, "fonts.img"), PART * 512), "::/GILB")
+    for at in os.path.join(d, "looks.img"), "%s@@%d" % (os.path.join(d, "looks_in.img"), PART * 512), "%s@@%d" % (os.path.join(d, "fonts.img"), PART * 512):
+        if "fonts.img" not in at:            # every look we give away, and files that are none
+            run("mmd", "-i", at, "::/GILB", "::/GILB/THEMES", "::/GILB/LAYOUTS", "::/GILB/APPS")
+            run("mcopy", "-i", at, *looks("themes"), "::/GILB/THEMES/")
+            run("mcopy", "-i", at, *looks("themes/layouts"), "::/GILB/LAYOUTS/")
+            for name, b in BAD:
+                put(at, b, "THEMES/" + name)
+                put(at, b, "LAYOUTS/" + name)
+        run("mmd", "-i", at, "::/GILB/FONTS")
+        for name, b in ("Mine", serif), ("Zero", b""), ("Half", serif[:40000]), ("Noise", serif[:3000] + NOISE + serif[12000:]):
+            put(at, b, "FONTS/%s.fnt" % name)
 
 
 class Test:
@@ -222,6 +233,10 @@ class Test:
             check(got[i:i + 4096] == want[i:i + 4096], "song %d differs at sample %d" % (n + 1, i // 8))
         return len(got) // 8, len(want) // 8
 
+    def no_gap(self):
+        gaps = [l for l in self.lines if "underrun" in l and not l.endswith(" 0 underruns")]
+        check(not gaps, "the sound ran dry: %s" % gaps)
+
     def after(self):
         """The music storage as the player leaves it: its partition as a file, its file system without a fault."""
         path = os.path.join(self.d, self.a.one + ".part")
@@ -258,7 +273,7 @@ class Test:
         for i in range(3):
             got, want = self.same(i, self.p.sound[i])
             check(got == want, "song %d: %d samples of %d" % (i + 1, got, want))
-        check("underrun" not in self.log(), "an underrun")
+        self.no_gap()
 
     def fast_clock(self):
         """24 bit at 192 kHz: the chip's fast clock after its self-test, the record of it in the music storage's sector
@@ -401,7 +416,7 @@ class Test:
         self.wait(1500)
         self.press("dn play play play play")
         self.press("back back back back", gap=160)
-        self.press("up up up up up up up play up play up up up play", gap=120)
+        self.press("up up up up up up up play up play up up up up play", gap=120)
         self.wait(1500)
         self.shot("copied")
         self.said("New: ", "A noise.txt: 1", "A empty.txt: -1", "A huge.txt: -1")
@@ -411,6 +426,8 @@ class Test:
             check(got == want, "song %d: %d samples of %d" % (i + 1, got, want))
         self.wait(1500)                      # (GILB.TXT is saved when the music ends: not in the middle of it)
         part = self.after()
+        r = subprocess.run(["mdir", "-b", "-i", part, "::/GILB/FONTS"], capture_output=True, text=True).stdout
+        check("Mine.fnt" in r and "Zero" not in r, "the fonts copied: " + r)
         for folder in "THEMES", "LAYOUTS":
             for p in looks("themes" if folder == "THEMES" else "themes/layouts"):
                 r = subprocess.run(["mtype", "-i", part, "::/GILB/%s/%s" % (folder, os.path.basename(p))], capture_output=True)
@@ -436,6 +453,40 @@ class Test:
         self.readable("Display")
         self.wait(500)
         self.after()
+
+    def fonts(self):
+        """Every font in Settings' list while music plays without a gap: each shows its own letters, a broken file the
+        standard ones, and the one that is chosen is there after a restart."""
+        self.music_img = "fonts.img"
+        size = lambda *n: os.path.getsize(os.path.join(os.path.dirname(HERE), "firmware/drivers/fonts", *n))
+        now = lambda: int(re.findall(r"text: 5 fonts, (\d+) B", self.log())[-1])
+        self.start()
+        self.press("dn play play play play")
+        self.press("back back back back", gap=160)
+        self.press("up up up up up up up play up play up up up play", gap=160)
+        std, mine = size("rechord_fonts.bin"), size("echo", "Serif.fnt")
+        # the image's, then the files by name: half a file, a good one, one with noise in it (taken or not), an empty one
+        want, seen = [std] + [size("echo", n + ".fnt") for n in FONTS] + [std, mine, None, std], set()
+        for i, n in enumerate(want):
+            self.readable("font %d" % i)
+            check(n is None or now() == n, "font %d: %d B in, not %s" % (i, now(), n))
+            seen.add(bytes(self.p.frame[2 * 480 * 4:2 * 480 * 22]))
+            self.press("up", gap=250)
+        check(len(seen) >= 1 + len(FONTS), "%d different headers" % len(seen))
+        self.press("dn dn dn play", gap=250)          # (round again to the first; back to Mine)
+        check(now() == mine, "the chosen font: %d B" % now())
+        self.wait(9000, lambda: len(self.p.sound) == 3 and self.p.block is None)
+        for i in range(3):
+            got, right = self.same(i, self.p.sound[i])
+            check(got == right, "song %d: %d samples of %d" % (i + 1, got, right))
+        self.no_gap()
+        self.wait(5500)                      # (settings are saved 5 s after the last change)
+        text = subprocess.run(["mtype", "-i", self.after(), "::/GILB.TXT"], capture_output=True, text=True).stdout
+        check("\nfont=Mine\n" in text, "GILB.TXT: " + text)
+        self.new = {k: v for k, v in self.p.emmc.m.new.items() if k >= self.f.MUSIC}
+        self.start()
+        check(now() == mine, "after a restart: %d B" % now())
+        self.readable("Home, after a restart")
 
     def readable(self, what):
         """Below the header something stands out from the background."""
@@ -535,7 +586,7 @@ class Test:
         self.shot("question")
         self.press("back", gap=200)
         self.press("dn play up play", gap=200)   # Settings, Display
-        self.press("up " * 9, gap=150)
+        self.press("up " * 10, gap=150)
         self.shot("animations")
         cfg = lambda: self.p.uc.mem_read(self.p.sym["g_cfg"], self.p.size["g_cfg"])
         was = cfg()
@@ -588,7 +639,7 @@ class Test:
         for i in range(3):
             got, want = self.same(i, self.p.sound[i])
             check(got == want, "song %d: %d samples of %d" % (i + 1, got, want))
-        check("underrun" not in self.log(), "an underrun")
+        self.no_gap()
         at = self.after()
         files = subprocess.run(["mdir", "-/", "-b", "-i", at, "::/GILB/COVERS"], capture_output=True, text=True).stdout.split()
         check(sum(f.endswith(".132") for f in files) == 3, "kept: %s" % files)
@@ -694,7 +745,7 @@ class Test:
         check(self.p.bt.link == a and self.p.get("s_vol_db") == -42, "not connected again after the start")
 
 
-TESTS = ["off_and_on", "music", "fast_clock", "keys_at_start", "card_change", "bluetooth", "headphones", "games", "new_looks", "every_look", "settings", "moving", "covers", "cable", "hang", "crash",
+TESTS = ["off_and_on", "music", "fast_clock", "keys_at_start", "card_change", "bluetooth", "headphones", "games", "new_looks", "every_look", "fonts", "settings", "moving", "covers", "cable", "hang", "crash",
          "dead_storage"]
 
 

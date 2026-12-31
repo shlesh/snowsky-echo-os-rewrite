@@ -225,7 +225,7 @@ MODULES_MAGIC = b"RCMOD1\0\0"
 MODULES_TABLE = 1024
 
 
-def add_modules(out: bytearray, fw1_end: int, modules) -> None:
+def add_modules(out: bytearray, fw1_end: int, modules, end=FONT_SMALL_OFF) -> None:
     if not modules:
         return
     if fw1_end > MODULES_OFF:
@@ -237,8 +237,8 @@ def add_modules(out: bytearray, fw1_end: int, modules) -> None:
         blob += bytes(-len(blob) % 4)
         words = struct.unpack(f"<{len(blob) // 4}I", blob)
         table += name.encode()[:8].ljust(8, b"\0") + struct.pack("<IIII", off, len(blob), sum(words) & 0xFFFFFFFF, 0)
-        if off + len(blob) > FONT_SMALL_OFF:
-            raise SystemExit("modules run into the fonts")
+        if off + len(blob) > end:
+            raise SystemExit("the modules are too big together")
         out[off:off + len(blob)] = blob
         print(f"      module {name}: {len(blob)} B @0x{off:X}")
         off = (off + len(blob) + 511) & ~511

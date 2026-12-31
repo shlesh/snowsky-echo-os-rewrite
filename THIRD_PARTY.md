@@ -28,6 +28,7 @@ the files GILB uses are under Apache-2.0.)
 | Font | Where | License | License file |
 |---|---|---|---|
 | Noto Sans, Noto Sans Devanagari, Noto Sans Math (The Noto Project Authors) | built into the image (`firmware/drivers/fonts/`) | SIL OFL 1.1 | `firmware/drivers/fonts/OFL.txt` |
+| Chakra Petch, Nunito, Atkinson Hyperlegible Next, Bitter, JetBrains Mono, Barlow Semi Condensed (each by its project's authors) | the ECHO's other fonts, Tech, Round, Clear, Serif, Code and Slim (`firmware/drivers/fonts/echo/`) | SIL OFL 1.1 | `firmware/drivers/fonts/echo/OFL.txt` |
 | Fusion Pixel Font 12 px (TakWolf; with glyphs from Ark Pixel Font, Cubic 11, Galmuri) | `GILB/CJK.BIN`, a separate optional file | SIL OFL 1.1 | `release/OFL.txt`, shipped beside `CJK.BIN` |
 | PX, GILB's pixel font | built into the image (`tools/gilb_pixfont.py`) | GPL-3.0 (GILB's own) | `LICENSE` |
 

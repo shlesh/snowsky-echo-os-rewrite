@@ -25,7 +25,7 @@ overlays in windows at 0x0307A008, 0x0307BF08, 0x0308B638). Sources: `firmware/f
 | **0x0304C400..0x0304F000** | **11 KiB** | **the library's phase window (OVL_LPH)**: the library job's walk (lwalk) or its build (lbuild), swapped by the job only, between its phases; also layb, prg and cov | lib-slices (carved from the library's own 38 KiB) |
 | 0x0304F298.. | | the loaded image (IMG offset 0; the payload from 0x0304F490) | docs/HANDOVER.md "PHASE A AUDIT RESULT" |
 | 0x03050000..0x03077820 | 161824 B | FW_CODE: vectors, code, read-only data, the .data load image; executes in place | firmware_ap.ld |
-| 0x03077900..0x0308FF00 | 99840 B | the fonts window ("fonts" module, 92472 B, loaded at boot) | drivers/text_load.c |
+| 0x03077900..0x0308FF00 | 99840 B | the fonts window ("fonts" module, 92472 B, loaded at boot; on the ECHO another font's module or a file from GILB/FONTS when one is chosen, at most 96256 B, then the icons and the cache of Chinese, Japanese and Korean letters) | drivers/text_load.c |
 | 0x0308FF00..0x0308FFE0 | 224 B | the audio LLI (8 x 28 B) | audio_shared.h AS_LLI |
 | 0x0308FFE8..0x0308FFF8 | 16 B | the boot ROM's own record (written at every power-on; never ours) | QEMU echo_mini.c ROMREC_BASE, rung 1 |
 | 0x03090000..0x030A0000 | 64 KiB | the PCM ring (8 blocks of 8 KiB) | audio_shared.h AS_PCM_RING |

@@ -132,6 +132,7 @@ const struct font *lay_font(unsigned f, unsigned alt, const char *s);
 /* The lay overlay (startup/ap_ovl.c gates; 0 / < 0 when it cannot be had). */
 int ap_lay_np(int band);                 /* Now Playing's cover view from g_lay (loaded first if need
                                           * be); band: the volume or seek band has the band's rows */
+#define LAY_FONTS 0x100                  /* with max: the fonts instead (Settings > Display > Font) */
 int ap_lay_scan(char (*names)[LAY_NAME], int max);   /* the Layout picker's list: "Built-in", then
                                           * GILB/LAYOUTS/'s names; how many | the current one's place << 8 */
 int ap_lay_load(void);                   /* the Look's layout parsed into g_lay / g_lrow, if g_lay_key says

@@ -202,6 +202,10 @@ OVL_TEXT(lay) static void set(const char *k, const char *v)
         g_cfg.retro_theme = (uint8_t)i;
     else if (!strcmp(k, "layout") || !strcmp(k, "retro_layout"))
         snprintf(g_cfg.layout[k[0] == 'r'], sizeof g_cfg.layout[0], "%s", v);
+#if PANEL_ECHO
+    else if (!strcmp(k, "font"))
+        snprintf(g_cfg.font, sizeof g_cfg.font, "%s", v);
+#endif
     else if (!strcmp(k, "display") && (i = pick(v, k_display, 5)) >= 0)
         g_cfg.display = (uint8_t)i;
     else if (!strcmp(k, "hifi") && (i = pick(v, k_hifi, 3)) >= 0)
@@ -505,9 +509,15 @@ static int text_of(char *t, unsigned long cap)
             return n + d;
         n += d;
     }
-    for (int l = 0; l < 2; l++)
-        if (g_cfg.layout[l][0]) {        /* (only when not Built-in) */
-            int d = snprintf(t + n, cap - (unsigned long)n, "%slayout=%s\n", l ? "retro_" : "", g_cfg.layout[l]);
+#if PANEL_ECHO
+#define VAL(l) (l == 2 ? g_cfg.font : g_cfg.layout[l])
+#else
+#define VAL(l) g_cfg.layout[l]
+#endif
+    for (int l = 0; l < 2 + PANEL_ECHO; l++)
+        if (VAL(l)[0]) {                 /* (only when not Built-in) */
+            static const char k_key[][13] = { "layout", "retro_layout", "font" };
+            int d = snprintf(t + n, cap - (unsigned long)n, "%s=%s\n", k_key[l], VAL(l));
 
             if (d < 0 || (unsigned long)(n + d) >= cap)
                 return n + d;

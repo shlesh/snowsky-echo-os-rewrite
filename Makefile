@@ -227,12 +227,16 @@ GAME_MODULES := $(foreach g,$(GAMES),--module +$(g)=sdk/build/$(g).APP)
 $(GAME_FILES): $(wildcard sdk/games/*/*.[ch] sdk/include/*.h sdk/*.c sdk/*.ld sdk/tools/*.py)
 	$(MAKE) -C sdk build/$(@F)
 
+# The ECHO's other letters (tools/make_font.py; THIRD_PARTY.md), modules of these names: drivers/text_load.c, ui/layout.c lay_scan
+ECHO_FONTS := Tech Round Clear Serif Code Slim
+ECHO_FONT_MODULES := $(foreach f,$(ECHO_FONTS),--module $(f)=firmware/drivers/fonts/echo/$(f).fnt)
+
 cfw-img: $(CFW_ELF) $(COREB_BINS) $(TEXT_FONTS) $(ICONS_BIN) $(GAME_FILES)
 	@test $$(wc -c < $(TEXT_FONTS)) -le $(TEXT_FONTS_MAX) || \
 	    { echo "$(TEXT_FONTS) is over the fonts window ($(TEXT_FONTS_MAX) B, firmware_ap.ld)"; exit 1; }
 ifeq ($(BOARD),echo)
 	$(PYTHON) tools/echo_img.py build/$(UPDATE_IMG) $(CFW_RES_ELF) $(COREB_MODULES) \
-	    --module fonts=$(TEXT_FONTS) --module icons=$(ICONS_BIN) $(CFW_OVL_MODULES) $(GAME_MODULES)
+	    --module fonts=$(TEXT_FONTS) --module icons=$(ICONS_BIN) $(CFW_OVL_MODULES) $(GAME_MODULES) $(ECHO_FONT_MODULES)
 else
 	$(PYTHON) tools/make_fw1.py $(CFW_RES_ELF) -o build/ReChord_AP.IMG --stock "$(STOCK_IMG)" \
 	    $(if $(FONT_IMG),--fonts "$(FONT_IMG)") $(COREB_MODULES) \

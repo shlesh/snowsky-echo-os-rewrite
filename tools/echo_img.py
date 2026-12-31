@@ -45,7 +45,7 @@ def firmware(elf, modules):
     # The boot ROM starts the copy with the newer date, and how it compares two dates is not known: the last day of the
     # year is newer in every way than any other date up to then.
     out, last = container(elf, SIZE, FW_END, NAME, (datetime.date.today().year, 12, 31))
-    make_fw1.add_modules(out, last, modules)
+    make_fw1.add_modules(out, last, modules, FW_END)
     out[FW_END:FW_END + 0x200] = out[:0x200]
     struct.pack_into("<I", out, SIZE - 4, make_fw1.rknano_crc32(bytes(out[:-4])))
     return bytes(out)

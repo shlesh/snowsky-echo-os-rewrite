@@ -181,6 +181,21 @@ static void test_more_headphones(void)
 }
 
 /* Every text at its longest and nothing at its default: the file must still fit config_save()'s buffer. */
+static void test_names(void)
+{
+    config_reset();
+    CHECK(config_save() == 0 && !file_has("layout=") && !file_has("font="));     /* (Built-in, Standard: not written) */
+    snprintf(g_cfg.layout[1], sizeof g_cfg.layout[1], "Old one");
+    snprintf(g_cfg.font, sizeof g_cfg.font, "My letters");
+    CHECK(config_save() == 0 && file_has("\nretro_layout=Old one\n") && file_has("\nfont=My letters\n") && !file_has("\nlayout="));
+    config_reset();
+    CHECK(config_load() == 0 && !strcmp(g_cfg.font, "My letters") && !strcmp(g_cfg.layout[1], "Old one") && !g_cfg.layout[0][0]);
+    file_put("font=A name that is far too long for it\nlayout=Mine\n");
+    CHECK(config_load() == 0 && strlen(g_cfg.font) == sizeof g_cfg.font - 1 && !strcmp(g_cfg.layout[0], "Mine"));
+    file_put("volume=-30\n");
+    CHECK(config_load() == 0 && !g_cfg.font[0]);
+}
+
 static void test_longest(void)
 {
     config_reset();
@@ -192,6 +207,7 @@ static void test_longest(void)
     memset(g_cfg.track, 't', sizeof g_cfg.track - 1);
     memset(g_cfg.layout[0], 'l', sizeof g_cfg.layout[0] - 1);
     memset(g_cfg.layout[1], 'l', sizeof g_cfg.layout[1] - 1);
+    memset(g_cfg.font, 'f', sizeof g_cfg.font - 1);
     memset(g_cfg.eq_file, 'e', sizeof g_cfg.eq_file - 1);
     memset(g_cfg.bt_name, 'n', sizeof g_cfg.bt_name - 1);
     memset(g_cfg.eq_gain, -12, sizeof g_cfg.eq_gain);
@@ -221,6 +237,7 @@ int main(void)
     test_buttons();
     test_show();
     test_more_headphones();
+    test_names();
     test_longest();
 
     printf("test_config: %d checks, %d failures\n", s_checks, s_failures);

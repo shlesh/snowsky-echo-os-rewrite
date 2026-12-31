@@ -68,6 +68,7 @@ static int parse_font(const uint8_t *b, uint32_t len, const uint8_t *h, fdata_t 
     d->n = rd16(h + 12);
     d->fallback = rd16(h + 14);
     if (!d->n || d->fallback >= d->n || (oc | orr | ob | os | om) & 3u ||
+        (oc | orr | ob | os | om | bl) >> 20 ||     /* (no blob is near 1 MB: the sums below cannot wrap) */
         oc + 2u * d->n > len || orr + 8u * d->n > len || ob + bl > len)
         return -1;
     d->codes = (const uint16_t *)(b + oc);
@@ -135,7 +136,7 @@ static int parse_blob(const void *blob, uint32_t len, int take)
         uint32_t o = rd32(b + 16 + 4 * i);
         int id = -1;
 
-        if (o + 40u > len)
+        if (o >> 20 || o + 40u > len)
             return -1;
         for (int k = 0; k < F_COUNT; k++)
             if (!memcmp(b + o, k_names[k], 4))
@@ -146,7 +147,15 @@ static int parse_blob(const void *blob, uint32_t len, int take)
             return -1;
         have[id] = 1;
         got++;
+#if PANEL_ECHO                                         /* (one from a file: the same lines, or the screens would not fit) */
+        if (s_have[id] && memcmp(&tmp[id].line, &s_fd[id].line, 4))   /* line, base, up, down */
+            return -1;
+#endif
     }
+#if PANEL_ECHO
+    if (s_have[F_PX] && memcmp(have + 1, s_have + 1, F_COUNT - 1))   /* (and none missing: it lies where the last ones were) */
+        return -1;
+#endif
     if (take)
         for (int k = 0; k < F_COUNT; k++)
             if (have[k]) {
@@ -969,7 +978,7 @@ static void blit(const fdata_t *d, const grec_t *r, uint16_t *band, int band_y, 
     pal[3] = fg;
     src = d->bits + r->bits + (y0 - gy) * stride;
     row = band + (y0 - band_y) * TEXT_BAND_W;
-    if (x0 == gx && x1 == gx + r->w) {                   /* not clipped: four pixels a byte */
+    if (x0 == gx && gx + 4 * stride <= cx1) {            /* not clipped: four pixels a byte */
         for (int y = y0; y < y1; y++, src += stride, row += TEXT_BAND_W) {
             uint16_t *p = row + gx;
 
@@ -982,7 +991,7 @@ static void blit(const fdata_t *d, const grec_t *r, uint16_t *band, int band_y, 
                     p[0] = p[1] = p[2] = p[3] = fg;
                     continue;
                 }
-                a = b >> 6;      PUT(p, a);               /* (padding pixels are 0: never written) */
+                a = b >> 6;      PUT(p, a);               /* (padding pixels are 0; a file's may not be, so they too must be inside) */
                 a = b >> 4 & 3u; PUT(p + 1, a);
                 a = b >> 2 & 3u; PUT(p + 2, a);
                 a = b & 3u;      PUT(p + 3, a);

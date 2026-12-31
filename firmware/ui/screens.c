@@ -2233,7 +2233,7 @@ const page_t pg_usbdisk = { .name = "usbdisk", .kind = PK_CUSTOM, .icon = ICON_U
 
 /* ---- Settings (groups of rows that are data) --------------------------------------------------- */
 
-enum { S_CYCLE, S_CHOICE, S_SLIDER, S_THEME, S_OPEN, S_DO, S_INFO, S_LAYOUT, S_LOOK };
+enum { S_CYCLE, S_CHOICE, S_SLIDER, S_THEME, S_OPEN, S_DO, S_INFO, S_LOOK, S_LAYOUT, S_FONT };   /* (from S_LAYOUT on: g_lay_names' lists) */
 typedef struct {
     uint8_t icon, kind, n, def;
     const char *label;
@@ -2299,13 +2299,22 @@ char g_lay_names[LAY_FILES + 1][LAY_NAME];   /* (also the Headphone EQ's list: u
 uint8_t g_lay_cnt, g_lay_pick;
 uint8_t g_lay_own;                       /* (ui/layout.h: set by the lay overlay) */
 
-static void lay_list(void)
+static void lay_list(int fonts)
 {
-    int r = ap_lay_scan(g_lay_names, LAY_FILES + 1);   /* (no overlay: an empty list) */
+    int r = ap_lay_scan(g_lay_names, (LAY_FILES + 1) | fonts);   /* (no overlay: an empty list) */
 
     g_lay_cnt = (uint8_t)(r > 0 ? r : 0);
     g_lay_pick = (uint8_t)(r > 0 ? r >> 8 : 0);
 }
+
+#if PANEL_ECHO
+static void font_pick(void)               /* Display > Font: g_lay_pick, from the list */
+{
+    str_put(g_cfg.font, sizeof g_cfg.font, g_lay_pick ? g_lay_names[g_lay_pick] : "");
+    text_font_apply();
+    look_set();
+}
+#endif
 
 static const set_t *s_edit;              /* (the choice list's setting: below) */
 extern const page_t pg_choice;
@@ -2346,7 +2355,7 @@ static uint8_t s_bun[LAY_FILES], s_bun_n, s_look0, s_th0[2];
 static void look_list(void)
 {
     s_bun_n = 0;
-    lay_list();                           /* (GILB/LAYOUTS/'s names: g_lay_names[1..]) */
+    lay_list(0);                          /* (GILB/LAYOUTS/'s names: g_lay_names[1..]) */
     for (int r = 0; r < 2; r++)
         for (int i = 0; theme_name_look(r, i) && i < 0x80 && s_bun_n < LAY_FILES; i++)
             for (int k = 1; k < g_lay_cnt; k++)
@@ -2476,6 +2485,9 @@ static const set_t g_display[] = {
     { ICON_SUN, S_LOOK, 2, 0, "Look", &g_cfg.look, n_look, look_set },   /* Modern, Retro (ui/retro.c), or a bundle */
     { ICON_SUN, S_THEME, 0, 0, "Theme", &g_cfg.theme, 0, theme_apply },
     { ICON_SUN, S_LAYOUT, 0, 0, "Layout", &g_lay_pick, 0, lay_apply },   /* (docs/LAYOUTS.md) */
+#if PANEL_ECHO
+    { ICON_SUN, S_FONT, 0, 0, "Font", &g_lay_pick, 0, font_pick },
+#endif
     { ICON_UPDATE, S_DO, 0, 0, PANEL_ECHO ? "Look for new themes" : "Refresh themes", 0, 0, theme_refresh },   /* (RECHORD/THEMES/: theme/theme_store.c) */
     { ICON_SUN, S_SLIDER, 8, 8, "Brightness", &g_cfg.brightness, 0, apply_bright },
     { ICON_MOON, S_CHOICE, 5, 1, "Screen off after", &g_cfg.screen_off, n_screen },
@@ -2629,6 +2641,10 @@ static const char *set_value(const set_t *s, char *b, int cap)
             return theme_name(*theme_sel());   /* (the layout in use: the bundle's own, ui/layout.c rule A) */
         return l[0] ? l : "Built-in";
     }
+#if PANEL_ECHO
+    case S_FONT:
+        return g_cfg.font[0] ? g_cfg.font : "Standard";
+#endif
     case S_INFO:
         return ap_keys_text();
     }
@@ -2714,8 +2730,9 @@ static void set_act(int a, int i)
         s_edit = s;
         nav_push(&pg_choice, 0);
         break;
+    case S_FONT:
     case S_LAYOUT:
-        lay_list();
+        lay_list(s->kind == S_FONT ? LAY_FONTS : 0);
         /* fall through */
     case S_CHOICE:
     case S_THEME:
@@ -2750,7 +2767,7 @@ static int s_preview = -1;
 
 static int ch_count(void)
 {
-    return s_edit->kind == S_THEME ? theme_count() : s_edit->kind == S_LAYOUT ? g_lay_cnt :
+    return s_edit->kind == S_THEME ? theme_count() : s_edit->kind >= S_LAYOUT ? g_lay_cnt :
            s_edit->kind == S_LOOK ? 2 + s_bun_n : s_edit->n;
 }
 
@@ -2759,7 +2776,7 @@ static void ch_row(int i, row_t *r)
     r->id = (uint16_t)i;
     r->flags = R_RADIO | (i == s_orig ? R_ON : 0);
     str_put(r->text, sizeof r->text, s_edit->kind == S_THEME ? theme_name(i) :
-             s_edit->kind == S_LAYOUT ? g_lay_names[i] :
+             s_edit->kind >= S_LAYOUT ? g_lay_names[i] :
              s_edit->kind == S_LOOK && i >= 2 ? theme_name_look(s_bun[i - 2] >> 7, s_bun[i - 2] & 0x7F) : s_edit->names[i]);
 }
 
@@ -2786,6 +2803,12 @@ static void ch_tick(void)
         s_preview = nav_cursor();
         look_pick(s_preview);             /* the whole bundle: its Look, theme and layout */
     }
+#if PANEL_ECHO
+    if (s_edit->kind == S_FONT && nav_cursor() != s_preview) {
+        g_lay_pick = (uint8_t)(s_preview = nav_cursor());
+        font_pick();                      /* (its list in its own letters) */
+    }
+#endif
     if (s_edit->kind == S_THEME && nav_cursor() != s_preview) {
         s_preview = nav_cursor();
         theme_load_index(s_preview);      /* the whole screen in that theme (one full frame) */
@@ -2806,6 +2829,13 @@ static void ch_act(int a, int i)
     } else if (a == A_CANCEL && s_edit->kind == S_LOOK) {
         g_cfg.look = s_look0, g_cfg.theme = s_th0[0], g_cfg.retro_theme = s_th0[1];
         look_set();
+        config_save_later();              /* (one that was only shown may have been saved with something else) */
+#if PANEL_ECHO
+    } else if (a == A_CANCEL && s_edit->kind == S_FONT) {
+        g_lay_pick = (uint8_t)s_orig;
+        font_pick();
+        config_save_later();
+#endif
     } else if (a == A_CANCEL && s_edit->kind == S_THEME) {
         theme_apply();                    /* (s_orig: the setting is still it) */
     } else if (a != A_CANCEL) {

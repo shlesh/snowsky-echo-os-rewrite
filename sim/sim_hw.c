@@ -310,6 +310,28 @@ uint32_t fwu_crc(uint32_t crc, const uint8_t *p, uint32_t n)
 extern const uint32_t rechord_fonts_blob[];
 extern const uint32_t rechord_fonts_len;
 
+#if PANEL_ECHO
+/* The image's modules as drivers/text_load.c asks for them (the icons are linked in: no module). */
+#define FONT(n) extern const uint8_t sim_font_##n[], sim_font_##n##_end[];
+#define FONTS FONT(Tech) FONT(Round) FONT(Clear) FONT(Serif) FONT(Code) FONT(Slim)
+FONTS
+#undef FONT
+int module_load(const char *name, void *dst, uint32_t max)
+{
+#define FONT(n) { #n, sim_font_##n, sim_font_##n##_end },
+    static const struct { const char *name; const uint8_t *p, *end; } k_mod[] = { FONTS };
+    const void *p = rechord_fonts_blob;
+    uint32_t n = strcmp(name, "fonts") ? 0 : rechord_fonts_len;
+
+    for (unsigned i = 0; i < sizeof k_mod / sizeof k_mod[0]; i++)
+        if (!strcmp(name, k_mod[i].name))
+            p = k_mod[i].p, n = (uint32_t)(k_mod[i].end - k_mod[i].p);
+    if (!n || n > max)
+        return n ? -3 : -2;
+    memcpy(dst, p, n);
+    return (int)n;
+}
+#else
 int text_fonts_load(void)
 {
     static uint8_t cjk_cache[3584];          /* (the device: what the fonts window has left) */
@@ -318,6 +340,7 @@ int text_fonts_load(void)
     cjk_font_init(cjk_cache, sizeof cjk_cache);
     return k;
 }
+#endif
 
 /* ---- the DAC: playback goes through sim_audio.c; the register tools see a quiet chip --------- */
 

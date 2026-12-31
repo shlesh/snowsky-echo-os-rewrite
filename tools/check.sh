@@ -55,6 +55,12 @@ spectrum() {  # on both screen sizes
             firmware/ui/tests/test_spectrum.c && "$out/spectrum$b" || return 1
     done
 }
+fonts() {  # the ECHO's: the same letters and lines, and damaged files, with the compiler's checks for memory
+    $CC -std=c99 -O1 -g -Wall -Wno-stringop-overflow -Werror -fsanitize=address,undefined -fno-sanitize-recover=all \
+        -DPANEL_ECHO=1 -Ifirmware/drivers -Ifirmware -o "$out/fonts" firmware/drivers/tests/test_fonts.c \
+        firmware/drivers/text.c firmware/drivers/fonts/fonts_blob.c firmware/drivers/fonts/fonts_s8.c &&
+        "$out/fonts" 3000 firmware/drivers/fonts/echo/*.fnt
+}
 powercut() {
     $CC -O2 -Wall -Ifirmware -o "$out/powercut" firmware/services/test_fw_powercut.c firmware/services/fw_update.c \
         firmware/services/scratch.c && "$out/powercut"
@@ -81,6 +87,7 @@ job theme 0 theme
 job looks 0 python3 -B tools/theme_check.py --test
 job small 0 small
 job spectrum 0 spectrum
+job fonts 0 fonts
 job powercut 0 powercut
 job fs_write 1 python3 tools/test_fs_write.py
 job games 0 games

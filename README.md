@@ -19,6 +19,8 @@ For fixes to the official firmware that already work today, such as the skipping
 
 ![The album grid and Now Playing with the songs' own covers, in three looks](docs/images/covers.png)
 
+![The six other fonts, each in Now Playing with another theme](docs/images/fonts.png)
+
 **[Make your own look](docs/MAKE_A_LOOK.md)**: one text file with colours and screens, by hand or with an AI agent.
 
 ![Home with Games, Rowfall and Wallop in the simulator](docs/images/games.png)
@@ -58,6 +60,7 @@ build/sim/rechord_sim_echo build/sim/internal.img
 - [x] 26 themes (Settings, Display, Theme; the screen shows each one while you scroll), Cyberpunk first
 - [x] Looks as files: colours and whole screens in one text file, copied from a card to the player
       ([docs/MAKE_A_LOOK.md](docs/MAKE_A_LOOK.md))
+- [x] Seven fonts, and your own from a TTF file (Settings, Display, Font; [docs/FONTS.md](docs/FONTS.md))
 - [x] Three small games (Home, Games; [docs/GAMES.md](docs/GAMES.md))
 - [x] A tested release for every commit, for Windows and Linux ([docs/ECHO.md](docs/ECHO.md#releases))
 - [ ] A firmware file for the player: its screen, storage, battery, sockets and Bluetooth, and a proven way back

@@ -13,7 +13,8 @@ animation or Bluetooth. Code that is not needed all the time is loaded only whil
       draws and reads buttons. After that every release has the file to download and install
 - [ ] **New look**: Now Playing, quick panel, button hints, animations (sketch: [ui-preview.html](../design/ui-preview.html))
 - [x] **More to customize**: colours, layouts, every button, what Home and Now Playing show, volume step and limit,
-      sleep timer, what moves in lists (long titles run through their row, the cursor leaves a glow). Still to come: fonts
+      sleep timer, what moves in lists (long titles run through their row, the cursor leaves a glow), seven fonts and
+      your own ([FONTS.md](FONTS.md))
 - [x] **Each song's own cover**, read by the player while the music plays ([COVERS.md](COVERS.md)). In software; not yet
       on a player
 - [x] **Many built-in themes**: 26, six colours each for the new ones, checked for readable text

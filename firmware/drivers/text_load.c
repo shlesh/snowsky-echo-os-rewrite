@@ -14,14 +14,57 @@
 #include "services/log.h"
 #include "services/cjk_font.h"
 #include "icons.h"
+#if PANEL_ECHO
+#include <stdio.h>
+#include "services/config.h"
+#include "services/fs.h"
+#endif
 
 extern uint8_t __fonts_ram_start[], __fonts_ram_end[];
+
+#if PANEL_ECHO
+/* g_cfg.font: "Tech" is the image's module of that name, else a file (tools/make_font.py; the sizes and the
+ * places in it are checked by text_fonts_init). The window's rest is the icons'. */
+#define FONT_MAX 96256u
+
+static int named(void)
+{
+    char s[48];
+    fs_file_t *f;
+    int n;
+
+    if ((n = module_load(g_cfg.font, __fonts_ram_start, FONT_MAX)) != -2)   /* (one that is no font is refused after) */
+        return n;
+    snprintf(s, sizeof s, "/Internal/GILB/FONTS/%s.fnt", g_cfg.font);
+    if (!(f = fs_open_read(s)))
+        return -1;
+    n = fs_file_size(f) <= (long)FONT_MAX ? (int)fs_read(f, __fonts_ram_start, FONT_MAX) : -1;
+    fs_close(f);
+    return n;
+}
+
+void text_font_apply(void)
+{
+    static char s_now[sizeof g_cfg.font];
+
+    if (strcmp(s_now, g_cfg.font)) {
+        memcpy(s_now, g_cfg.font, sizeof s_now);
+        text_fonts_load();
+    }
+}
+#endif
 
 int text_fonts_load(void)
 {
     uint32_t room = (uint32_t)(__fonts_ram_end - __fonts_ram_start) & ~511u;   /* whole sectors */
-    int n = module_load("fonts", __fonts_ram_start, room), k;
+    int n = -1, k;
 
+#if PANEL_ECHO
+    if (g_cfg.font[0] && ((n = named()) < 0 || text_fonts_init(__fonts_ram_start, (uint32_t)n) < 0))
+        n = -1;
+#endif
+    if (n < 0)
+        n = module_load("fonts", __fonts_ram_start, room);
     if (n < 0) {
         log_printf("text: no fonts module (%d): S8 only", n);
         return n;

@@ -666,7 +666,14 @@ int ap_config_look(void)
 int ap_config_load(void)
 {
     theme_list_both();   /* (the theme names: the store's overlay cannot load while lay's runs) */
+#if PANEL_ECHO
+    int r = npx_ok() ? GATE(ovl_get, OVL_LAY, lay_api_t, -1, cfg()) : -1;
+
+    text_font_apply();
+    return r;
+#else
     return npx_ok() ? GATE(ovl_get, OVL_LAY, lay_api_t, -1, cfg()) : -1;
+#endif
 }
 
 #if PANEL_ECHO

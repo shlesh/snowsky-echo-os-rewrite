@@ -131,5 +131,7 @@ void text_ext_set(int (*get)(uint32_t code, int px, text_xglyph_t *out), void *c
 int text_fonts_init(const void *blob, uint32_t len);
 int text_fonts_load(void);
 int text_font_loaded(const font_t *f);
+/* The ECHO: g_cfg.font's letters, when others are in (Settings > Display > Font). */
+void text_font_apply(void);
 
 #endif /* RECHORD_TEXT_H */
