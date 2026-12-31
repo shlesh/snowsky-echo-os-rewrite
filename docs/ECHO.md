@@ -88,7 +88,8 @@ One player, 2026-12-31, from its log (`ECHOLOG.TXT`) and its owner. Version facd
 | Card, 256 GB, exFAT | plays, but was taken for pulled out three times while it was in, each time around the making of a cover: the music stopped, and the card came back 2 s later. In b809f60 a cover was made while a song played: not pulled out, longest pause 0.18 s (one session of 100 s) |
 | New cover folder on that card | the player stood still for 1.3 s |
 | Covers after a USB session | made again although they were there |
-| Bluetooth | connects; **no sound in the headphones**, also in b809f60. 0.1.53 starts songs as FiiO's firmware does and has a sound test: not tried yet ([more](BLUETOOTH.md)) |
+| Bluetooth | connects; **no sound in the headphones**, also in b809f60. 0.1.53 starts songs as FiiO's firmware does: still silent, also at full volume ([more](BLUETOOTH.md)) |
+| Screen on again after 80 s in the dark | one underrun, a short dropout (0.1.53) |
 | Volume + | noticed 90 ms after the press. In b809f60: 30 ms |
 
 Repairs for the card, the folder, the covers and Volume + are in b809f60, which runs on the player. In its first log, 105 s long with a

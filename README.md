@@ -8,6 +8,29 @@ clearer controls, themes, smoother screens and a few small games.
 >
 > **Bluetooth is currently broken:** headphones connect, but there is no sound in them. The headphone socket works.
 
+## What works and what does not
+
+On one real ECHO with version 0.1.53, as of 2026-12-31. Each version also passes its tests on a player in software first.
+
+| | Seen on the real player |
+|---|---|
+| ✅ Works | starting up, the screen, every button |
+| ✅ Works | music over the headphone socket: FLAC, also 96 kHz 24 bit, without gaps |
+| ✅ Works | a 256 GB card (exFAT), the library, the songs' own covers |
+| ✅ Works | the player as a USB disk on Windows, for its storage and the card |
+| ✅ Works | themes, settings, the game Adder |
+| ✅ Works | installing over the USB rescue mode, with FiiO's firmware kept as the second copy |
+| ❌ Broken | **sound over Bluetooth**: headphones connect and stay silent ([what is known](docs/BLUETOOTH.md)) |
+| ❌ Broken | Volume - and Power into the rescue mode. Holding every button but Power while plugging in the cable works |
+| ⚠️ Watch | the card was taken for pulled out and the music stopped. Repaired since 0.1.51, not seen again so far, but only used for minutes since |
+| ⚠️ Watch | one short dropout when the screen was switched on again after 80 s |
+
+**Not tried on a real player yet**, only in software: updating by copying the new file onto the player, MP3 and the other
+formats, plugging headphones in and out during a song, the USB DAC, the sleep timer, gain and digital filters, looks from a
+file, the games Rowfall and Wallop, and how long the battery lasts.
+
+Found something else? Please open an [issue](https://github.com/shlesh/snowsky-echo-os-rewrite/issues).
+
 For fixes to the official firmware that already work today, such as the skipping FLAC songs, see
 [snowsky-echo-fw](https://github.com/shlesh/snowsky-echo-fw).
 
@@ -51,7 +74,9 @@ build/sim/rechord_sim_echo build/sim/internal.img
 
 [`sim/README.md`](sim/README.md) lists the keys and options. `sh tools/check.sh` runs every test.
 
-## Status
+## Features
+
+Ticked means made and tested in software. What was seen on a real player is [further up](#what-works-and-what-does-not).
 
 - [x] Screens at the ECHO's size, in the simulator
 - [x] Volume - moves up in lists by default (Settings, Buttons)
@@ -74,7 +99,7 @@ build/sim/rechord_sim_echo build/sim/internal.img
 - [ ] Sound over Bluetooth
 - [ ] Updating by copying the new file onto the player: made, tried in software only so far
 
-What comes next: [docs/ROADMAP.md](docs/ROADMAP.md).
+What comes next: [docs/ROADMAP.md](docs/ROADMAP.md), and where the work stands: [docs/PICK_UP.md](docs/PICK_UP.md).
 
 [`docs/ECHO.md`](docs/ECHO.md) has the hardware facts and what is still open.
 
