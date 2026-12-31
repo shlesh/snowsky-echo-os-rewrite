@@ -279,7 +279,7 @@ for (;;) {
 ```
 
 That example writes everything again each time, which is simplest. Doom's mixer
-([`../ports/doom/gilb/gilb_sound.c`](../ports/doom/gilb/gilb_sound.c)) does the same and keeps
+(`ports/doom/gilb/gilb_sound.c` in GILB) does the same and keeps
 its own count of the frames played, so it carries on correctly after a long frame.
 
 ## A faster CPU (version 6)

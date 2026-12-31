@@ -1,0 +1,17 @@
+name: I tried it on my player
+description: What works and what does not, on a real SNOWSKY ECHO
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      placeholder: 0.1.53
+    validations:
+      required: true
+  - type: textarea
+    id: works
+    attributes:
+      label: What did you try, and what happened?
+      description: Formats, card size, USB DAC, headphones in and out, updating by copying the file, battery life, games
+    validations:
+      required: true

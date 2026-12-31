@@ -6,7 +6,7 @@ Paused on 2026-12-31. Read this first when you go on.
   commit's message has `[skip ci]` in it. Work happens on `echo-firmware`.
 - Newest version: **0.1.53** (`b148dae`), installed on the owner's player in copy 1; FiiO's V3.0.0 is in copy 2. Later commits
   changed notes and scripts only, not the firmware.
-- What works on the real player: [README](../README.md#what-works-and-what-does-not), in detail
+- What works on the real player: [README](../README.md#what-works), in detail
   [ECHO.md](ECHO.md#seen-on-a-real-echo). What is planned: [ROADMAP.md](ROADMAP.md).
 
 ## 1. Bluetooth is silent

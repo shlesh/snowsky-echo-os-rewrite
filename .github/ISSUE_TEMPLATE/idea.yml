@@ -1,0 +1,9 @@
+name: An idea
+description: Something to add or to change
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like to do that you cannot do now?
+    validations:
+      required: true

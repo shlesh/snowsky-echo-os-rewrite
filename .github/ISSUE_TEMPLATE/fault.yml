@@ -1,0 +1,43 @@
+name: Something does not work
+description: A fault on the player or in the simulator
+body:
+  - type: markdown
+    attributes:
+      value: >
+        Bluetooth without sound is known: docs/BLUETOOTH.md. If your player does not start: hold every button but Power while
+        plugging it in, then "The way back" in docs/INSTALL.md.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      placeholder: 0.1.53
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where
+      options:
+        - A real SNOWSKY ECHO
+        - The simulator on Windows
+        - The simulator on Linux
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      description: The steps that lead there, one by one. Does it happen every time?
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: ECHOLOG.TXT
+      description: The part around the fault. Take out song names and headphone addresses first.
+      render: text
+  - type: input
+    id: music
+    attributes:
+      label: Card and music
+      placeholder: 256 GB exFAT, FLAC 96 kHz 24 bit

@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Installation guide
+    url: https://github.com/shlesh/snowsky-echo-os-rewrite/blob/main/docs/INSTALL.md
+    about: Installing, updating, a black screen, and the way back to FiiO's firmware
+  - name: Fixes for FiiO's own firmware
+    url: https://github.com/shlesh/snowsky-echo-fw/issues
+    about: Skipping FLAC songs, the card size limit and themes for the official firmware

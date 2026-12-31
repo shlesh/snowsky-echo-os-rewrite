@@ -1,69 +1,121 @@
 # SNOWSKY ECHO OS
 
-Open-source firmware for the **FiiO SNOWSKY ECHO** music player (the 480 x 222 one, not the Echo Mini):
-clearer controls, themes, smoother screens and a few small games.
+[![Release](https://img.shields.io/github/v/release/shlesh/snowsky-echo-os-rewrite?include_prereleases&label=release)](https://github.com/shlesh/snowsky-echo-os-rewrite/releases)
+[![Tests](https://github.com/shlesh/snowsky-echo-os-rewrite/actions/workflows/release.yml/badge.svg)](https://github.com/shlesh/snowsky-echo-os-rewrite/actions/workflows/release.yml)
+[![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
 
-> **An early version you can install: [docs/INSTALL.md](docs/INSTALL.md).** It runs on one real ECHO since 2026-12-31, music
-> plays without gaps there. FiiO's firmware stays on the player as a second copy, and one command brings it back.
->
-> **Bluetooth is currently broken:** headphones connect, but there is no sound in them. The headphone socket works.
+Open-source firmware for the **FiiO SNOWSKY ECHO** music player. It replaces the player's menus, playback and settings, and lets
+you change nearly everything about them: buttons, colours, fonts, whole screens.
 
-## What works and what does not
+![Now Playing, Home, the album grid, lyrics, the spectrum and the queue in the simulator](docs/images/screens.png)
 
-On one real ECHO, with the versions up to 0.1.53, as of 2026-12-31. Each version also passes its tests on a player in software first.
+> [!WARNING]
+> **An early version, tried on one player so far.** Music over the headphone socket works. **Bluetooth is currently broken:**
+> headphones connect, but there is no sound in them. FiiO's firmware stays on the player as a second copy, and one command
+> [brings it back](docs/INSTALL.md#the-way-back).
 
-| | Seen on the real player |
+> [!IMPORTANT]
+> Only for the SNOWSKY **ECHO**, the one with the 480 x 222 screen. Never install it on an **Echo Mini**: that one has
+> [GILB](https://github.com/AlanRSV/GILB), which this project is based on.
+
+[Install](#install) · [What works](#what-works) · [Try it on a computer](#try-it-on-a-computer) ·
+[Documentation](#documentation) · [Build it](#build-it) · [Help out](#help-out)
+
+## Features
+
+- **Music:** FLAC, WAV, AIFF, ALAC, MP3, AAC, Ogg Vorbis, Opus, APE, WavPack, WMA and DSD. Library by song, album, artist,
+  genre and year, favourites, playlists, a queue, lyrics, equalizer, sleep timer, volume limit, gain and digital filters.
+- **Covers:** each song's own cover, read by the player itself. Nothing to prepare on a computer ([more](docs/COVERS.md)).
+- **Buttons:** every button can have another action, one for a press and one for a hold ([more](docs/KEYS.md)).
+- **Looks:** 26 themes, seven fonts or [your own](docs/FONTS.md), and whole screens described in
+  [one text file](docs/MAKE_A_LOOK.md) that you copy onto the player and share.
+- **Games:** Adder, Rowfall and Wallop, loaded only while you play them ([more](docs/GAMES.md)).
+- **Updates:** copy one file onto the player ([more](docs/INSTALL.md#a-newer-version)).
+
+<details>
+<summary><b>More pictures</b></summary>
+
+Twenty of the built-in themes:
+
+![Twenty of the built-in themes](docs/images/themes.png)
+
+Four looks from a file, Studio, Phosphor, Gallery and Night City:
+
+![Four looks from a file](docs/images/looks.png)
+
+Covers in three looks:
+
+![The album grid and Now Playing with covers, in three looks](docs/images/covers.png)
+
+Six more fonts:
+
+![Six fonts, each in Now Playing with another theme](docs/images/fonts.png)
+
+Games:
+
+![Home with Games, Rowfall and Wallop](docs/images/games.png)
+
+All pictures are from the simulator, which runs the same code as the player.
+
+</details>
+
+## What works
+
+Seen by a person on a real SNOWSKY ECHO, with the versions up to 0.1.53 (2026-12-31):
+
+| | State |
 |---|---|
-| ✅ Works | starting up, the screen, every button |
-| ✅ Works | music over the headphone socket: FLAC, also 96 kHz 24 bit, without gaps |
-| ✅ Works | a 256 GB card (exFAT), the library, the songs' own covers |
-| ✅ Works | the player as a USB disk on Windows, for its storage and the card |
-| ✅ Works | themes, settings, the game Adder |
-| ✅ Works | installing over the USB rescue mode, with FiiO's firmware kept as the second copy |
-| ❌ Broken | **sound over Bluetooth**: headphones connect and stay silent ([what is known](docs/BLUETOOTH.md)) |
-| ❌ Broken | Volume - and Power into the rescue mode. Holding every button but Power while plugging in the cable works |
-| ⚠️ Watch | the card was taken for pulled out and the music stopped. Repaired since 0.1.51, not seen again so far, but only used for minutes since |
-| ⚠️ Watch | one short dropout when the screen was switched on again after 80 s |
+| Start, screen, all buttons | Works |
+| Music over the headphone socket (FLAC up to 96 kHz, 24 bit) | Works, without gaps |
+| 256 GB card with exFAT, library, covers | Works |
+| The player as a USB disk (Windows) | Works |
+| Themes, settings, Adder | Works |
+| Installing, with FiiO's firmware kept as the second copy | Works |
+| **Sound over Bluetooth** | **Broken**: headphones connect and stay silent ([what is known](docs/BLUETOOTH.md)) |
+| Volume - and Power into the rescue mode | Broken. [The other way](docs/INSTALL.md#1-rescue-mode) works |
+| Card taken for pulled out while a song plays | Repaired in 0.1.51, needs longer use to be sure |
+| A short dropout when the screen goes on again | Seen once |
 
-**Not tried on a real player yet**, only in software: updating by copying the new file onto the player, MP3 and the other
-formats, plugging headphones in and out during a song, the USB DAC, the sleep timer, gain and digital filters, looks from a
-file, the games Rowfall and Wallop, and how long the battery lasts.
+**Not tried on a real player yet**, only in software: updating by copying the file, other formats than FLAC, plugging headphones
+in and out during a song, the USB DAC, the sleep timer, gain and filters, looks from a file, Rowfall and Wallop, and battery life.
+If you try one of them, please [tell us](https://github.com/shlesh/snowsky-echo-os-rewrite/issues), also when it works.
 
-Found something else? Please open an [issue](https://github.com/shlesh/snowsky-echo-os-rewrite/issues).
+## Install
 
-For fixes to the official firmware that already work today, such as the skipping FLAC songs, see
-[snowsky-echo-fw](https://github.com/shlesh/snowsky-echo-fw).
+You need a Windows computer and a USB cable. **At your own risk:** this is young software from volunteers.
 
-![Home, library, song list, Now Playing, lyrics, up next and spectrum in the simulator](docs/images/simulator-screens.png)
+1. Download `snowsky-echo-os-...-player.zip` from the
+   [newest release](https://github.com/shlesh/snowsky-echo-os-rewrite/releases) and unpack it.
+2. Follow the **[installation guide](docs/INSTALL.md)**. It has every step: the USB driver, a backup, installing, and the way back.
 
-![The Cyberpunk theme and the button settings in the simulator](docs/images/cyberpunk-and-buttons.png)
+Your music and your card are not touched. From 0.1.52 on, a newer version only needs `ECHO_OS.IMG` copied onto the player.
 
-![Twenty of the built-in themes in the simulator](docs/images/themes.png)
+**Only want FiiO's own firmware without its worst faults?** [snowsky-echo-fw](https://github.com/shlesh/snowsky-echo-fw) has
+fixes for it, among them the skipping FLAC songs and the card size limit.
 
-![Four looks from a file: Studio, Phosphor, Gallery and Night City](docs/images/looks.png)
+## Try it on a computer
 
-![The album grid and Now Playing with the songs' own covers, in three looks](docs/images/covers.png)
+The [releases](https://github.com/shlesh/snowsky-echo-os-rewrite/releases) have a simulator for Windows and Linux with six
+made-up songs. It runs the player's real code in a window: `Start.cmd` on Windows, `./start.sh` on Linux.
 
-![The six other fonts, each in Now Playing with another theme](docs/images/fonts.png)
+Arrow keys = Volume + and -, Enter = Play, Esc = Return, M = Menu, P = Power.
 
-**[Make your own look](docs/MAKE_A_LOOK.md)**: one text file with colours and screens, by hand or with an AI agent.
+## Documentation
 
-![Home with Games, Rowfall and Wallop in the simulator](docs/images/games.png)
+**[All documents](docs/README.md)**, sorted by what you want to do. The most wanted ones:
 
-## Install it
+| I want to | Read |
+|---|---|
+| install, update or go back | [Installation guide](docs/INSTALL.md) |
+| know what a button does, or change it | [Buttons](docs/KEYS.md) |
+| make and share a look of my own | [Make your own look](docs/MAKE_A_LOOK.md) |
+| write a game or a program | [SDK](sdk/README.md) |
+| know how the player's hardware works | [Hardware and porting notes](docs/ECHO.md) |
+| know how FiiO's firmware works | [Notes on FiiO's firmware](https://github.com/shlesh/snowsky-echo-fw/blob/main/docs/OS-NOTES.md) |
 
-**[docs/INSTALL.md](docs/INSTALL.md)**, step by step, for Windows. The file is in every
-[release](https://github.com/shlesh/snowsky-echo-os-rewrite/releases). Only for the SNOWSKY ECHO, never for an Echo Mini.
+## Build it
 
-## Try it without a player
-
-The planned interface, in a browser: download [`design/ui-preview.html`](design/ui-preview.html) and open it. Click or
-hold its buttons. Every button and most of the look can be changed in its Settings.
-
-**The real code, in the simulator:** take the newest version from the
-[releases](https://github.com/shlesh/snowsky-echo-os-rewrite/releases), for Windows or Linux. Every commit makes one.
-
-Or build it with your own music (Linux, or WSL on Windows):
+On Ubuntu or Debian, or in WSL on Windows. The simulator, with your own music:
 
 ```sh
 sudo apt install build-essential libsdl2-dev ffmpeg mtools dosfstools
@@ -72,36 +124,40 @@ sim/mkimage.sh ~/Music build/sim/internal.img
 build/sim/rechord_sim_echo build/sim/internal.img
 ```
 
-[`sim/README.md`](sim/README.md) lists the keys and options. `sh tools/check.sh` runs every test.
+The firmware file for the player, `build/ECHO_OS.IMG`:
 
-## Features
+```sh
+sudo apt install gcc-arm-none-eabi libnewlib-arm-none-eabi
+make cfw-img BOARD=echo AP_MIN_FREE=512
+```
 
-Ticked means made and tested in software. What was seen on a real player is [further up](#what-works-and-what-does-not).
+The tests, on the host and on a player in software:
 
-- [x] Screens at the ECHO's size, in the simulator
-- [x] Volume - moves up in lists by default (Settings, Buttons)
-- [x] Every button can be given another action, for a press and for a hold (Settings, Buttons; [docs/KEYS.md](docs/KEYS.md))
-- [x] Hold time and scroll speed settings
-- [x] Sleep timer (hold POWER, or give it to a button)
-- [x] Volume step and limit, and as in the official firmware high gain and five digital filters (Settings, Playback)
-- [x] What Home lists, which view Now Playing starts with, the live spectrum on or off (Settings, Display)
-- [x] The covers inside your songs, in Now Playing and in the album grid, without preparing anything on a PC
-      ([docs/COVERS.md](docs/COVERS.md))
-- [x] Bluetooth: four remembered headphones with a volume each, changed over with one press; music pauses when they go
-      and plays on when they are back ([docs/BLUETOOTH.md](docs/BLUETOOTH.md)). **Currently broken on a real ECHO: they connect, but without sound**
-- [x] 26 themes (Settings, Display, Theme; the screen shows each one while you scroll), Cyberpunk first
-- [x] Looks as files: colours and whole screens in one text file, copied from a card to the player
-      ([docs/MAKE_A_LOOK.md](docs/MAKE_A_LOOK.md))
-- [x] Seven fonts, and your own from a TTF file (Settings, Display, Font; [docs/FONTS.md](docs/FONTS.md))
-- [x] Three small games (Home, Games; [docs/GAMES.md](docs/GAMES.md))
-- [x] A tested release for every commit, for Windows and Linux ([docs/ECHO.md](docs/ECHO.md#releases))
-- [x] A firmware file for the player in every release, and a proven way back ([docs/INSTALL.md](docs/INSTALL.md))
-- [ ] Sound over Bluetooth
-- [ ] Updating by copying the new file onto the player: made, tried in software only so far
+```sh
+sudo apt install lame flac vorbis-tools opus-tools exfatprogs
+sh tools/check.sh
+pip install unicorn==2.1.4
+python3 tools/echo_os_test.py
+```
 
-What comes next: [docs/ROADMAP.md](docs/ROADMAP.md), and where the work stands: [docs/PICK_UP.md](docs/PICK_UP.md).
+| Folder | What is in it |
+|---|---|
+| `firmware/ui`, `firmware/theme` | screens, layouts, themes |
+| `firmware/services` | file system, library, settings, covers, updates |
+| `firmware/player`, `firmware/coreb` | playback and the decoders, which run on the chip's second core |
+| `firmware/drivers`, `firmware/startup` | the hardware and the start |
+| `sim` | the simulator |
+| `sdk` | games and programs that load from a file |
+| `themes` | looks to copy onto the player |
+| `tools` | tests, the installer, the tools for looks and fonts |
 
-[`docs/ECHO.md`](docs/ECHO.md) has the hardware facts and what is still open.
+Every change on `main` runs all tests and is published as a release only when every one passes.
+
+## Help out
+
+The most useful things right now are a report from **another SNOWSKY ECHO** and an idea about the
+[silent Bluetooth](docs/BLUETOOTH.md). [CONTRIBUTING.md](CONTRIBUTING.md) says how to report a fault, share a look or send code.
+What is planned is in the [roadmap](docs/ROADMAP.md).
 
 ## Credits
 
@@ -111,10 +167,10 @@ Echo Mini, taken at commit `15d3fe5`. GILB is a fork of ReChord, started by Brun
 [dragarok](https://github.com/dragarok/ReChord). The first custom firmware for the Echo Mini was
 [RECHO](https://recho.atzkey.workers.dev) by Atzkey. Nearly everything here is their work; the git history shows
 what was changed for the ECHO. Decoders and fonts have their own authors and licences:
-[`THIRD_PARTY.md`](THIRD_PARTY.md).
-
-Not made or supported by FiiO. No FiiO firmware is in this repository.
+[THIRD_PARTY.md](THIRD_PARTY.md).
 
 ## Licence
 
 [GPL-3.0](LICENSE), as GILB.
+
+Not made, supported or approved by FiiO. SNOWSKY and FiiO are names of their owners. No FiiO firmware is in this repository.
