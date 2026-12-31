@@ -22,6 +22,7 @@ typedef struct {
     int16_t head;
 } np_now_t;
 extern np_now_t g_np;
+extern const uint16_t k_hues[8];       /* a cover's place without a cover: its colours (ui/screens.c) */
 extern uint16_t g_np_cover[56 * 56];   /* the album cover (cover56.rgb) when g_np.cover & 1 (ui/screens.c) */
 extern fs_ref_t g_np_cover_hi;         /* its cover112.rgb (112 x 112, read as drawn) when g_np.cover & 2 */
 

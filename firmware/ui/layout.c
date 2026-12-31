@@ -538,10 +538,6 @@ int lay_screen(int id)
 
 /* ---- the drawing ------------------------------------------------------------------------------- */
 
-static const uint16_t k_hues[8] = {     /* the monogram tile's hues (ui/screens.c's) */
-    0x7A7A, 0x2C70, 0xC287, 0x3B78, 0xAA2B, 0x5C65, 0xB3C3, 0x4AF5
-};
-
 static struct { int16_t x, y, s; uint8_t tint, hi; uint16_t pal[32]; } C;   /* the cover being drawn */
 
 /* The cover to C.s, nearest: C.hi reads cover112.rgb's rows from the file as each band is drawn (no

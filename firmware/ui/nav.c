@@ -720,8 +720,7 @@ static void list_draw(void)
  * cover56.rgb (56 x 56 RGB565) is streamed from its file band by band while the screen is flushed:
  * no picture in RAM. g_grid_cover (ui/lib_ui.c, as it gives the rows): the visible albums' covers. */
 #define GRID_CW (DISPLAY_W / 2)
-#define GRID_TW (GRID_CW - 76)            /* the words beside a cover */
-#define GRID_CH (GRID_H / 2)                /* (73 with the 20 px header) */
+#define GRID_CH (GRID_H / 2)              /* (73 with the 20 px header; the ECHO: 97 with its 26 px header) */
 #define GRID_Y0 LIST_Y
 
 static uint8_t s_gtint;                    /* Look: Retro: the covers in the theme's two colours */
@@ -730,20 +729,19 @@ static uint16_t s_gpal[32];                /* (dark: the text .. light: the back
 OVL_TEXT(viz) static void grid_cover(const display_band_t *b)
 {
     uint16_t rows[16 * 56];                    /* (a band's rows of one cover: 1.8 KB of stack) */
-    int n = b->yb - b->ya + 1;
+    int s = PANEL_ECHO ? b->x1 - b->x0 + 1 : 56;            /* its size on the screen */
+    int a = (b->ya - b->y0) * 56 / s, n = ((b->yb - b->y0) * 56 / s - a + 1) * 112;         /* its bytes for this band */
     fs_file_t *f = fs_open_ref(&g_grid_cover[b->arg & 3u]);
-    long got = 0;
+    int ok = f && n <= (int)sizeof rows && fs_seek(f, (long)a * 112) >= 0 && fs_read(f, rows, (unsigned long)n) == n;
 
-    if (f && n <= 16 && fs_seek(f, (long)(b->ya - b->y0) * 112) >= 0)
-        got = fs_read(f, rows, (unsigned long)n * 112u);
     if (f)
         fs_close(f);
     for (int y = b->ya; y <= b->yb; y++) {
         uint16_t *row = b->band + (y - b->band_y) * DISPLAY_W;
-        const uint16_t *src = rows + (y - b->ya) * 56;
+        const uint16_t *src = rows + ((y - b->y0) * 56 / s - a) * 56;
 
         for (int x = b->cx0; x <= b->cx1; x++) {
-            uint16_t p = got == (long)n * 112 ? src[x - b->x0] : 0x2104;
+            uint16_t p = ok ? src[(x - b->x0) * 56 / s] : 0x2104;
 
             if (s_gtint)
                 p = s_gpal[((p >> 11) * 8u * 77u + ((p >> 5) & 63u) * 4u * 150u + (p & 31u) * 8u * 29u) >> 11];
@@ -754,67 +752,72 @@ OVL_TEXT(viz) static void grid_cover(const display_band_t *b)
 
 OVL_TEXT(viz) void nav_grid_draw(void)
 {
-    static const uint16_t hues[8] OVL_RODATA(viz) = { 0x7A7A, 0x2C70, 0xC287, 0x3B78, 0xAA2B, 0x5C65, 0xB3C3, 0x4AF5 };
     const theme_t *t = T;
     const ent_t *e = top();
+    const int y0 = GRID_Y0, ch = GRID_CH;
+#if PANEL_ECHO                            /* (covers half as big again: 84 px) */
+    const int cs = ch - 13, cm = 6;
+#else
+    const int cs = 56, cm = 8;
+#endif
+    const int tx = cs + 14, tw = GRID_CW - tx - 6;                /* the words beside a cover */
+    const font_t *fv = g_cfg.look ? &font_px : &font_b13;
     int h = L.nr ? GRID_H : 0, r = g_cfg.look;   /* r: Look: Retro (PX, tinted covers, its scrollbar) */
 
     s_gtint = (uint8_t)r;
     for (int i = 0; r && i < 32; i++)
         s_gpal[i] = ui_mix(t->text, t->background, i * 8 + 4);
-    ui_fill(0, GRID_Y0, DISPLAY_W, GRID_H, t->background);
+    ui_fill(0, y0, DISPLAY_W, GRID_H, t->background);
     if (!L.n) {
-        ui_text(r ? &font_px : &font_b13, 0, GRID_Y0 + 50, DISPLAY_W, 1, "Nothing here", t->text_dim, GRID_Y0,
-                GRID_Y0 + h - 1);
+        ui_text(fv, 0, y0 + 50, DISPLAY_W, 1, "Nothing here", t->text_dim, y0,
+                y0 + h - 1);
         return;
     }
     for (int s = 0; s < 4 && e->top + s < L.n; s++) {
         const rc_t *c = &L.c[s];
-        int x = (s & 1) * GRID_CW, y = GRID_Y0 + (s >> 1) * GRID_CH, sel = e->top + s == e->cur;
-        int cy0 = y, cy1 = y + GRID_CH - 1, ty;
+        int x = (s & 1) * GRID_CW, y = y0 + (s >> 1) * ch, sel = e->top + s == e->cur;
+        int cy1 = y + ch - 1, ty = y + ch / 2 + 6;        /* (a line in the middle) */
+        uint16_t word = sel ? t->sel_text : t->text;
         text_line_t ln[2];
-        const font_t *fn = r && text_has_all(&font_px, c->t) ? &font_px : &font_b13, *fv = r ? &font_px : &font_b13;
-        int nl = text_wrap(fn, c->t, -1, GRID_TW, 2, ln);
-        char b[100];
+        const font_t *fn = r && !text_has_all(fv, c->t) ? &font_b13 : fv;
+        int nl = text_wrap(fn, c->t, -1, tw, 2, ln);
+        char b[sizeof c->t];
         const fs_ref_t *cv = &g_grid_cover[(e->top + s) & 3];
 
         if (sel)
-            ui_sel(x + 2, y + 1, GRID_CW - 4, GRID_CH - 2, t->sel_bg);
+            ui_sel(x + 2, y + 1, GRID_CW - 4, ch - 2, t->sel_bg);
         if (cv->size == 56u * 56u * 2u && g_grid_index[(e->top + s) & 3] == e->top + s) {
             if (r && sel)                      /* (Retro: a tinted cover's frame on the cursor's cell) */
-                ui_frame_rect(x + 6, y + 6, 60, 60, t->sel_text);
-            display_custom(x + 8, y + 8, x + 63, y + 63, grid_cover, (uint32_t)((e->top + s) & 3), 1);
+                ui_frame_rect(x + 6, y + cm - 2, cs + 4, cs + 4, t->sel_text);
+            display_custom(x + 8, y + cm, x + 7 + cs, y + cm + cs - 1, grid_cover, (uint32_t)((e->top + s) & 3), 1);
         } else {                               /* no cover: the monogram tile, as Now Playing's */
             int k = (uint8_t)c->t[0], len = (k & 0xE0) == 0xC0 ? 2 : (k & 0xF0) == 0xE0 ? 3 : 1;
 
             /* (Retro: one colour, inverted on the cursor's cell, which is that colour) */
-            ui_fill(x + 8, y + 8, 56, 56, r ? (sel ? t->sel_text : t->text) : hues[k & 7]);
+            ui_fill(x + 8, y + cm, cs, cs, r ? word : k_hues[k & 7]);
             memcpy(b, c->t, (size_t)len);
-            b[c->t[0] ? len : 0] = 0;
-            ui_text(r && len == 1 ? &font_px : &font_t17, x + 8, y + 42, 56, 1, b,
-                    r ? (sel ? t->sel_bg : t->background) : 0xFFFF, cy0, cy1);
-        }
-        ty = g_cfg.grid ? y + 22 : y + 42;     /* (album_grid: year only, beside the cover's middle) */
-        for (int i = 0; g_cfg.grid && i < nl; i++, ty += 16) {
-            int len = ln[i].len < (int)sizeof b - 1 ? ln[i].len : (int)sizeof b - 1;
-
-            memcpy(b, c->t + ln[i].off, (size_t)len);
             b[len] = 0;
-            ui_text(fn, x + 70, ty, GRID_TW, 0, b, sel ? t->sel_text : t->text, cy0, cy1);
+            ui_text(r && len == 1 ? &font_px : &font_t17, x + 8, ty, cs, 1, b,
+                    r ? (sel ? t->sel_bg : t->background) : 0xFFFF, y, cy1);
         }
-        ui_text(fv, x + 70, ty + (g_cfg.grid ? 2 : 0), GRID_TW, 0, c->v, sel ? t->sel_text : g_cfg.grid ?
-                t->text_dim : t->text, cy0, cy1);
+        ty -= g_cfg.grid ? 20 : 0;             /* (album_grid: year only, beside the cover's middle) */
+        for (int i = 0; g_cfg.grid && i < nl; i++, ty += 16) {
+            memcpy(b, c->t + ln[i].off, (size_t)ln[i].len);          /* (shorter than c->t) */
+            b[ln[i].len] = 0;
+            ui_text(fn, x + tx, ty, tw, 0, b, word, y, cy1);
+        }
+        ui_text(fv, x + tx, ty + (g_cfg.grid ? 2 : 0), tw, 0, c->v, sel || !g_cfg.grid ? word : t->text_dim, y, cy1);
     }
     if (L.n > 4) {                             /* the scrollbar, by rows of two */
         int rows = (L.n + 1) / 2, th = (h - 4) * 2 / rows, y;
 
         th = th < 8 ? 8 : th;
-        y = GRID_Y0 + 2 + (h - 4 - th) * (e->top / 2) / (rows - 2 > 0 ? rows - 2 : 1);
+        y = y0 + 2 + (h - 4 - th) * (e->top / 2) / (rows - 2);
         if (r) {                               /* (Retro's: outlined, as its lists') */
-            ui_frame_rect(DISPLAY_W - 7, GRID_Y0 + 1, 6, h - 2, t->text);
+            ui_frame_rect(DISPLAY_W - 7, y0 + 1, 6, h - 2, t->text);
             ui_fill(DISPLAY_W - 5, y, 2, th, t->text);
         } else {
-            ui_fill(DISPLAY_W - 3, GRID_Y0 + 2, 1, h - 4, t->divider);
+            ui_fill(DISPLAY_W - 3, y0 + 2, 1, h - 4, t->divider);
             ui_fill(DISPLAY_W - 4, y, 3, th, t->scroll);
         }
     }

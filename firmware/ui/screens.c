@@ -715,7 +715,7 @@ void np_library(void)
 
 /* ---- Now Playing (2.2 N) ------------------------------------------------------------------------ */
 
-static const uint16_t k_hues[8] = {     /* the monogram tile's hues (content, not theme: tools/ui_mockups.py) */
+const uint16_t k_hues[8] = {            /* the monogram tile's hues (content, not theme: tools/ui_mockups.py) */
     0x7A7A, 0x2C70, 0xC287, 0x3B78, 0xAA2B, 0x5C65, 0xB3C3, 0x4AF5
 };
 
