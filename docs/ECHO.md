@@ -14,7 +14,7 @@ code.
 | Audio chips | two on I2C at `0x60` and `0x66`, very likely CS43131 | the same | Read |
 | Pins | the same, except that GPIO2.0 and GPIO2.1 have swapped jobs: [below](#pins) | | Read |
 | Battery | the same measurement and levels | | Seen: 4184 to 4194 mV on a full one |
-| Bluetooth | a separate module on UART1 with the same messages | the same | Read |
+| Bluetooth | a separate module on UART1 with the same messages | the same | Seen: connects to real headphones. Sound in them: [not yet](BLUETOOTH.md) |
 | Internal storage | the same 8 GB size, other areas: [below](#storage-layout) | 8 GB or 512 MB | Read from a real one |
 | Update file | `ECHOV300.IMG`; the updater checks a marker and a repeated header, not a signature | `HIFIECnn.IMG`, `MINIVnnn.IMG` | Read; a modified stock image installs: seen |
 | USB rescue mode | `2207:262d`: player off, hold every button but Power while plugging in | similar | Entering it, reading and writing: seen |
@@ -27,11 +27,8 @@ code.
 4. Done: [the test program](#the-test-program) ran on a real ECHO. The start, the screen, the buttons, the way into the
    rescue mode and the way back to the player's own firmware all work.
 5. Done once: [the full firmware](#the-full-firmware) ran on a real ECHO on 2026-12-31, version 2ea18a9, put into copy 1 with
-   `rescue_write.py try` and read back the same. It started at the first attempt, and its owner says it works well. **Not
-   yet confirmed one by one:** heavy FLACs, a card and headphones in and out, Bluetooth, USB, covers, how long the battery
-   lasts, and more than one player. **Seen to fail in that version:** USB disk. The computer never noticed the player, which
-   went back to the music after a few seconds ([why](#usb-a-device-never-a-host)). The repair passes in software and has
-   not been on a player yet.
+   `rescue_write.py try` and read back the same. It started at the first attempt, and its owner says it works well. What is
+   known since then is in [Seen on a real ECHO](#seen-on-a-real-echo).
 
 ## The full firmware
 
@@ -61,7 +58,9 @@ USB cable (`tools/echo_usb.py`). It takes a few minutes and runs for every relea
 | covers | the picture inside a song, the folder's, a damaged one: made while the music plays without a gap, in Now Playing and in the album grid, kept for the next start |
 | fonts | every font from the list while music plays without a gap, broken font files, the chosen one after a restart |
 | card_change | a card is put in, plays, is pulled out in the middle of the song, and put back |
+| card_covers | a 256 GB exFAT card: a cover is made on it, the card is not taken for pulled out, nothing stands still, and after a USB session the cover is not made again |
 | off_and_on | a setting is kept, the storage passes `fsck`, the library is not read again |
+| connect_then_play | headphones are connected, then a song starts: the module is told so and understands it, also after a pause and after very quick presses |
 | headphones | a stand-in Bluetooth module with two headphones: connect, change over, one goes and comes back, their buttons, a volume for each, all kept over a switch-off |
 | settings, new_looks, every_look | the sleep timer, the volume's step and limit, gain and filter, Home's rows; looks from a card, good and broken ones |
 | usb_disk | a stand-in computer finds the internal storage and the card as two disks, reads them, changes a setting, adds a song and ejects; nothing outside the disks can be read or written; a charger that never answers; a start with the cable in |
@@ -70,9 +69,40 @@ USB cable (`tools/echo_usb.py`). It takes a few minutes and runs for every relea
 | hang, crash, dead_storage | the rescue mode |
 
 All the time, a run also stops when a pin is driven that is an input on the ECHO, anything is written below the music, the
-watchdog is not fed, or a sound block is written to while it is played.
+watchdog is not fed, a card's or the storage's registers are used while their clock is off, or a sound block is written to
+while it is played.
 
-**What this cannot show:** whether it is fast enough (arithmetic takes no time there; [Clocks](#clocks) has what was
+## Seen on a real ECHO
+
+One player, 2026-12-31, from its log (`ECHOLOG.TXT`) and its owner. Version facdd71 unless noted.
+
+| What | Result |
+|---|---|
+| FLAC, 96 kHz 24 bit | plays without a gap, with about a quarter of the processor; a jump inside a song takes 33 ms |
+| Storage | no error, nothing stuck |
+| Battery | 4194 to 4160 mV in 7.5 minutes of music with the screen off. Too short to say how long it lasts |
+| USB disk | failed in 2ea18a9 ([why](#usb-a-device-never-a-host)); works in facdd71: Windows shows the internal storage and the card |
+| Card, 256 GB, exFAT | plays, but was taken for pulled out three times while it was in, each time around the making of a cover: the music stopped, and the card came back 2 s later |
+| New cover folder on that card | the player stood still for 1.3 s |
+| Covers after a USB session | made again although they were there |
+| Bluetooth | connected; **no sound in the headphones** ([why](BLUETOOTH.md)) |
+| Volume + | noticed 90 ms after the press, Volume - after 30 to 40 ms |
+
+The last five have a repair that passes in software and **has not been on a player yet**:
+
+- **The card.** Every 2 s the card is asked whether it is still there. That was done with the bus clock of the card's
+  controller switched off, so the question never went out, and what was read back was left over from something else. This is in
+  GILB as well.
+- **The folder.** A new folder is cleared first, on this card 128 KB. That went backwards, one sector at a time; forwards the
+  storage queue joins them.
+- **Covers.** After a USB session the cover was looked for before the card was back. Now it is looked for once more before one
+  is made.
+- **Volume +.** The key with the lowest voltage may act at once, the others wait 60 ms, as the voltage passes them on its way
+  down. On the Echo Mini that key is Volume -, on the ECHO Volume +.
+
+Not looked at one by one yet: headphones in and out, the USB DAC, games, how long the battery lasts, more than one player.
+
+**What the software test cannot show:** whether it is fast enough (arithmetic takes no time there; [Clocks](#clocks) has what was
 measured on Echo Minis), how it sounds, a real card's and a
 real Bluetooth module's timing, a real computer's USB timing, the USB DAC, and how long the battery lasts.
 
@@ -256,7 +286,7 @@ On the Echo Mini the lowest range is Volume -. `firmware/services/input.c` has b
 Two settings can make the chip's USB block a host, which waits for a gadget: bit 29 of `GUSBCFG` (`0x6008000C`), and bit 9 of
 `UOC_CON1` (`0x500100B4`) with bit 10 clear. The second one is outside the USB block, so resetting the block does not
 clear it. In 2ea18a9 the player was left like that, and a computer did **not see it at all**: Windows listed nothing, not
-even a failed attempt. (The cause is read from the code; trying the repair on a player will confirm it.)
+even a failed attempt. The repair in facdd71 confirmed the cause: the same player now shows up on the same computer.
 
 A start without a cable makes the block a host for a moment, to wake the part that notices a cable (`usb_probe_rknanoc.c`).
 On the ECHO the step that ended this was left out together with the supply pins it also moves. Now every start ends it, and
@@ -286,7 +316,7 @@ To build the same packages by hand: `sh tools/make_release.sh 0.1.0 dist DIR` (`
 
 ## The chip's memory
 
-Code that stays loaded has 162,048 bytes. Free (arm-none-eabi-gcc 13.2.1): 640 bytes in the Echo Mini's build for 8 GB, 556
+Code that stays loaded has 162,048 bytes. Free (arm-none-eabi-gcc 13.2.1): 640 bytes in the Echo Mini's build for 8 GB, 528
 in the ECHO's. The release build stops below 512, so new features belong in overlays, loaded only
 while they are used ([MEMORY_MAP.md](MEMORY_MAP.md)). `make` prints the numbers.
 

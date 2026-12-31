@@ -178,10 +178,10 @@ static int is_vol(int key)
     return key == KEY_UP || key == KEY_DOWN;
 }
 
-/* VOL- (the lowest band) and the power GPIO are never passed on the way to another key. */
+/* The lowest band's key (VOL-, on the ECHO VOL+) and the power GPIO are never passed on the way to another key. */
 static uint32_t sweep_ms(int key)
 {
-    return key == KEY_DOWN || key == KEY_POWER ? 0u : INPUT_SWEEP_MS;
+    return key == s_adc_bands[0].type || key == KEY_POWER ? 0u : INPUT_SWEEP_MS;
 }
 
 /* Repeat steps due after `held` ms (DESIGN 4.4): lists 1 step at 400 ms, then 8/s, 16/s after
@@ -402,7 +402,7 @@ static void sample(int key, uint32_t now, int stable)
         release(now);
     if (key != KEY_NONE) {
         press(key, now);
-        held(now);                           /* (VOL- and POWER: DOWN now) */
+        held(now);                           /* (the lowest band and POWER: DOWN now) */
     }
 }
 

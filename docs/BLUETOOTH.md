@@ -3,8 +3,15 @@
 The sound goes to a separate Bluetooth module inside the player. The firmware talks to it with short text messages
 (`firmware/services/bt_proto.h`). Settings > Bluetooth, or Home > Bluetooth, has everything about it.
 
-**Not tried with real headphones on an ECHO yet.** It is tested with a stand-in module that answers as the notes from real
-Echo Minis say (`Bluetooth` in `tools/echo_full.py`, test `headphones` in `tools/echo_os_test.py`).
+**Tried once with real headphones on an ECHO (2026-12-31): they connected, but no sound was heard.** The player's log
+shows that the module answers every message with `CKKK` after about 110 ms, except when a song started: then "unmute" and
+"resumed" were sent in the same moment, and neither was answered. So the module most likely missed both and stayed muted.
+FiiO's firmware leaves 100 ms between the two. Now messages go out one at a time, 150 ms apart, in FiiO's order, and "unmute"
+is repeated until it is answered (`tx_step()` in `firmware/drivers/bt_jieli.c`). The volume was also very low, -42 dB; new
+headphones now start at -20 dB. **Nobody has listened to the repair on a player yet.**
+
+It is tested with a stand-in module that behaves like this (`Bluetooth` in `tools/echo_full.py`, tests `connect_then_play` and
+`headphones` in `tools/echo_os_test.py`).
 
 ## What it does
 
@@ -19,7 +26,8 @@ Echo Minis say (`Bluetooth` in `tools/echo_full.py`, test `headphones` in `tools
 | Their buttons | On, or Off for headphones that press them by themselves |
 | Disconnect, Forget | Forget names the headphones it means |
 
-- Each pair keeps its own volume. The headphone socket has another one. New headphones start with the socket's.
+- Each pair keeps its own volume. The headphone socket has another one. New headphones start at -20 dB, as they
+  have an amplifier of their own.
 - When headphones go out of reach they are tried again after 2 s, then less and less often.
 - Buttons can get the action **Bluetooth on / off** (Settings > Buttons).
 - With Bluetooth on and nothing connected or playing for 5 minutes the module is switched off, and on again when you play.

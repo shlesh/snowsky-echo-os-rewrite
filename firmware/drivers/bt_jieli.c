@@ -209,30 +209,52 @@ static int powered(void)
            (s_state != BT_STARTING || (GPIO2_DR & (1u << PIN_POWER)));
 }
 
-/* Polled TX, one byte per USR.TFNF (stock ram:03056de0), with a timeout stock lacks. */
+/* What is sent goes out one message at a time. A real ECHO's module took CY0 and C\x86 in one go (2026-12-31) and answered
+ * neither, and the headphones stayed silent; every message on its own it answered (CKKK) after 110 ms. Stock waits as well:
+ * 100 ms after C\x86 (ECHO 3.0.0, module 27 0x03083f4e). CY0, without which the module stays muted, is sent again until
+ * it is answered, three times at most. */
+#define T_TX_MS 150u
+static uint8_t s_out[4 * (1 + BT_TX_MAX)];   /* each message after its length */
+static uint8_t s_out_n, s_tries;
+static uint32_t s_out_t;
+
 static int tx(const uint8_t *p, int n)
+{
+    if (!powered() || s_out_n + n >= (int)sizeof s_out) {
+        s_tx_fail++;
+        return -1;
+    }
+    s_out[s_out_n] = (uint8_t)n;
+    memcpy(s_out + s_out_n + 1, p, (unsigned)n);
+    s_out_n = (uint8_t)(s_out_n + n + 1);
+    return 0;
+}
+
+static void tx_drop(void)                /* the first message is done with */
+{
+    s_tries = 0;
+    s_out_n = (uint8_t)(s_out_n - s_out[0] - 1);
+    memmove(s_out, s_out + s_out[0] + 1, s_out_n);
+}
+
+static void tx_step(uint32_t now)
 {
     char t[3 * BT_TX_MAX + 8];
 
-    if (!powered())
-        return -1;
-    for (int i = 0; i < n; i++) {
-        uint32_t t0 = time_ms();
-
-        while (!(U(U_USR) & USR_TFNF)) {
-            if (time_ms() - t0 > 5u) {
-                s_tx_fail++;
-                log_printf("bt: tx timeout (USR %02x)", (unsigned)U(U_USR));
-                return -2;
-            }
-        }
-        U(U_THR) = p[i];
+    if (!s_out_n || now - s_out_t < T_TX_MS)
+        return;
+    s_out_t = now;
+    for (int i = 1; i <= s_out[0]; i++) {
+        for (int k = 5000; !(U(U_USR) & USR_TFNF) && k; k--)    /* (the FIFO holds more than one message) */
+            delay_us(1);
+        U(U_THR) = s_out[i];
     }
-    if (!(n == 5 && p[1] == 'Q')) {     /* (the 3 s / 5 s status poll is not logged) */
-        bt_frame_text(p, n, t, sizeof t);
+    if (s_out[2] != 'Q') {              /* (the 3 s / 5 s status poll is not logged) */
+        bt_frame_text(s_out + 1, s_out[0], t, sizeof t);
         log_printf("bt: tx %s", t);
     }
-    return 0;
+    if (s_out[2] != 'Y' || ++s_tries == 3u)
+        tx_drop();
 }
 
 static int tx_cmd(char c)
@@ -264,6 +286,7 @@ static void route(int bt)
 /* Off: GPIO2.7 = 0 and the UART pins GPIO outputs at 0 (seg84:0307a0d6 and every off site). */
 static void module_off(void)
 {
+    s_out_n = s_tries = 0;
     uart_close();
     pin_out(PIN_POWER, 0);
     pin_out(PIN_RX, 0);
@@ -396,7 +419,7 @@ void bt_wake(const uint8_t mac[6], const char *name)
         s_state == BT_SCANNING || s_state == BT_NO_MODULE || (s_state == BT_ON && s_rc))
         return;
     if (s_state == BT_OFF) {
-        log_printf("bt: the source plays: the module on again");
+        log_printf("bt: on for the music");
         bt_power(1);
     }
     if (!s_rc) {
@@ -612,7 +635,7 @@ static void frame(const bt_frame_t *f, uint32_t now)
             s_paired_wait = 0;
             s_vf_t = 0;
             if (rc_logged())
-                log_printf("bt: reconnect refused (C%cER), try %u", f->cmd, s_rc_n);
+                log_printf("bt: reconnect %u: C%cER", s_rc_n, f->cmd);
         } else if (s_state == BT_CONNECTING) {
             log_printf("bt: connect failed (C%cER)", f->cmd);
             s_paired_wait = 0;
@@ -650,6 +673,10 @@ static void frame(const bt_frame_t *f, uint32_t now)
         }
         bt_keys_event((uint8_t)f->cmd, now);
         break;
+    case BT_RX_SKIP:                    /* CKKK: the last message was understood */
+        if (s_tries)
+            tx_drop();
+        break;
     default:
         break;
     }
@@ -679,6 +706,7 @@ void bt_poll(void)
     }
     if (bt_rx_idle(&s_rx, now, &f))
         frame(&f, now);
+    tx_step(now);
 
     if (s_disc_t && now - s_disc_t >= T_DISC_MS) {
         s_disc_t = 0;
@@ -697,7 +725,7 @@ void bt_poll(void)
                 s_t = now;
             }
         } else if (now - s_t >= T_HELLO_MS) {
-            log_printf("bt: no CV1x in 5 s: no module");
+            log_printf("bt: no module");
             module_off();
             go(BT_NO_MODULE);
             bt_event(BT_EV_NO_MODULE, 0);
@@ -719,7 +747,7 @@ void bt_poll(void)
         }
         if (!s_paired_wait && now - s_t >= T_STATE_MS) {
             tx_cmd('T');                /* seg84 0307b338: 3000 ticks in state 2 -> CT00 */
-            log_printf("bt: connect timed out");
+            log_printf("bt: connect: no answer");
             go(BT_ON);
             bt_event(BT_EV_CONNECT_FAILED, &s_peer);
         }
@@ -729,7 +757,7 @@ void bt_poll(void)
     }
 
     if ((s_state == BT_ON || s_state == BT_CONNECTING) && s_paired_wait && now - s_t >= T_PAIRED_MS) {
-        log_printf("bt: paired but no link in 30 s");
+        log_printf("bt: paired, no link");
         s_paired_wait = 0;
         go(BT_ON);
     }
@@ -740,7 +768,7 @@ void bt_poll(void)
         s_rc_n++;
         s_rc_t = now;
         if (s_rc_n > 2 && rc_logged())
-            log_printf("bt: reconnect try %u%s", s_rc_n, s_rc_n == RC_SLOW_AFTER ? " (every 2 min from now)" : "");
+            log_printf("bt: reconnect try %u%s", s_rc_n, s_rc_n == RC_SLOW_AFTER ? ", rarer now" : "");
         tx_mac('L', s_peer.mac);
     }
 
@@ -788,7 +816,7 @@ void bt_poll(void)
     if (s_state == BT_CONNECTED || s_ui || (s_want && s_rc))
         s_idle = 0;
     else if ((s_idle += served) > T_IDLE_OFF_MS) {
-        log_printf("bt: 5 min unconnected: power off");
+        log_printf("bt: 5 min alone");
         bt_power(0);
         bt_event(BT_EV_IDLE_OFF, 0);
     }
@@ -820,8 +848,9 @@ void bt_set_playing(int playing)
         if (now - s_stop_t < T_STOP_MS)
             return;
     }
+    if (s_out_n > sizeof s_out / 2)     /* (pressed that fast: no room for both, at the next call) */
+        return;
     s_stop_t = 0;
-    tx(b, bt_enc_level(b, playing ? 0x1Eu : 0u));   /* CY0+30 / CY0+0 */
     /* the AVRCP-like status (seg27 0307de7e..0307e102, state 0x0301D8AC): a play/pause here (not
      * the connect itself) tells the module when its state differs: resume while it is < 2 ->
      * C\x86 and 2; pause or the end while it is 0 or 2 -> C\x87 and 1. CP/CC from the module set
@@ -837,6 +866,7 @@ void bt_set_playing(int playing)
             s_avrcp = 1;
         }
     }
+    tx(b, bt_enc_level(b, playing ? 0x1Eu : 0u));   /* CY0+30 / CY0+0, after C\x86 / C\x87 as stock does */
     s_playing = playing;
 }
 

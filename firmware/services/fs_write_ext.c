@@ -226,10 +226,11 @@ static int clus_zero(vol_t *v, uint32_t c, const uint8_t *first, unsigned nfirst
         return FS_ERR_IO;
     memset(s_sec, 0, 512);
     s_sec_vol = NULL;                        /* (the cache holds no sector now) */
-    for (uint32_t s = v->spc; s-- > 0; ) {   /* the first sector last */
-        if (!s && first)
+    for (uint32_t s = 1; s <= v->spc; s++) { /* upwards: the queue sends neighbours in one go (an exFAT cluster of 128 KB
+                                              * downwards held a real ECHO for 0.6 s); the first sector last */
+        if (s == v->spc && first)
             memcpy(s_sec, first, nfirst * 32u);
-        if (v->wr(v->base + clus_lba(v, c) + s, 1, s_sec))
+        if (v->wr(v->base + clus_lba(v, c) + s % v->spc, 1, s_sec))
             return io_err();
     }
     return 0;
@@ -402,6 +403,10 @@ static uint32_t x_alloc(vol_t *v, uint32_t from)
                 return 0;
             v->hint = c + 1u;
             return c;
+        }
+        if (!((c - 2u) & 31u) && !~s_bsec[(c - 2u) / 32u % 128u]) {   /* 32 in use at once (a full 256 GB card has 2 million) */
+            c += 31u;
+            i += 31u;
         }
     }
     return 0;

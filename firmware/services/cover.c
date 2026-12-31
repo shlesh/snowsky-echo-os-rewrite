@@ -288,6 +288,15 @@ static int step(work_t *w)                                      /* 0: nothing le
         w->place = w->folder = 0;
         if (!w->a.on)
             return 0;
+        {
+            fs_ref_t r;
+
+            if (kept(&w->a, &r)) {                              /* (asked for while its card was not mounted, after a USB */
+                g_cov_ask[w->who].on = 0;                       /* disk session: it is there) */
+                g_cov_new = 1;
+                return 1;
+            }
+        }
         w->t0 = time_ms();
         path_of(w->path, sizeof w->path, w->a.song.vol, w->a.key, w->a.side);
         w->size = w->a.song.size;

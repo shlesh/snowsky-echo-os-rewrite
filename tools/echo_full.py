@@ -37,7 +37,8 @@ class Off(Exception):
 
 class Card:
     """A DW-MMC controller with a card behind it (None: an empty slot). Commands finish at once, a write keeps the card
-    busy for a while."""
+    busy for a while. Its registers must not be used without its bus clock: a real ECHO's log fits every one of them
+    reading as the last one used (2026-12-31: a card that was there was taken for pulled out)."""
     WORDS = 32
 
     def __init__(self, player, medium, sd):
@@ -48,7 +49,12 @@ class Card:
         self.got, self.words = bytearray(), 0
         self.reads = self.writes = 0
 
+    def clocked(self, o):
+        if self.p.regs[CRU].get(0x98, 0) >> (11 if self.sd else 12) & 1:
+            raise Harm("the %s's register +0x%X is used while its clock is off" % ("card" if self.sd else "storage", o))
+
     def read(self, o):
+        self.clocked(o)
         if o >= 0x200:
             if not self.words:
                 raise Harm("the storage's buffer is read while it is empty")
@@ -70,6 +76,7 @@ class Card:
         return self.r.get(o, 0)
 
     def write(self, o, v):
+        self.clocked(o)
         if o >= 0x200:
             self.got += struct.pack("<I", v)
             if len(self.got) == self.want:
@@ -223,15 +230,31 @@ class I2C:
 class Bluetooth:
     """The Bluetooth module on its serial port, and headphones near it: {address: name}. It answers as real ones did
     by the notes in firmware/drivers/bt_jieli.c and firmware/services/bt_proto.h: silent on CQ while nothing is
-    connected, CLOK to a disconnect, CTOK when the headphones go by themselves."""
+    connected, CLOK to a disconnect, CTOK when the headphones go by themselves. As a real ECHO's log says (2026-12-31)
+    it answers CKKK 110 ms after a command, and not at all to two at once, which it seems not to understand; and there is
+    no sound (loud) until it is told that something plays."""
 
     def __init__(self, player, near):
         self.p, self.near = player, near
-        self.on, self.link, self.line = False, None, 0
-        self.out, self.fifo, self.got, self.sent = [], [], bytearray(), []      # to come: (when, byte); come; in; frames in
+        self.on, self.link, self.line, self.loud, self.shut = False, None, 0, False, 0
+        self.out, self.fifo, self.got = [], [], bytearray()      # to come: (when, byte); come; what is being taken in
+        self.sent, self.lost = [], []                            # commands understood; not understood
 
     def due(self):
-        return self.out[0][0] if self.out else NEVER
+        return min(self.out[0][0] if self.out else NEVER, self.shut if self.got else NEVER)
+
+    def step(self, us):
+        if self.got and us >= self.shut:
+            f, self.got = bytes(self.got), bytearray()
+            if len(f) == (10 if f[1:2] in (b"L", b"H") and f[2:4] == b"06" else 5):
+                self.sent.append(f)
+                if f[1:2] != b"Q":
+                    self.say(10, b"CKKK")
+                self.frame(f[1:2], f[4:], f[3])
+            else:
+                self.lost.append(f)
+        while self.out and self.out[0][0] <= us:
+            self.fifo.append(self.out.pop(0)[1])
 
     def say(self, ms, data):
         t = max(self.p.us + ms * 1000, self.out[-1][0] + 30000 if self.out else 0)
@@ -243,7 +266,7 @@ class Bluetooth:
 
     def power(self, on):
         if on != self.on:
-            self.on, self.link, self.out, self.fifo, self.got = on, None, [], [], bytearray()
+            self.on, self.link, self.out, self.fifo, self.got, self.loud = on, None, [], [], bytearray(), False
             if on:
                 self.say(400, b"CV15")
 
@@ -258,16 +281,13 @@ class Bluetooth:
         if o == 0x0C:
             self.line = v
         elif o == 0 and not self.line & 0x80 and self.on:
+            if not self.got:
+                self.shut = self.p.us + 100_000
             self.got.append(v & 0xFF)
-            mac = self.got[1:2] in (b"L", b"H") and self.got[2:4] == b"06"
             if self.got[0] != 0x43:
                 raise Harm("the Bluetooth module is sent %s" % self.got.hex())
-            if len(self.got) == (10 if mac else 5):
-                f, self.got = bytes(self.got), bytearray()
-                self.sent.append(f)
-                self.frame(f[1:2], f[4:])
 
-    def frame(self, c, mac):
+    def frame(self, c, mac, v):
         if c == b"S":
             for m in self.near:
                 self.say(300, self.device(b"CS", m))
@@ -279,6 +299,8 @@ class Bluetooth:
             self.say(1500, b"CLER")
         elif c == b"Q" and self.link:
             self.say(15, self.device(b"CQO", self.link))
+        elif c == b"Y":
+            self.loud = v > 0
         elif c == b"T":
             self.link = None
             self.say(60, b"CLOK")
@@ -589,8 +611,7 @@ class Player(Echo):
     def heard(self, uc):
         """What the Bluetooth module says, a byte at a time, and the interrupt for it."""
         bt = self.bt
-        while bt.due() <= self.us:
-            bt.fifo.append(bt.out.pop(0)[1])
+        bt.step(self.us)
         if (bt.fifo and self.irqs >> 25 & 1 and self.misc.get((UART1, 4), 0) & 1 and not uc.reg_read(UC_ARM_REG_IPSR) and
                 not uc.reg_read(UC_ARM_REG_PRIMASK) & 1):
             rest, quiet, self.sleep = self.sleep, self.stuck, 0

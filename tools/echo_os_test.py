@@ -4,7 +4,7 @@ compared with the files sample by sample, and what goes wrong on purpose ends in
 
     python3 tools/echo_os_test.py [IMG] [--elf ELF] [--only NAME,...] [--pictures FOLDER]
 
-Needs make cfw-img BOARD=echo first, unicorn (pip), ffmpeg, dosfstools and mtools. Every run checks as well, all the
+Needs make cfw-img BOARD=echo first, unicorn (pip), ffmpeg, dosfstools, exfatprogs and mtools. Every run checks as well, all the
 time: no pin is driven that is an input on the ECHO, nothing is driven before the way back to the rescue mode is set,
 nothing is written to the storage below the music, the watchdog is fed, no fault, the stack does not run over, and no
 sound block is written to while it is played. It says nothing about speed: arithmetic takes no time here.
@@ -16,6 +16,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 KEYS = {"up": 0, "dn": 121, "play": 242, "menu": 365, "back": 488}      # as read from a real ECHO
 PART, SONGS = 64, (("01 one.flac", 44100, "s16", 5), ("02 two.flac", 96000, "s32", 2), ("03 three.wav", 48000, "s16", 2))
+BIG = 238 * 2**21                            # a card of 256 GB
 FAST = ("04 four.flac", 192000, "s32", 2),   # needs the chip's fast clock
 
 
@@ -41,6 +42,54 @@ def disk(path, sectors, start, folder, files):
     at = "%s@@%d" % (path, start * 512)
     run("mmd", "-i", at, "::/" + folder)
     run("mcopy", "-i", at, *files, "::/%s/" % folder)
+
+
+def exfat(path, sectors, folder, files):
+    """A card as big ones come: exFAT, clusters of 128 KB, no partition table, with one folder of files."""
+    with open(path, "wb") as f:
+        f.truncate(sectors * 512)
+    run("mkfs.exfat", "-c", "128K", path)
+
+    def entries(name, attr, first, size):
+        up, u = name.upper().encode("utf-16le"), name.encode("utf-16le")
+        h = 0
+        for c in up:
+            h = ((h & 1) << 15 | h >> 1) + c & 0xFFFF
+        parts = [u[i:i + 30].ljust(30, b"\0") for i in range(0, len(u), 30)]
+        e = bytearray(struct.pack("<BBHH2xIII12x", 0x85, 1 + len(parts), 0, attr, 0x5A210000, 0x5A210000, 0x5A210000))
+        e += struct.pack("<BBxBH2xQ4xIQ", 0xC0, 3, len(name), h, size, first, size)
+        for q in parts:
+            e += b"\xC1\0" + q
+        h = 0
+        for i, c in enumerate(e):
+            if i not in (2, 3):
+                h = ((h & 1) << 15 | h >> 1) + c & 0xFFFF
+        e[2:4] = struct.pack("<H", h)
+        return bytes(e)
+
+    with open(path, "r+b") as f:
+        b = f.read(512)
+        heap, _, root = struct.unpack_from("<III", b, 88)
+        clus, at = 512 << b[109], lambda c: heap * 512 + (c - 2) * (512 << b[109])
+        f.seek(at(root))
+        d = f.read(4096)
+        here = next(i for i in range(0, 4096, 32) if not d[i])
+        bitmap = next(struct.unpack_from("<I", d, i + 20)[0] for i in range(0, here, 32) if d[i] == 0x81)
+        c, listing = root + 1, b""
+        for n in files:
+            with open(n, "rb") as g:
+                data = g.read()
+            f.seek(at(c + 1))                # (the folder itself comes first)
+            f.write(data)
+            listing += entries(os.path.basename(n), 0x20, c + 1, len(data))
+            c += -(-len(data) // clus)
+        f.seek(at(root + 1))
+        f.write(listing)
+        f.seek(at(root) + here)
+        f.write(entries(folder, 0x10, root + 1, clus))
+        f.seek(at(bitmap))
+        f.write(((1 << c - 1) - 1).to_bytes(c // 8 + 1, "little"))
+    run("fsck.exfat", "-n", path)
 
 
 def looks(folder):
@@ -108,6 +157,7 @@ def prepare(d):
     card = os.path.join(d, "card.img")
     disk(card, 16 * 2**21, 0, "Rock", songs[:1])
     run("cp", "--sparse=always", card, os.path.join(d, "looks.img"))
+    exfat(os.path.join(d, "card_art.img"), BIG, "Rock", with_art)
     run("cp", "--sparse=always", os.path.join(d, "music.img"), os.path.join(d, "looks_in.img"))
     with open(os.path.join(d, "GILB.TXT"), "w") as f:
         f.write("theme=A numbers\nlayout=A numbers\n")
@@ -164,8 +214,8 @@ class Test:
         self.lines = {}
         return p
 
-    def card(self, name="card.img"):
-        return self.f.Medium(16 * 2**21, os.path.join(self.d, name))
+    def card(self, name="card.img", sectors=16 * 2**21):
+        return self.f.Medium(sectors, os.path.join(self.d, name))
 
     def wait(self, ms, until=lambda: False):
         end = self.p.us + ms * 1000
@@ -324,6 +374,29 @@ class Test:
         self.p.card.m, self.p.inputs[0, 11] = self.card(), 0
         self.wait(1500)
         check(self.log().count("sd: card in") == 2, "the card is not taken back")
+
+    def card_covers(self):
+        """Covers go onto the card the songs are on, and it is not taken for pulled out after that; nothing stands still
+        and nothing is made twice."""
+        self.start()
+        self.p.card.m, self.p.inputs[0, 11] = self.card("card_art.img", BIG), 0
+        self.wait(1500)
+        self.press("dn play dn play play play")
+        self.wait(4000, lambda: "cover: " in self.p.text())
+        self.press("play")
+        self.wait(9000)
+        log = self.log()
+        check("sd: card removed" not in log and "slow pass" not in log, "the card is lost, or the player stood still")
+        for k in range(2):                       # the disk, and no computer: back to the song and its cover
+            self.p.cable = True
+            self.wait(1500)
+            self.press("dn dn play", gap=250)
+            self.wait(6000, lambda: self.p.text().count("disk session ended") == 1 + k)
+            self.p.cable = False
+            self.wait(5000)
+        log = self.log()
+        self.shot("after")
+        check(log.count("cover: ") == 1 and self.corners(14, 38, 132) == ART["own"], "the cover is made again, or not shown")
 
     def keys_at_start(self):
         """VOL- held at power-on: the rescue mode. VOL+: the recovery menu. Power let go at once: off again."""
@@ -543,12 +616,12 @@ class Test:
         still = flat(1)
         check(state() == (0, 0, 0), "it moves already: %s" % (state(),))
         sel = flat(0)
-        self.press("up", gap=0)
-        glow = [flat(0)]
-        for i in range(12):
+        self.p.adc[1], glow = KEYS["up"], [sel]
+        for i in range(17):                      # (from the press on: this key acts at once)
             self.wait(20)
+            self.p.adc[1] = KEYS["up"] if i < 4 else 1023
             glow += [flat(0)] if flat(0) != glow[-1] else []
-        glow = [c for c in glow if c != sel]     # (the cursor moves as the key comes up)
+        glow = glow[1:]
         check(len(glow) == 5 and glow[-1] == still, "the row does not glow out: %x, then %s" % (sel, glow))
         check(flat(1) == sel, "the cursor's row looks different")
         first = row(1)
@@ -796,28 +869,61 @@ class Test:
         self.wait(300)
         return self.p.played > n
 
+    def connect_then_play(self):
+        """Headphones connected first and a song started after that: it is heard in them. So is it after a pause, and every
+        command is given to the module on its own."""
+        self.near, self.music_img = {b"\x10\x20\x30\x40\x50\x60": "Alpha"}, "bt.img"
+        self.start()
+        self.press("up up play play")
+        self.wait(6000, lambda: "CSEN" in self.p.text())
+        self.press("dn play")
+        self.wait(6000, lambda: "bt: connected to 'Alpha'" in self.p.text())
+        self.wait(1000)
+        bt = self.p.bt
+        check(not bt.loud and self.p.block is None, "something plays already")
+        self.press("back dn play play play play")
+        for k in range(3):
+            self.wait(1000)
+            check(bt.loud and self.plays(), "round %d: the headphones are silent; not understood: %s" % (k, bt.lost))
+            check((self.p.level(2, 1), self.p.level(2, 14)) == (1, 0), "the sound goes elsewhere")
+            self.press("play")
+            self.wait(1500)
+            check(not bt.loud, "the module still thinks it plays")
+            self.press("play")
+        for _ in range(12):                      # as fast as a finger can; the last press is what counts
+            self.press("play", gap=150)
+        self.wait(3000)
+        check(bt.loud == (self.p.block is not None and self.plays()), "after quick presses: loud %s" % bt.loud)
+        if not bt.loud:
+            self.press("play")
+            self.wait(1500)
+        check(bt.loud and self.plays(), "silent after quick presses")
+        check(not bt.lost, "not understood: %s" % bt.lost)
+
     def headphones(self):
         """Two headphones: connected, changed over, gone and back, their buttons, each one's volume, and all of it
         kept over a switch-off."""
         a, b = b"\x10\x20\x30\x40\x50\x60", b"\x11\x21\x31\x41\x51\x61"
         self.near, self.music_img = {a: "Alpha", b: "Beta\nvolume=0"}, "bt.img"
-        out = lambda: (self.p.level(2, 0), self.p.level(2, 14))
+        out = lambda: (self.p.level(2, 1), self.p.level(2, 14)) if self.p.bt.loud else None
         self.start()
         self.press("dn play play play play +back dn dn play play")
         self.wait(6000, lambda: "CSEN" in self.p.text())
         self.press("dn play")
         self.wait(6000, lambda: "bt: connected to 'Alpha'" in self.p.text())
         self.said("bt: module up (CV15), version 5", "bt: connected to 'Alpha'", "ui: toast Connected: Alpha")
+        self.wait(600, lambda: out() == (1, 0))
         check(out() == (1, 0) and self.plays(), "no sound for the module")
         self.press("+play dn dn back dn play")           # Alpha's volume 2 dB down; then Beta
         self.wait(8000, lambda: "bt: connected to 'Beta volume=0'" in self.p.text())
         self.said("ui: toast Disconnected: Alpha", "ui: toast Connected: Beta volume=0")
+        self.wait(600, lambda: out() == (1, 0))
         check(out() == (1, 0) and self.plays(), "no sound after the change")
-        check(self.p.get("s_vol_db") == -40, "Beta starts with another's volume: %d" % self.p.get("s_vol_db"))
+        check(self.p.get("s_vol_db") == -20, "Beta starts with another's volume: %d" % self.p.get("s_vol_db"))
         self.press("+play up up up back dn play")        # Beta's 3 dB up; then Alpha again
         self.wait(8000, lambda: self.p.bt.link == a and out() == (1, 0))
         self.wait(100)
-        check(self.p.get("s_vol_db") == -42, "Alpha's volume is not kept: %d" % self.p.get("s_vol_db"))
+        check(self.p.get("s_vol_db") == -22, "Alpha's volume is not kept: %d" % self.p.get("s_vol_db"))
 
         d = self.p.bt.gone()
         self.wait(500)
@@ -842,16 +948,16 @@ class Test:
         self.ends(self.f.Off, 3000)
         self.new = self.p.emmc.m.new
         text = subprocess.run(["mtype", "-i", self.after(), "::/GILB.TXT"], capture_output=True, text=True).stdout
-        for l in ("volume=-40", "bt=on", "bt_volume=-42", "bt_mac=10:20:30:40:50:60", "bt_name=Alpha",
-                  "bt_more=11:21:31:41:51:61 -37 Beta volume=0"):
+        for l in ("volume=-40", "bt=on", "bt_volume=-22", "bt_mac=10:20:30:40:50:60", "bt_name=Alpha",
+                  "bt_more=11:21:31:41:51:61 -17 Beta volume=0"):
             check(l in text.split("\n"), "GILB.TXT does not say %s but %s" % (l, text))
         self.start()
         self.wait(8000, lambda: out() == (1, 0))
         self.wait(100)
-        check(self.p.bt.link == a and self.p.get("s_vol_db") == -42, "not connected again after the start")
+        check(self.p.bt.link == a and self.p.get("s_vol_db") == -22, "not connected again after the start")
 
 
-TESTS = ["off_and_on", "music", "fast_clock", "keys_at_start", "card_change", "bluetooth", "headphones", "games", "new_looks", "every_look", "fonts", "settings", "moving", "covers", "cable", "usb_disk", "hang", "crash",
+TESTS = ["off_and_on", "music", "fast_clock", "keys_at_start", "card_change", "card_covers", "bluetooth", "connect_then_play", "headphones", "games", "new_looks", "every_look", "fonts", "settings", "moving", "covers", "cable", "usb_disk", "hang", "crash",
          "dead_storage"]
 
 

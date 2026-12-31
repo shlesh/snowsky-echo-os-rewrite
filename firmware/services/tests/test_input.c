@@ -480,9 +480,38 @@ static void test_edges(void)
     reset();
 }
 
+#if BOARD == BOARD_ECHO
+/* The lowest key acts at once, here VOL+; VOL- waits, as a soft press of VOL+ passes its band. */
+static void test_echo_sweep(void)
+{
+    input_event_t ev;
+
+    reset();
+    CHECK(feed(0, 0, 2) == 1);
+    CHECK(next_is(KEY_UP, IG_DOWN, 1));
+    feed(1023, 0, 40);
+    while (input_next(&ev) == 1)
+        ;
+    feed(130, 0, 5);
+    feed(30, 0, 2);
+    feed(1023, 0, 2);
+    CHECK(next_is(KEY_UP, IG_DOWN, 1));
+    CHECK(next_is(KEY_UP, IG_TAP, 1));
+    CHECK(input_next(&ev) == 0);
+    feed(1023, 0, 40);
+    while (input_next(&ev) == 1)
+        ;
+    CHECK(feed(121, 0, 1 + INPUT_SWEEP_MS / 10) == 0);
+    CHECK(feed(121, 0, 1) == 1);
+    CHECK(next_is(KEY_DOWN, IG_DOWN, 1));
+    reset();
+}
+#endif
+
 int main(void)
 {
 #if BOARD == BOARD_ECHO
+    test_echo_sweep();
     test_adc_map();                          /* (the rest is written with the Echo Mini's readings) */
     printf("test_input, ECHO: %d checks, %d failures\n", s_checks, s_failures);
     return s_failures != 0;

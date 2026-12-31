@@ -22,7 +22,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Install tools
-        run: sh .github/install.sh libsdl2-dev ffmpeg mtools dosfstools lame flac vorbis-tools opus-tools
+        run: sh .github/install.sh libsdl2-dev ffmpeg mtools dosfstools exfatprogs lame flac vorbis-tools opus-tools
       - run: sh tools/check.sh
 
   chip:
@@ -32,7 +32,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Install tools
-        run: sh .github/install.sh gcc-arm-none-eabi libnewlib-arm-none-eabi ffmpeg mtools dosfstools
+        run: sh .github/install.sh gcc-arm-none-eabi libnewlib-arm-none-eabi ffmpeg mtools dosfstools exfatprogs
       - name: Compile, link, measure
         # The Echo Mini's board: the shared code has to go on fitting there too.
         run: |

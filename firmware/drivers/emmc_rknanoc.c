@@ -999,10 +999,16 @@ int emmc_fw_write(uint32_t rel, uint32_t count, const void *buf)
  * reads "in" anyway (8 GB, two 512 MB boards: services/sdcard.c asks every 2 s while one is mounted). */
 int sd_alive(void)
 {
+    int r;
+
     if (!s_sd_sectors)
         return -1;
     select_mmc(1);
-    return send_cmd(13, s_sd_rca << 16, F_RESP | F_CRC, 0) ? -1 : 0;
+    clk_gate(CARD_GATE, 1);                  /* (without it nothing was asked: the registers' old contents said "in" or,
+                                              * after a single block, for 1.9 s nothing and "pulled": an ECHO's log) */
+    r = send_cmd(13, s_sd_rca << 16, F_RESP | F_CRC, 0);
+    clk_gate(CARD_GATE, 0);
+    return r;
 }
 
 /* Card detect GPIO0.11, pulled up, 0 = card in (reference 0x03062c34). The ECHO's needs the pull bit at 0, as its

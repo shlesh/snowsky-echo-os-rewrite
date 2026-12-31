@@ -52,6 +52,8 @@ static uint32_t s_shown_seq;
 static int s_after_on;                  /* the screen turned it on: connect or scan once it is up */
 static int s_routed;                    /* the volume is the BT volume now */
 static int s_jack_db, s_bt_db;
+/* New headphones' volume. They have an amplifier and a volume of their own: at a socket's -40 dB next to nothing comes. */
+#define NEW_DB (PANEL_ECHO ? -20 : s_jack_db)
 static int s_ext = -1;                  /* bt_app_external() */
 #if PANEL_ECHO
 static bt_dev_t s_to;                   /* connect to these once the module is on and has let the others go, */
@@ -333,7 +335,7 @@ OVL_TEXT(libtag) void bt_act(int a, int i)
     case ROW_LEVEL:                     /* Player -> Fixed -6 dB -> Fixed 0 dB -> Player */
         g_cfg.bt_fixed = (int8_t)(g_cfg.bt_fixed > 0 ? -6 : g_cfg.bt_fixed < 0 ? 0 : 1);
         if (s_routed && g_cfg.bt_fixed > 0)   /* (back to the player's: the BT volume it had) */
-            s_bt_db = audio_set_volume_db(g_cfg.bt_volume == CFG_BT_VOLUME_UNSET ? s_jack_db : g_cfg.bt_volume);
+            s_bt_db = audio_set_volume_db(g_cfg.bt_volume == CFG_BT_VOLUME_UNSET ? NEW_DB : g_cfg.bt_volume);
         log_printf("bt: volume to the module: %s %d dB", g_cfg.bt_fixed > 0 ? "player" : "fixed", g_cfg.bt_fixed);
         config_save_later();
         break;
@@ -521,7 +523,7 @@ void bt_keys_action(int action, uint32_t t_ms)
             player_next();
         break;
     case BT_KEY_PLAY_MODE:              /* (settings by sequence: services/bt_keys.h) */
-        log_printf("bt: sequence: play mode %s", queue_mode_name(player_cycle_mode()));
+        log_printf("bt: keys: %s", queue_mode_name(player_cycle_mode()));
         break;
     case BT_KEY_VOL_UP:
     case BT_KEY_VOL_DOWN:
@@ -529,9 +531,7 @@ void bt_keys_action(int action, uint32_t t_ms)
             int db = audio_get_volume_db() + (action == BT_KEY_VOL_UP ? BT_SEQ_DB : -BT_SEQ_DB);
 
             player_set_volume(db < -90 ? -90 : db > 0 ? 0 : db);
-            log_printf("bt: sequence: BT volume %d dB", audio_get_volume_db());
-        } else {
-            log_printf("bt: sequence: BT volume: not routed to the module");
+            log_printf("bt: keys: %d dB", audio_get_volume_db());
         }
         break;
     default:
@@ -547,7 +547,7 @@ static void volume_follow(void)
 
     if (routed && !s_routed) {
         s_jack_db = audio_get_volume_db();
-        s_bt_db = g_cfg.bt_fixed <= 0 ? g_cfg.bt_fixed : g_cfg.bt_volume == CFG_BT_VOLUME_UNSET ? s_jack_db : g_cfg.bt_volume;
+        s_bt_db = g_cfg.bt_fixed <= 0 ? g_cfg.bt_fixed : g_cfg.bt_volume == CFG_BT_VOLUME_UNSET ? NEW_DB : g_cfg.bt_volume;
         s_bt_db = audio_set_volume_db(s_bt_db);
         log_printf("bt: volume %d dB (BT), jack %d dB", s_bt_db, s_jack_db);
     } else if (!routed && s_routed) {
