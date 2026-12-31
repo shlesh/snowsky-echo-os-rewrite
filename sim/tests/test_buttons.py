@@ -30,6 +30,11 @@ CASES = {
     "play twice and 3 times": ("echo", "", "press PLAY; press PLAY; wait 1200; press PLAY; press PLAY; press PLAY; wait 1200",
                                [B + "Next track", "audio: 03", B + "Previous track"], [], []),
     "play hold is view": ("echo", "", "hold PLAY 700; wait 500", [B + "Cover / lyrics"], [B + "Next"], []),
+    "options change things": ("echo", "", "press MENU; wait 400; press UP; press PLAY; wait 300; press UP; press UP; press PLAY; "
+                              "wait 300; press UP; press PLAY; wait 300; press DOWN; press DOWN; press DOWN; press DOWN; "
+                              "press DOWN; wait 200; press PLAY; wait 400; press MENU; wait 400",
+                              [B + "Options", B + "Play mode", "Shuffle", B + "Sleep timer", "Off in 15", B + "Next theme",
+                               "Theme: ", B + "Lock keys", "Keys locked"], [], []),
     "menu opens and closes options": ("echo", "", "press MENU; wait 400; press MENU; wait 400; hold MENU 700; wait 500",
                                       [B + "Options", "ui: open options", B + "Back", B + "Favourite", "Added to Fav"], [], []),
     "return, then in the menus": ("echo", "", "press BACK; wait 400; hold BACK 700; wait 400; hold BACK 700; wait 400; press BACK; wait 300; press MENU; wait 400; press MENU; wait 400; hold BACK 700; wait 400",

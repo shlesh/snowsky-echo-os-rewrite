@@ -63,6 +63,10 @@ In `GILB.TXT` this is one line, `buttons=`, written when something is not the de
 order above (`BTN_*` in `firmware/services/config.h`), `a` for Nothing, `b` for Louder and so on, `z` for what the list
 does; then `a`, `b` or `c` for the hold time and the scroll speed.
 
+On the ECHO, Options lists first what one changes while listening: Favourite, Play mode, the Queue, Sleep timer and Next
+theme; then Add to playlist, Go to folder, Track info and Lock keys. Play mode, Sleep timer and Next theme change with every
+press and the list stays open.
+
 **The tables below are the Echo Mini's.**
 
 ## Everywhere

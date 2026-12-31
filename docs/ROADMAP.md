@@ -11,7 +11,8 @@ animation or Bluetooth. Code that is not needed all the time is loaded only whil
 - [ ] **A firmware file you can install.** First, on a real ECHO: read the storage layout (done), prove that writing
       through the USB rescue mode works (done), find the pins (done, from the stock code), start a first image that only
       draws and reads buttons. After that every release has the file to download and install
-- [ ] **New look**: Now Playing, quick panel, button hints, animations (sketch: [ui-preview.html](../design/ui-preview.html))
+- [ ] **New look** (sketch: [ui-preview.html](../design/ui-preview.html)). Done: Now Playing, the album grid, the quick
+      changes on MENU, long titles that run, the glow behind the cursor. Still to come: button hints, more animation
 - [x] **More to customize**: colours, layouts, every button, what Home and Now Playing show, volume step and limit,
       sleep timer, what moves in lists (long titles run through their row, the cursor leaves a glow), seven fonts and
       your own ([FONTS.md](FONTS.md))

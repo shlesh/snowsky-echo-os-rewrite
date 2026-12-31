@@ -1544,6 +1544,7 @@ static void toggle_play(void)
 }
 
 static void theme_next(void);
+static uint8_t *theme_sel(void);
 
 void ui_do(int ba)
 {
@@ -1844,10 +1845,16 @@ OVL_RODATA(usbdac) const page_t pg_dac = {
 
 /* ---- Options (MENU hold): the thing's verbs, then the listening rows ---------------------------- */
 
-enum { O_PREV, O_QUEUE, O_INFO, O_FOLDER, O_PLAYF, O_SHUF, O_LOCK, O_MODE, O_LFAV, O_LADD };
+enum { O_PREV, O_QUEUE, O_INFO, O_FOLDER, O_PLAYF, O_SHUF, O_LOCK, O_MODE, O_LFAV, O_LADD, O_SLEEP, O_THEME };
+#if PANEL_ECHO                            /* (MENU's press: what one changes while listening first) */
+static const uint8_t k_np_o[] = { O_LFAV, O_MODE, O_QUEUE, O_SLEEP, O_THEME, O_LADD, O_FOLDER, O_INFO, O_LOCK };
+static const uint8_t k_br_o[] = { O_PLAYF, O_SHUF, O_MODE, O_SLEEP, O_THEME, O_LOCK };
+static const uint8_t k_gen_o[] = { O_MODE, O_SLEEP, O_THEME, O_LOCK };
+#else
 static const uint8_t k_np_o[] = { O_PREV, O_QUEUE, O_INFO, O_FOLDER, O_LFAV, O_LADD, O_LOCK, O_MODE };
 static const uint8_t k_br_o[] = { O_PLAYF, O_SHUF, O_LOCK, O_MODE };
 static const uint8_t k_gen_o[] = { O_LOCK, O_MODE };
+#endif
 extern const page_t pg_info;
 
 static const uint8_t *opt_ids(int *n)
@@ -1878,9 +1885,17 @@ static void opt_row(int i, row_t *r)
 {
     static const char *const names[] = { "Previous track", "Queue", "Track info", "Go to folder", "Play folder",
                                          "Shuffle folder", "Lock keys", "Play mode", "Add to favourites",
-                                         "Add to playlist" };
+                                         "Add to playlist",
+#if PANEL_ECHO
+                                         "Sleep timer", "Next theme"
+#endif
+                                         };
     static const uint8_t icons[] = { ICON_PREV, ICON_QUEUE, ICON_INFO, ICON_FOLDER, ICON_PLAY, ICON_SHUFFLE,
-                                     ICON_LOCK, ICON_REPEAT, ICON_CHECK, ICON_QUEUE };
+                                     ICON_LOCK, ICON_REPEAT, ICON_CHECK, ICON_QUEUE,
+#if PANEL_ECHO
+                                     ICON_MOON, ICON_SUN
+#endif
+                                     };
     int n, id = opt_ids(&n)[i];
 
     r->id = (uint16_t)id;
@@ -1890,6 +1905,12 @@ static void opt_row(int i, row_t *r)
         r->flags = R_CHEV;
     if (id == O_MODE)
         str_put(r->value, sizeof r->value, k_modes[queue_mode() % 4]);
+#if PANEL_ECHO
+    if (id == O_SLEEP)
+        sleep_text(r->value, sizeof r->value);
+    if (id == O_THEME)
+        str_put(r->value, sizeof r->value, theme_name(*theme_sel()));
+#endif
     if (id == O_QUEUE)
         snprintf(r->value, sizeof r->value, "%u", (unsigned)queue_count());
 }
@@ -1950,12 +1971,18 @@ static void opt_act(int a, int i)
         break;
     case O_LOCK:
         nav_pop();
-        g_locked = 1;
-        nav_toast(ICON_LOCK, TOAST_TEXT, "Keys locked");
+        ui_do(BA_LOCK);
         break;
+#if PANEL_ECHO
+    case O_SLEEP:
+    case O_THEME:
+#endif
     case O_MODE:
-        nav_toast(mode_icon() == NO_ICON ? ICON_REPEAT : mode_icon(), TOAST_TEXT, "Play mode: %s",
-                  k_modes[player_cycle_mode() % 4]);
+        ui_do(id == O_MODE ? BA_MODE :
+#if PANEL_ECHO
+              id == O_SLEEP ? BA_SLEEP :
+#endif
+              BA_THEME);
         list_row_changed(i);
         break;
     case O_LFAV:
@@ -2276,21 +2303,19 @@ void theme_apply(void)
 }
 
 /* a button's "Next theme": the Look's next one, kept */
-static void theme_next(void)
-{
-    *theme_sel() = (uint8_t)((*theme_sel() + 1u) % (unsigned)theme_count());
-    theme_apply();
-    frame_invalidate();
-    ui_invalidate_all();
-    config_save_later();
-    nav_toast(ICON_SUN, TOAST_TEXT, "Theme: %s", theme_name(*theme_sel()) ? theme_name(*theme_sel()) : "");
-}
-
 static void look_set(void)
 {
     theme_apply();
     frame_invalidate();
     ui_invalidate_all();
+}
+
+static void theme_next(void)
+{
+    *theme_sel() = (uint8_t)((*theme_sel() + 1u) % (unsigned)theme_count());
+    look_set();
+    config_save_later();
+    nav_toast(ICON_SUN, TOAST_TEXT, "Theme: %s", theme_name(*theme_sel()) ? theme_name(*theme_sel()) : "");
 }
 
 /* Display > Layout: the Look that is on's (g_cfg.layout[look]): Built-in, or a GILB/LAYOUTS/ file, listed

@@ -381,7 +381,7 @@ class Test:
     def off_and_on(self):
         """After a minute the way into the rescue mode is taken back; a setting is kept; the storage stays in order."""
         self.start()
-        self.press("dn menu dn play back")
+        self.press("dn menu play back")
         self.said("play mode shuffle")
         self.wait(62000)
         check(self.p.regs[self.f.PMU].get(0x4C) != 0x18AF, "the rescue mark is still set after a minute")
